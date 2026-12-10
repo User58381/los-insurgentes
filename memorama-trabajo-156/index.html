@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#133c35">
+  <link rel="preload" as="image" href="assets/cartas.webp">
+  <title>Memorama de los pueblos originarios · Trabajo 156</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --pine: #133c35;
+      --pine-deep: #102f2a;
+      --pine-border: #5c887a;
+      --mint: #d7f1e3;
+      --cream: #fff5de;
+      --gold: #ffcd6c;
+      --ink: #163830;
+      font-family: system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--cream);
+      background: radial-gradient(ellipse at 95% 0, #295a4e 0%, transparent 58%), var(--pine-deep);
+    }
+    main { width: min(100% - 2rem, 64rem); margin-inline: auto; padding-block: clamp(1.35rem, 4vw, 3rem); }
+    .masthead { display: grid; gap: .45rem; margin-block-end: 1.4rem; }
+    .lesson { margin: 0; color: var(--gold); font-size: .95rem; font-weight: 750; }
+    h1, h2, p { margin: 0; }
+    h1 { max-width: 20ch; font-size: clamp(1.85rem, 5.8vw, 3.6rem); line-height: 1.03; letter-spacing: -.045em; }
+    .directions { margin-top: .25rem; max-width: 46ch; line-height: 1.5; color: var(--mint); }
+    .game { padding: clamp(.8rem, 2.5vw, 1.45rem); border: 1px solid var(--pine-border); border-radius: 1.3rem; background: #193f37; box-shadow: 0 14px 35px #051f1d55; }
+    .round-head { display: flex; justify-content: space-between; gap: .65rem; align-items: flex-start; flex-wrap: wrap; }
+    .round-title { margin-top: .12rem; font-size: clamp(1.15rem, 3vw, 1.45rem); line-height: 1.24; }
+    .round-number, .score { color: var(--mint); font-size: .9rem; font-weight: 680; }
+    button {
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    button:focus-visible { outline: 3px solid var(--gold); outline-offset: 4px; }
+    .settings { display: flex; flex-wrap: wrap; gap: .45rem; }
+    .setting {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: .35rem;
+      min-height: 2.65rem;
+      padding: .35rem .85rem;
+      border: 1px solid #9dc4b5;
+      border-radius: .65rem;
+      background: transparent;
+      font-size: .9rem;
+      font-weight: 750;
+    }
+    .setting:hover { background: #2c584c; }
+    .setting[aria-pressed="false"] { border-color: #759e8c; }
+    .progress-line { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem .85rem; margin-block: .85rem .4rem; }
+    progress { width: min(100%, 9rem); height: .55rem; appearance: none; border: 0; border-radius: 1rem; background: #42675b; }
+    progress::-webkit-progress-bar { background: #42675b; border-radius: 1rem; }
+    progress::-webkit-progress-value { background: var(--gold); border-radius: 1rem; }
+    progress::-moz-progress-bar { background: var(--gold); border-radius: 1rem; }
+    .feedback { display: flex; align-items: center; min-height: 2.45rem; margin-bottom: .55rem; font-size: .95rem; line-height: 1.35; }
+    .board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: clamp(.55rem, 1.5vw, .95rem); }
+    .card {
+      display: grid;
+      position: relative;
+      align-items: center;
+      justify-items: center;
+      min-height: clamp(8rem, 17vw, 11rem);
+      padding: .7rem;
+      border: 1px solid #759e8c;
+      border-radius: .85rem;
+      background: linear-gradient(135deg, #2a5f50, #205045);
+      box-shadow: inset 0 -4px #163d34;
+      text-align: center;
+      overflow-wrap: anywhere;
+    }
+    .card:not(.face-up)::before { content: ""; position: absolute; inset: .32rem; border: 1px dashed #a0c0a377; border-radius: .61rem; pointer-events: none; }
+    .card:not(.face-up):hover { background: #367264; }
+    .card-back {
+      display: grid;
+      grid-area: 1 / 1;
+      width: 2.8rem;
+      aspect-ratio: 1;
+      place-items: center;
+      border: 1px solid #b3d6b8;
+      border-radius: .75rem;
+      color: var(--gold);
+      font-size: 1.65rem;
+      font-weight: 900;
+    }
+    .card-face {
+      display: grid;
+      grid-area: 1 / 1;
+      justify-items: center;
+      gap: .3rem;
+      width: 100%;
+    }
+    .card:not(.face-up) .card-face { visibility: hidden; }
+    .card-illustration {
+      display: block;
+      width: min(100%, clamp(3.7rem, 18vw, 6.25rem));
+      aspect-ratio: 1;
+      margin-bottom: .15rem;
+      border-radius: .55rem;
+      background: #fff4df url("assets/cartas.webp") no-repeat;
+      background-size: 400% 400%;
+    }
+    .card.face-up { color: var(--ink); background: var(--cream); border-color: #fff8e9; box-shadow: inset 0 -4px #ebd5a5; }
+    .card.face-up.clue { background: #f3e5b9; }
+    .card.face-up.matched { background: #dbf3df; border-color: #abdfb8; box-shadow: inset 0 -4px #a6d7b4; cursor: default; }
+    .card-type { display: block; color: #286052; font-size: .85rem; font-weight: 780; }
+    .card-text { display: block; font-size: clamp(1.05rem, 2vw, 1.25rem); font-weight: 780; line-height: 1.16; }
+    .clue .card-text { font-size: clamp(1rem, 1.8vw, 1.14rem); font-weight: 630; line-height: 1.24; }
+    .card-check {
+      position: absolute;
+      top: .32rem;
+      right: .32rem;
+      display: grid;
+      width: 1.35rem;
+      aspect-ratio: 1;
+      place-items: center;
+      border-radius: 50%;
+      color: #fff;
+      background: #175942;
+      font-size: .85rem;
+      font-weight: 900;
+    }
+    .finish { margin-top: .9rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .7rem; }
+    .finish-message { font-weight: 780; }
+    .advance {
+      min-height: 2.75rem;
+      padding: .45rem 1.05rem;
+      border: 1px solid var(--gold);
+      border-radius: .65rem;
+      color: #30240d;
+      background: var(--gold);
+      font-weight: 820;
+    }
+    .advance:hover { background: #ffdc99; }
+    @media (prefers-reduced-motion: no-preference) {
+      .card.face-up .card-face, .card:not(.face-up) .card-back { animation: turn-card .2s ease-out; }
+      @keyframes turn-card {
+        from { transform: perspective(15rem) rotateY(-75deg); opacity: .65; }
+        to { transform: perspective(15rem) rotateY(0deg); opacity: 1; }
+      }
+    }
+    @media (max-width: 43rem) {
+      .board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 20rem) {
+      main { width: calc(100% - 1.25rem); }
+      .card { padding: .48rem; }
+      .game { padding: .6rem; }
+    }
+    @media (max-width: 15rem) {
+      .board { grid-template-columns: minmax(0, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="masthead">
+      <p class="lesson">Memorama · Trabajo 156 · 3.º de primaria</p>
+      <h1>Aportaciones de los pueblos originarios</h1>
+      <p class="directions">Voltea dos cartas. Une cada palabra con su pista.</p>
+    </header>
+
+    <section class="game" aria-labelledby="round-title">
+      <div class="round-head">
+        <div>
+          <p class="round-number" id="round-number"></p>
+          <h2 class="round-title" id="round-title"></h2>
+        </div>
+        <div class="settings">
+          <button class="setting" type="button" id="sound" aria-pressed="true" hidden>
+            <span id="sound-icon" aria-hidden="true">🔊</span> Sonido
+          </button>
+          <button class="setting" type="button" id="reset">Reiniciar</button>
+        </div>
+      </div>
+      <div class="progress-line">
+        <p class="score" id="score"></p>
+        <progress id="progress" aria-label="Parejas encontradas" value="0"></progress>
+      </div>
+      <p class="feedback" id="feedback" role="status"></p>
+      <div class="board" id="board" aria-label="Tablero de cartas"></div>
+      <div class="finish" id="finish" hidden>
+        <p class="finish-message" id="finish-message"></p>
+        <button class="advance" type="button" id="advance"></button>
+      </div>
+    </section>
+  </main>
+  <script>
+    "use strict";
+
+    const rounds = [
+      {
+        title: "Cocina y tradiciones",
+        pairs: [
+          ["Comal", "Aquí cocinamos tortillas de maíz."],
+          ["Molcajete", "Sirve para moler chile y hacer salsa."],
+          ["Nixtamal", "Maíz cocido con cal para preparar masa."],
+          ["Día de Muertos", "Ponemos ofrendas para recordar a quienes murieron."]
+        ]
+      },
+      {
+        title: "Lengua, ciencia y comunidades",
+        pairs: [
+          ["Mayas", "Observaron los astros y crearon calendarios."],
+          ["Náhuatl", "Lengua de la que vienen «tomate» y «aguacate»."],
+          ["Comunidades afromexicanas", "De raíces africanas. Han aportado música y danzas a México."],
+          ["Migrantes centroamericanos", "Personas de países como Guatemala u Honduras que se trasladan a otro país."]
+        ]
+      }
+    ];
+
+    const roundNumber = document.querySelector("#round-number");
+    const roundTitle = document.querySelector("#round-title");
+    const score = document.querySelector("#score");
+    const progress = document.querySelector("#progress");
+    const feedback = document.querySelector("#feedback");
+    const board = document.querySelector("#board");
+    const finish = document.querySelector("#finish");
+    const finishMessage = document.querySelector("#finish-message");
+    const advance = document.querySelector("#advance");
+    const soundButton = document.querySelector("#sound");
+    const soundIcon = document.querySelector("#sound-icon");
+    const totalPairs = rounds.reduce((sum, round) => sum + round.pairs.length, 0);
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    const flipSound = [{ pitch: 525, delay: 0, length: .085, volume: .11 }];
+    const matchSound = [
+      { pitch: 523.25, delay: .07, length: .19, volume: .13 },
+      { pitch: 659.25, delay: .17, length: .19, volume: .14 },
+      { pitch: 783.99, delay: .27, length: .20, volume: .15 },
+      { pitch: 1046.50, delay: .38, length: .32, volume: .15 }
+    ];
+
+    let roundIndex = 0;
+    let roundMatches = 0;
+    let totalMatches = 0;
+    let firstCard = null;
+    let coverTimer = null;
+    let soundEnabled = true;
+    let audioContext;
+    let audioOutput;
+
+    function playSound(notes, wave) {
+      if (!soundEnabled || !AudioContextClass) return;
+
+      try {
+        if (!audioContext) {
+          audioContext = new AudioContextClass();
+          audioOutput = audioContext.createGain();
+          audioOutput.connect(audioContext.destination);
+        }
+        if (audioContext.state !== "running") {
+          audioContext.resume().catch(() => {});
+        }
+        const start = audioContext.currentTime + .015;
+        for (const note of notes) {
+          const oscillator = audioContext.createOscillator();
+          const envelope = audioContext.createGain();
+          const onset = start + note.delay;
+          oscillator.type = wave;
+          oscillator.frequency.value = note.pitch;
+          envelope.gain.setValueAtTime(.001, onset);
+          envelope.gain.exponentialRampToValueAtTime(note.volume, onset + .012);
+          envelope.gain.exponentialRampToValueAtTime(.001, onset + note.length);
+          oscillator.connect(envelope);
+          envelope.connect(audioOutput);
+          oscillator.start(onset);
+          oscillator.stop(onset + note.length + .015);
+          oscillator.addEventListener("ended", () => {
+            oscillator.disconnect();
+            envelope.disconnect();
+          }, { once: true });
+        }
+      } catch {
+        // The cards still work in browsers with audio disabled.
+      }
+    }
+
+    function shuffle(cards) {
+      for (let index = cards.length - 1; index > 0; index -= 1) {
+        const randomIndex = Math.floor(Math.random() * (index + 1));
+        [cards[index], cards[randomIndex]] = [cards[randomIndex], cards[index]];
+      }
+      return cards;
+    }
+
+    function renderProgress() {
+      score.textContent = totalMatches + " de " + totalPairs + " parejas";
+      progress.max = totalPairs;
+      progress.value = totalMatches;
+    }
+
+    function setFace(card, open) {
+      card.button.classList.toggle("face-up", open);
+      card.back.hidden = open;
+      const label = "Carta " + card.position;
+      card.button.setAttribute("aria-label", open ? label + ", " + card.label + ", " + card.text : label + ", boca abajo");
+    }
+
+    function markMatched(card) {
+      card.matched = true;
+      card.button.classList.add("matched");
+      card.button.setAttribute("aria-disabled", "true");
+      card.button.setAttribute("aria-label", card.text + ", pareja encontrada");
+      card.check.hidden = false;
+    }
+
+    function showFinish() {
+      const lastRound = roundIndex + 1 === rounds.length;
+      finishMessage.textContent = lastRound ? "¡Memorama completo!" : "¡Ronda completa!";
+      advance.textContent = lastRound ? "Jugar otra vez" : "Siguiente ronda";
+      feedback.textContent = lastRound ? "Encontraste las ocho parejas." : "Encontraste las cuatro parejas de esta ronda.";
+      finish.hidden = false;
+      advance.focus();
+    }
+
+    function chooseCard(card) {
+      if (card.matched || coverTimer !== null || firstCard === card) return;
+
+      setFace(card, true);
+      playSound(flipSound, "triangle");
+      if (!firstCard) {
+        firstCard = card;
+        feedback.textContent = "Voltea otra carta para buscar su pareja.";
+        return;
+      }
+      const previous = firstCard;
+      firstCard = null;
+      if (previous.pair !== card.pair) {
+        const readingTime = card.text.split(/\s+/).length * 420 + 450;
+        const delay = Math.max(2300, Math.min(5500, readingTime));
+        feedback.textContent = "Inténtalo de nuevo. Las cartas se taparán solas.";
+        coverTimer = window.setTimeout(() => {
+          setFace(previous, false);
+          setFace(card, false);
+          coverTimer = null;
+          feedback.textContent = "Toca otra carta para continuar.";
+        }, delay);
+        return;
+      }
+
+      markMatched(previous);
+      markMatched(card);
+      playSound(matchSound, "sine");
+      roundMatches += 1;
+      totalMatches += 1;
+      renderProgress();
+      if (roundMatches === rounds[roundIndex].pairs.length) {
+        showFinish();
+      } else {
+        feedback.textContent = "¡Pareja encontrada! Llevas " + totalMatches + " de " + totalPairs + ".";
+      }
+    }
+
+    function createCard(data, index) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = data.kind === 1 ? "card clue" : "card";
+
+      const back = document.createElement("span");
+      back.className = "card-back";
+      back.textContent = "?";
+      back.setAttribute("aria-hidden", "true");
+
+      const face = document.createElement("span");
+      face.className = "card-face";
+      face.setAttribute("aria-hidden", "true");
+      const illustration = document.createElement("span");
+      illustration.className = "card-illustration";
+      const column = data.tile % 4;
+      const row = Math.floor(data.tile / 4);
+      illustration.style.backgroundPosition = (column * 100 / 3) + "% " + (row * 100 / 3) + "%";
+      const label = document.createElement("span");
+      label.className = "card-type";
+      label.textContent = data.kind === 1 ? "Pista" : "Palabra";
+      const text = document.createElement("span");
+      text.className = "card-text";
+      text.textContent = data.text;
+      face.append(illustration, label, text);
+
+      const check = document.createElement("span");
+      check.className = "card-check";
+      check.textContent = "✓";
+      check.setAttribute("aria-hidden", "true");
+      check.hidden = true;
+      button.append(back, face, check);
+
+      const card = { ...data, position: index + 1, button, back, check, label: label.textContent, matched: false };
+      setFace(card, false);
+      button.addEventListener("click", () => chooseCard(card));
+      return button;
+    }
+
+    function renderRound() {
+      window.clearTimeout(coverTimer);
+      coverTimer = null;
+      firstCard = null;
+      roundMatches = 0;
+      const round = rounds[roundIndex];
+      roundNumber.textContent = "Ronda " + (roundIndex + 1) + " de " + rounds.length;
+      roundTitle.textContent = round.title;
+      feedback.textContent = "Toca una carta para empezar.";
+      finish.hidden = true;
+      renderProgress();
+
+      const cards = round.pairs.flatMap((pair, index) => pair.map((text, kind) => ({
+        pair: index,
+        text,
+        kind,
+        tile: roundIndex * 8 + index * 2 + kind
+      })));
+      board.replaceChildren(...shuffle(cards).map(createCard));
+    }
+
+    function restart() {
+      roundIndex = 0;
+      totalMatches = 0;
+      renderRound();
+      board.firstElementChild.focus();
+    }
+
+    soundButton.hidden = !AudioContextClass;
+    soundButton.addEventListener("click", () => {
+      soundEnabled = !soundEnabled;
+      soundButton.setAttribute("aria-pressed", String(soundEnabled));
+      soundIcon.textContent = soundEnabled ? "🔊" : "🔇";
+      if (audioOutput) {
+        audioOutput.gain.setTargetAtTime(Number(soundEnabled), audioContext.currentTime, .01);
+      }
+    });
+    document.querySelector("#reset").addEventListener("click", restart);
+    advance.addEventListener("click", () => {
+      if (roundIndex + 1 === rounds.length) {
+        restart();
+        return;
+      }
+      roundIndex += 1;
+      renderRound();
+      board.firstElementChild.focus();
+    });
+    renderRound();
+  </script>
+</body>
+</html>
