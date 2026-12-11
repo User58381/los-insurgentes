@@ -2,7 +2,7 @@
 
 ## Sala en línea de 3.º A y 6.º B
 
-Para jugar, selecciona el grupo y escribe tu ID de alumno. El panel lateral indica quién está conectado y en qué lugar de la escuela está. En el patio y los salones, los jugadores en línea caminan con su nombre de pila y un distintivo de color. Pueden saludarse y encontrarse en el mismo lugar. Los maestros y alumnos que forman parte de la aventura siguen ofreciendo sus actividades.
+Para jugar, escribe tu ID de Aula Digital QR. La sala te asigna el grupo que aparece en tu registro escolar. El panel lateral indica quién está conectado y en qué lugar de la escuela está. En el patio y los salones, los jugadores en línea caminan con su nombre de pila y un distintivo de color. Pueden saludarse y encontrarse en el mismo lugar. Los maestros y alumnos que forman parte de la aventura siguen ofreciendo sus actividades.
 
 El cartel de la explanada y el pizarrón de Emilio muestran los puntos que los alumnos han ganado **jugando**. Todos ven los mismos totales por grupo. El servicio guarda las recompensas en la base compartida y reconoce los reintentos. Las hojas de reportes se utilizan para validar la identidad. Cada alumno tiene su propio guardado de aventura en el dispositivo.
 

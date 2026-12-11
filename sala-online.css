@@ -18,7 +18,7 @@
 #sala-dialog h4 { margin-top: 20px; }
 #sala-dialog p { line-height: 1.45; margin: 10px 0 15px; }
 #sala-dialog label { display: grid; margin-bottom: 12px; font-weight: bold; gap: 5px; }
-#sala-dialog select, #sala-dialog input {
+#sala-dialog input {
   width: 100%; min-height: 44px; padding: 8px; border-radius: 6px; border: 1px solid #627c6d;
   background: #fffdf8; font: inherit; font-size: 16px; color: #163a34;
 }

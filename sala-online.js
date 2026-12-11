@@ -228,7 +228,7 @@
   async function join(event) {
     event.preventDefault();
     if (joining || session || !endpoint() || !ui.form.reportValidity()) return;
-    const id = ui.id.value.trim(), group = ui.group.value;
+    const id = ui.id.value.trim();
     if (!id) { ui.id.focus(); return; }
     const attempt = ++joinAttempt;
     joining = true;
@@ -236,7 +236,7 @@
     updatePanel();
     try {
       const sent = performance.now();
-      const data = await post({action: 'join', group, studentId: id});
+      const data = await post({action: 'join', studentId: id});
       if (attempt !== joinAttempt) { release(data.token); return; }
       if (!data.token || !data.playerId || !/^[a-f0-9]{64}$/i.test(data.profileKey) || !Object.hasOwn(groups, data.group)) {
         release(data.token); throw new Error();
@@ -256,7 +256,7 @@
     } catch (error) {
       if (attempt !== joinAttempt) return;
       if (error.status === 429 || error.code === 'rate_limited') connectionText = 'Espera un momento antes de volver a intentar.';
-      else if ([400, 401, 403].includes(error.status) || error.code === 'invalid_id') connectionText = 'Revisa tu grupo y el ID que usas en Aula Digital QR.';
+      else if ([400, 401, 403].includes(error.status) || error.code === 'invalid_id') connectionText = 'Revisa tu ID de Aula Digital QR y vuelve a intentar.';
       else connectionText = 'No pudimos conectar con la sala. Revisa tu conexión y vuelve a intentar.';
     } finally {
       if (attempt === joinAttempt) { joining = false; updatePanel(); }
@@ -410,8 +410,7 @@
       <dialog id="sala-dialog" aria-labelledby="sala-heading">
         <header><h2 id="sala-heading">Sala de alumnos</h2><button type="button" class="close-button" data-sala="close" aria-label="Volver al juego">✕</button></header>
         <form data-sala="form" autocomplete="off">
-          <p>Entra con tu ID de Aula Digital QR. Tus compañeros verán tu nombre de pila.</p>
-          <label>Grupo<select data-sala="group"><option value="3A">3.º A · Maestro Ángel</option><option value="6B">6.º B · Maestro Emilio</option></select></label>
+          <p>Con tu ID de Aula Digital QR encontraremos tu grupo. Tus compañeros verán tu nombre de pila.</p>
           <label>Mi ID de alumno<input data-sala="id" type="password" maxlength="160" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
           <button data-sala="join" class="primary-button" type="submit">Entrar a la sala</button>
         </form>

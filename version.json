@@ -1,5 +1,5 @@
 {
-  "version": "v18-cc128d56937dcbb0",
+  "version": "v18-f09bd72f6918864e",
   "assets": {
     "Pacman_Educativo_Web.html": "50d94181dff87ea1e2e1",
     "adventure-save.js": "fc76fc7b3fa450534c0d",
@@ -53,8 +53,8 @@
     "pacman-ui.js": "41b2b66eea041bb3ad93",
     "playground-engine.js": "b385c9fbf2c1936365bb",
     "playground-ui.js": "d7e85302375ce1ed7b8c",
-    "sala-online.css": "83ea342b7bbb6ad2fc73",
-    "sala-online.js": "dff640ca699acf8b3f98",
+    "sala-online.css": "a2c8d38973b6a1d2c957",
+    "sala-online.js": "3f45d588ae13a53f9909",
     "school-editor.js": "905bd8d5f80fdea6f16a",
     "school-settings.js": "78cd2631ac1094ff3ed3",
     "style.css": "1740991ba1cda9318f33",

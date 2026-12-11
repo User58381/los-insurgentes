@@ -405,6 +405,7 @@ test('sala: un alumno remoto se dibuja con el contexto del juego y solo en su ub
  T.startGame();
  assert.equal(T.getState().phase,'title');assert(d.getElementById('sala-dialog').open);assert(!w.CharacterSelect.isOpen());
  const form=d.querySelector('[data-sala="form"]');form.reportValidity=()=>true;
+ assert.equal(form.querySelectorAll('input').length,1);assert.equal(form.querySelector('select'),null);
  d.querySelector('[data-sala="id"]').value='fixture';
  form.dispatchEvent({type:'submit'});
  await new Promise(setImmediate);await sync();
@@ -434,7 +435,8 @@ test('mismo dispositivo: al cambiar de alumno se separan estrellas, retos, Pac-M
  w.INSURGENTES_SALA_URL='/sala-de-prueba';
  w.fetch=async(_url,request)=>{
    const q=JSON.parse(request.body);
-   const body=q.action==='join'?{token:'sesion-local',playerId:'yo',group:q.group,
+   if(q.action==='join')assert.deepEqual(Object.keys(q).sort(),['action','studentId']);
+   const body=q.action==='join'?{token:'sesion-local',playerId:'yo',group:q.studentId==='primero'?'3A':'6B',
      profileKey:q.studentId==='primero'?keyA:keyB,displayName:'Estudiante',type:'game',personalPoints:0}:{ok:true};
    return {ok:true,json:async()=>body};
  };
