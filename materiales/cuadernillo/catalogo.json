@@ -7,742 +7,848 @@
       "seccion": "Lectura y lenguaje",
       "paginaPDF": 5,
       "paginaCuadernillo": 1,
-      "id": "p005"
+      "id": "p005",
+      "numero": 1
     },
     {
       "titulo": "Completa la palabra",
       "seccion": "Lectura y lenguaje",
       "paginaPDF": 6,
       "paginaCuadernillo": 2,
-      "id": "p006"
+      "id": "p006",
+      "numero": 2
     },
     {
       "titulo": "Une palabra e imagen",
       "seccion": "Lectura y lenguaje",
       "paginaPDF": 7,
       "paginaCuadernillo": 3,
-      "id": "p007"
+      "id": "p007",
+      "numero": 3
     },
     {
       "titulo": "¿Qué rima?",
       "seccion": "Lectura y lenguaje",
       "paginaPDF": 8,
       "paginaCuadernillo": 4,
-      "id": "p008"
+      "id": "p008",
+      "numero": 4
     },
     {
       "titulo": "Ordena la oración",
       "seccion": "Lectura y lenguaje",
       "paginaPDF": 9,
       "paginaCuadernillo": 5,
-      "id": "p009"
+      "id": "p009",
+      "numero": 5
     },
     {
       "titulo": "Mi cuento en tres partes",
       "seccion": "Lectura y lenguaje",
       "paginaPDF": 10,
       "paginaCuadernillo": 6,
-      "id": "p010"
+      "id": "p010",
+      "numero": 6
     },
     {
       "titulo": "Busca la letra",
       "seccion": "Lectura y lenguaje",
       "paginaPDF": 11,
       "paginaCuadernillo": 7,
-      "id": "p011"
+      "id": "p011",
+      "numero": 7
     },
     {
       "titulo": "Singular y plural",
       "seccion": "Lectura y lenguaje",
       "paginaPDF": 12,
       "paginaCuadernillo": 8,
-      "id": "p012"
+      "id": "p012",
+      "numero": 8
     },
     {
       "titulo": "Describe un objeto",
       "seccion": "Lectura y lenguaje",
       "paginaPDF": 13,
       "paginaCuadernillo": 9,
-      "id": "p013"
+      "id": "p013",
+      "numero": 9
     },
     {
       "titulo": "Palabras amables",
       "seccion": "Lectura y lenguaje",
       "paginaPDF": 14,
       "paginaCuadernillo": 10,
-      "id": "p014"
+      "id": "p014",
+      "numero": 10
     },
     {
       "titulo": "¿Quién, dónde y qué hizo?",
       "seccion": "Lectura y lenguaje",
       "paginaPDF": 15,
       "paginaCuadernillo": 11,
-      "id": "p015"
+      "id": "p015",
+      "numero": 11
     },
     {
       "titulo": "Familias de palabras",
       "seccion": "Lectura y lenguaje",
       "paginaPDF": 16,
       "paginaCuadernillo": 12,
-      "id": "p016"
+      "id": "p016",
+      "numero": 12
     },
     {
       "titulo": "Mayúscula y punto",
       "seccion": "Lectura y lenguaje",
       "paginaPDF": 17,
       "paginaCuadernillo": 13,
-      "id": "p017"
+      "id": "p017",
+      "numero": 13
     },
     {
       "titulo": "Adivina, adivinador",
       "seccion": "Lectura y lenguaje",
       "paginaPDF": 18,
       "paginaCuadernillo": 14,
-      "id": "p018"
+      "id": "p018",
+      "numero": 14
     },
     {
       "titulo": "Mi palabra favorita",
       "seccion": "Lectura y lenguaje",
       "paginaPDF": 19,
       "paginaCuadernillo": 15,
-      "id": "p019"
+      "id": "p019",
+      "numero": 15
     },
     {
       "titulo": "Lee y responde",
       "seccion": "Lectura y lenguaje",
       "paginaPDF": 20,
       "paginaCuadernillo": 16,
-      "id": "p020"
+      "id": "p020",
+      "numero": 16
     },
     {
       "titulo": "Completa la historia",
       "seccion": "Lectura y lenguaje",
       "paginaPDF": 21,
       "paginaCuadernillo": 17,
-      "id": "p021"
+      "id": "p021",
+      "numero": 17
     },
     {
       "titulo": "Semáforo de lectura",
       "seccion": "Lectura y lenguaje",
       "paginaPDF": 22,
       "paginaCuadernillo": 18,
-      "id": "p022"
+      "id": "p022",
+      "numero": 18
     },
     {
       "titulo": "Cuenta y escribe",
       "seccion": "Matemáticas",
       "paginaPDF": 24,
       "paginaCuadernillo": 20,
-      "id": "p024"
+      "id": "p024",
+      "numero": 19
     },
     {
       "titulo": "Antes y después",
       "seccion": "Matemáticas",
       "paginaPDF": 25,
       "paginaCuadernillo": 21,
-      "id": "p025"
+      "id": "p025",
+      "numero": 20
     },
     {
       "titulo": "Sumas con dibujos",
       "seccion": "Matemáticas",
       "paginaPDF": 26,
       "paginaCuadernillo": 22,
-      "id": "p026"
+      "id": "p026",
+      "numero": 21
     },
     {
       "titulo": "Restas sencillas",
       "seccion": "Matemáticas",
       "paginaPDF": 27,
       "paginaCuadernillo": 23,
-      "id": "p027"
+      "id": "p027",
+      "numero": 22
     },
     {
       "titulo": "Mayor, menor o igual",
       "seccion": "Matemáticas",
       "paginaPDF": 28,
       "paginaCuadernillo": 24,
-      "id": "p028"
+      "id": "p028",
+      "numero": 23
     },
     {
       "titulo": "Series de números",
       "seccion": "Matemáticas",
       "paginaPDF": 29,
       "paginaCuadernillo": 25,
-      "id": "p029"
+      "id": "p029",
+      "numero": 24
     },
     {
       "titulo": "Figuras geométricas",
       "seccion": "Matemáticas",
       "paginaPDF": 30,
       "paginaCuadernillo": 26,
-      "id": "p030"
+      "id": "p030",
+      "numero": 25
     },
     {
       "titulo": "Decenas y unidades",
       "seccion": "Matemáticas",
       "paginaPDF": 31,
       "paginaCuadernillo": 27,
-      "id": "p031"
+      "id": "p031",
+      "numero": 26
     },
     {
       "titulo": "Problema de lápices",
       "seccion": "Matemáticas",
       "paginaPDF": 32,
       "paginaCuadernillo": 28,
-      "id": "p032"
+      "id": "p032",
+      "numero": 27
     },
     {
       "titulo": "Problema de frutas",
       "seccion": "Matemáticas",
       "paginaPDF": 33,
       "paginaCuadernillo": 29,
-      "id": "p033"
+      "id": "p033",
+      "numero": 28
     },
     {
       "titulo": "Cuenta de cinco en cinco",
       "seccion": "Matemáticas",
       "paginaPDF": 34,
       "paginaCuadernillo": 30,
-      "id": "p034"
+      "id": "p034",
+      "numero": 29
     },
     {
       "titulo": "El reloj",
       "seccion": "Matemáticas",
       "paginaPDF": 35,
       "paginaCuadernillo": 31,
-      "id": "p035"
+      "id": "p035",
+      "numero": 30
     },
     {
       "titulo": "Monedas de juguete",
       "seccion": "Matemáticas",
       "paginaPDF": 36,
       "paginaCuadernillo": 32,
-      "id": "p036"
+      "id": "p036",
+      "numero": 31
     },
     {
       "titulo": "Medidas con objetos",
       "seccion": "Matemáticas",
       "paginaPDF": 37,
       "paginaCuadernillo": 33,
-      "id": "p037"
+      "id": "p037",
+      "numero": 32
     },
     {
       "titulo": "Problema de animales",
       "seccion": "Matemáticas",
       "paginaPDF": 38,
       "paginaCuadernillo": 34,
-      "id": "p038"
+      "id": "p038",
+      "numero": 33
     },
     {
       "titulo": "Mitades",
       "seccion": "Matemáticas",
       "paginaPDF": 39,
       "paginaCuadernillo": 35,
-      "id": "p039"
+      "id": "p039",
+      "numero": 34
     },
     {
       "titulo": "Mi reto matemático",
       "seccion": "Matemáticas",
       "paginaPDF": 40,
       "paginaCuadernillo": 36,
-      "id": "p040"
+      "id": "p040",
+      "numero": 35
     },
     {
       "titulo": "Encuentra las diferencias",
       "seccion": "Atención y pensamiento",
       "paginaPDF": 42,
       "paginaCuadernillo": 38,
-      "id": "p042"
+      "id": "p042",
+      "numero": 36
     },
     {
       "titulo": "Sigue la secuencia",
       "seccion": "Atención y pensamiento",
       "paginaPDF": 43,
       "paginaCuadernillo": 39,
-      "id": "p043"
+      "id": "p043",
+      "numero": 37
     },
     {
       "titulo": "Observa y recuerda",
       "seccion": "Atención y pensamiento",
       "paginaPDF": 44,
       "paginaCuadernillo": 40,
-      "id": "p044"
+      "id": "p044",
+      "numero": 38
     },
     {
       "titulo": "Clasifica por color",
       "seccion": "Atención y pensamiento",
       "paginaPDF": 45,
       "paginaCuadernillo": 41,
-      "id": "p045"
+      "id": "p045",
+      "numero": 39
     },
     {
       "titulo": "¿Cuál no pertenece?",
       "seccion": "Atención y pensamiento",
       "paginaPDF": 46,
       "paginaCuadernillo": 42,
-      "id": "p046"
+      "id": "p046",
+      "numero": 40
     },
     {
       "titulo": "Laberinto tranquilo",
       "seccion": "Atención y pensamiento",
       "paginaPDF": 47,
       "paginaCuadernillo": 43,
-      "id": "p047"
+      "id": "p047",
+      "numero": 41
     },
     {
       "titulo": "Completa el dibujo",
       "seccion": "Atención y pensamiento",
       "paginaPDF": 48,
       "paginaCuadernillo": 44,
-      "id": "p048"
+      "id": "p048",
+      "numero": 42
     },
     {
       "titulo": "Busca formas alrededor",
       "seccion": "Atención y pensamiento",
       "paginaPDF": 49,
       "paginaCuadernillo": 45,
-      "id": "p049"
+      "id": "p049",
+      "numero": 43
     },
     {
       "titulo": "Instrucciones en pasos",
       "seccion": "Atención y pensamiento",
       "paginaPDF": 50,
       "paginaCuadernillo": 46,
-      "id": "p050"
+      "id": "p050",
+      "numero": 44
     },
     {
       "titulo": "Memoria de palabras",
       "seccion": "Atención y pensamiento",
       "paginaPDF": 51,
       "paginaCuadernillo": 47,
-      "id": "p051"
+      "id": "p051",
+      "numero": 45
     },
     {
       "titulo": "Ordena por tamaño",
       "seccion": "Atención y pensamiento",
       "paginaPDF": 52,
       "paginaCuadernillo": 48,
-      "id": "p052"
+      "id": "p052",
+      "numero": 46
     },
     {
       "titulo": "Cuenta los símbolos",
       "seccion": "Atención y pensamiento",
       "paginaPDF": 53,
       "paginaCuadernillo": 49,
-      "id": "p053"
+      "id": "p053",
+      "numero": 47
     },
     {
       "titulo": "Atención al detalle",
       "seccion": "Atención y pensamiento",
       "paginaPDF": 54,
       "paginaCuadernillo": 50,
-      "id": "p054"
+      "id": "p054",
+      "numero": 48
     },
     {
       "titulo": "¿Qué cambió?",
       "seccion": "Atención y pensamiento",
       "paginaPDF": 55,
       "paginaCuadernillo": 51,
-      "id": "p055"
+      "id": "p055",
+      "numero": 49
     },
     {
       "titulo": "Sigue el ritmo",
       "seccion": "Atención y pensamiento",
       "paginaPDF": 56,
       "paginaCuadernillo": 52,
-      "id": "p056"
+      "id": "p056",
+      "numero": 50
     },
     {
       "titulo": "Ordena la rutina",
       "seccion": "Atención y pensamiento",
       "paginaPDF": 57,
       "paginaCuadernillo": 53,
-      "id": "p057"
+      "id": "p057",
+      "numero": 51
     },
     {
       "titulo": "Encuentra cinco",
       "seccion": "Atención y pensamiento",
       "paginaPDF": 58,
       "paginaCuadernillo": 54,
-      "id": "p058"
+      "id": "p058",
+      "numero": 52
     },
     {
       "titulo": "Pausa y regreso",
       "seccion": "Atención y pensamiento",
       "paginaPDF": 59,
       "paginaCuadernillo": 55,
-      "id": "p059"
+      "id": "p059",
+      "numero": 53
     },
     {
       "titulo": "Dibujo con círculos",
       "seccion": "Creatividad y motricidad",
       "paginaPDF": 61,
       "paginaCuadernillo": 57,
-      "id": "p061"
+      "id": "p061",
+      "numero": 54
     },
     {
       "titulo": "Caminos de líneas",
       "seccion": "Creatividad y motricidad",
       "paginaPDF": 62,
       "paginaCuadernillo": 58,
-      "id": "p062"
+      "id": "p062",
+      "numero": 55
     },
     {
       "titulo": "Mi animal fantástico",
       "seccion": "Creatividad y motricidad",
       "paginaPDF": 63,
       "paginaCuadernillo": 59,
-      "id": "p063"
+      "id": "p063",
+      "numero": 56
     },
     {
       "titulo": "Diseña una bandera",
       "seccion": "Creatividad y motricidad",
       "paginaPDF": 64,
       "paginaCuadernillo": 60,
-      "id": "p064"
+      "id": "p064",
+      "numero": 57
     },
     {
       "titulo": "Dibujo paso a paso",
       "seccion": "Creatividad y motricidad",
       "paginaPDF": 65,
       "paginaCuadernillo": 61,
-      "id": "p065"
+      "id": "p065",
+      "numero": 58
     },
     {
       "titulo": "Mi lugar favorito",
       "seccion": "Creatividad y motricidad",
       "paginaPDF": 66,
       "paginaCuadernillo": 62,
-      "id": "p066"
+      "id": "p066",
+      "numero": 59
     },
     {
       "titulo": "Crea un robot",
       "seccion": "Creatividad y motricidad",
       "paginaPDF": 67,
       "paginaCuadernillo": 63,
-      "id": "p067"
+      "id": "p067",
+      "numero": 60
     },
     {
       "titulo": "Trazos con caminos",
       "seccion": "Creatividad y motricidad",
       "paginaPDF": 68,
       "paginaCuadernillo": 64,
-      "id": "p068"
+      "id": "p068",
+      "numero": 61
     },
     {
       "titulo": "Texturas dibujadas",
       "seccion": "Creatividad y motricidad",
       "paginaPDF": 69,
       "paginaCuadernillo": 65,
-      "id": "p069"
+      "id": "p069",
+      "numero": 62
     },
     {
       "titulo": "Tarjeta de agradecimiento",
       "seccion": "Creatividad y motricidad",
       "paginaPDF": 70,
       "paginaCuadernillo": 66,
-      "id": "p070"
+      "id": "p070",
+      "numero": 63
     },
     {
       "titulo": "Mi jardín",
       "seccion": "Creatividad y motricidad",
       "paginaPDF": 71,
       "paginaCuadernillo": 67,
-      "id": "p071"
+      "id": "p071",
+      "numero": 64
     },
     {
       "titulo": "Historieta de cuatro cuadros",
       "seccion": "Creatividad y motricidad",
       "paginaPDF": 72,
       "paginaCuadernillo": 68,
-      "id": "p072"
+      "id": "p072",
+      "numero": 65
     },
     {
       "titulo": "Patrones decorativos",
       "seccion": "Creatividad y motricidad",
       "paginaPDF": 73,
       "paginaCuadernillo": 69,
-      "id": "p073"
+      "id": "p073",
+      "numero": 66
     },
     {
       "titulo": "Construye con figuras",
       "seccion": "Creatividad y motricidad",
       "paginaPDF": 74,
       "paginaCuadernillo": 70,
-      "id": "p074"
+      "id": "p074",
+      "numero": 67
     },
     {
       "titulo": "Mi superpoder",
       "seccion": "Creatividad y motricidad",
       "paginaPDF": 75,
       "paginaCuadernillo": 71,
-      "id": "p075"
+      "id": "p075",
+      "numero": 68
     },
     {
       "titulo": "Colores que elijo",
       "seccion": "Creatividad y motricidad",
       "paginaPDF": 76,
       "paginaCuadernillo": 72,
-      "id": "p076"
+      "id": "p076",
+      "numero": 69
     },
     {
       "titulo": "Termina la imagen",
       "seccion": "Creatividad y motricidad",
       "paginaPDF": 77,
       "paginaCuadernillo": 73,
-      "id": "p077"
+      "id": "p077",
+      "numero": 70
     },
     {
       "titulo": "¿Cómo me siento hoy?",
       "seccion": "Emociones y convivencia",
       "paginaPDF": 79,
       "paginaCuadernillo": 75,
-      "id": "p079"
+      "id": "p079",
+      "numero": 71
     },
     {
       "titulo": "Mi cuerpo me avisa",
       "seccion": "Emociones y convivencia",
       "paginaPDF": 80,
       "paginaCuadernillo": 76,
-      "id": "p080"
+      "id": "p080",
+      "numero": 72
     },
     {
       "titulo": "Lo que me ayuda",
       "seccion": "Emociones y convivencia",
       "paginaPDF": 81,
       "paginaCuadernillo": 77,
-      "id": "p081"
+      "id": "p081",
+      "numero": 73
     },
     {
       "titulo": "Pedir ayuda",
       "seccion": "Emociones y convivencia",
       "paginaPDF": 82,
       "paginaCuadernillo": 78,
-      "id": "p082"
+      "id": "p082",
+      "numero": 74
     },
     {
       "titulo": "Palabras respetuosas",
       "seccion": "Emociones y convivencia",
       "paginaPDF": 83,
       "paginaCuadernillo": 79,
-      "id": "p083"
+      "id": "p083",
+      "numero": 75
     },
     {
       "titulo": "Mis fortalezas",
       "seccion": "Emociones y convivencia",
       "paginaPDF": 84,
       "paginaCuadernillo": 80,
-      "id": "p084"
+      "id": "p084",
+      "numero": 76
     },
     {
       "titulo": "Cuando algo es difícil",
       "seccion": "Emociones y convivencia",
       "paginaPDF": 85,
       "paginaCuadernillo": 81,
-      "id": "p085"
+      "id": "p085",
+      "numero": 77
     },
     {
       "titulo": "Escuchar y esperar",
       "seccion": "Emociones y convivencia",
       "paginaPDF": 86,
       "paginaCuadernillo": 82,
-      "id": "p086"
+      "id": "p086",
+      "numero": 78
     },
     {
       "titulo": "Mis gustos y preferencias",
       "seccion": "Emociones y convivencia",
       "paginaPDF": 87,
       "paginaCuadernillo": 83,
-      "id": "p087"
+      "id": "p087",
+      "numero": 79
     },
     {
       "titulo": "Soluciones tranquilas",
       "seccion": "Emociones y convivencia",
       "paginaPDF": 88,
       "paginaCuadernillo": 84,
-      "id": "p088"
+      "id": "p088",
+      "numero": 80
     },
     {
       "titulo": "Mi espacio personal",
       "seccion": "Emociones y convivencia",
       "paginaPDF": 89,
       "paginaCuadernillo": 85,
-      "id": "p089"
+      "id": "p089",
+      "numero": 81
     },
     {
       "titulo": "Agradezco",
       "seccion": "Emociones y convivencia",
       "paginaPDF": 90,
       "paginaCuadernillo": 86,
-      "id": "p090"
+      "id": "p090",
+      "numero": 82
     },
     {
       "titulo": "Reconozco emociones",
       "seccion": "Emociones y convivencia",
       "paginaPDF": 91,
       "paginaCuadernillo": 87,
-      "id": "p091"
+      "id": "p091",
+      "numero": 83
     },
     {
       "titulo": "Un buen compañero",
       "seccion": "Emociones y convivencia",
       "paginaPDF": 92,
       "paginaCuadernillo": 88,
-      "id": "p092"
+      "id": "p092",
+      "numero": 84
     },
     {
       "titulo": "Mi caja de calma",
       "seccion": "Emociones y convivencia",
       "paginaPDF": 93,
       "paginaCuadernillo": 89,
-      "id": "p093"
+      "id": "p093",
+      "numero": 85
     },
     {
       "titulo": "Si necesito una pausa",
       "seccion": "Emociones y convivencia",
       "paginaPDF": 94,
       "paginaCuadernillo": 90,
-      "id": "p094"
+      "id": "p094",
+      "numero": 86
     },
     {
       "titulo": "Celebro mi esfuerzo",
       "seccion": "Emociones y convivencia",
       "paginaPDF": 95,
       "paginaCuadernillo": 91,
-      "id": "p095"
+      "id": "p095",
+      "numero": 87
     },
     {
       "titulo": "Una cosa a la vez",
       "seccion": "Emociones y convivencia",
       "paginaPDF": 96,
       "paginaCuadernillo": 92,
-      "id": "p096"
+      "id": "p096",
+      "numero": 88
     },
     {
       "titulo": "Mi rutina de mañana",
       "seccion": "Habilidades para la vida",
       "paginaPDF": 98,
       "paginaCuadernillo": 94,
-      "id": "p098"
+      "id": "p098",
+      "numero": 89
     },
     {
       "titulo": "Cuido mis materiales",
       "seccion": "Habilidades para la vida",
       "paginaPDF": 99,
       "paginaCuadernillo": 95,
-      "id": "p099"
+      "id": "p099",
+      "numero": 90
     },
     {
       "titulo": "Hábitos de higiene",
       "seccion": "Habilidades para la vida",
       "paginaPDF": 100,
       "paginaCuadernillo": 96,
-      "id": "p100"
+      "id": "p100",
+      "numero": 91
     },
     {
       "titulo": "Alimentos variados",
       "seccion": "Habilidades para la vida",
       "paginaPDF": 101,
       "paginaCuadernillo": 97,
-      "id": "p101"
+      "id": "p101",
+      "numero": 92
     },
     {
       "titulo": "Cruzar con cuidado",
       "seccion": "Habilidades para la vida",
       "paginaPDF": 102,
       "paginaCuadernillo": 98,
-      "id": "p102"
+      "id": "p102",
+      "numero": 93
     },
     {
       "titulo": "Pido permiso",
       "seccion": "Habilidades para la vida",
       "paginaPDF": 103,
       "paginaCuadernillo": 99,
-      "id": "p103"
+      "id": "p103",
+      "numero": 94
     },
     {
       "titulo": "Mi mochila",
       "seccion": "Habilidades para la vida",
       "paginaPDF": 104,
       "paginaCuadernillo": 100,
-      "id": "p104"
+      "id": "p104",
+      "numero": 95
     },
     {
       "titulo": "Ordeno mi espacio",
       "seccion": "Habilidades para la vida",
       "paginaPDF": 105,
       "paginaCuadernillo": 101,
-      "id": "p105"
+      "id": "p105",
+      "numero": 96
     },
     {
       "titulo": "Ayudo en casa",
       "seccion": "Habilidades para la vida",
       "paginaPDF": 106,
       "paginaCuadernillo": 102,
-      "id": "p106"
+      "id": "p106",
+      "numero": 97
     },
     {
       "titulo": "Sigo una receta sencilla",
       "seccion": "Habilidades para la vida",
       "paginaPDF": 107,
       "paginaCuadernillo": 103,
-      "id": "p107"
+      "id": "p107",
+      "numero": 98
     },
     {
       "titulo": "Días de la semana",
       "seccion": "Habilidades para la vida",
       "paginaPDF": 108,
       "paginaCuadernillo": 104,
-      "id": "p108"
+      "id": "p108",
+      "numero": 99
     },
     {
       "titulo": "El clima",
       "seccion": "Habilidades para la vida",
       "paginaPDF": 109,
       "paginaCuadernillo": 105,
-      "id": "p109"
+      "id": "p109",
+      "numero": 100
     },
     {
       "titulo": "Mi comunidad",
       "seccion": "Habilidades para la vida",
       "paginaPDF": 110,
       "paginaCuadernillo": 106,
-      "id": "p110"
+      "id": "p110",
+      "numero": 101
     },
     {
       "titulo": "Cuidamos el agua",
       "seccion": "Habilidades para la vida",
       "paginaPDF": 111,
       "paginaCuadernillo": 107,
-      "id": "p111"
+      "id": "p111",
+      "numero": 102
     },
     {
       "titulo": "Reciclo y reutilizo",
       "seccion": "Habilidades para la vida",
       "paginaPDF": 112,
       "paginaCuadernillo": 107,
-      "id": "p112"
+      "id": "p112",
+      "numero": 103
     },
     {
       "titulo": "Plan de una tarea",
       "seccion": "Habilidades para la vida",
       "paginaPDF": 113,
       "paginaCuadernillo": 108,
-      "id": "p113"
+      "id": "p113",
+      "numero": 104
     },
     {
       "titulo": "Puedo elegir",
       "seccion": "Habilidades para la vida",
       "paginaPDF": 114,
       "paginaCuadernillo": 109,
-      "id": "p114"
+      "id": "p114",
+      "numero": 105
     },
     {
       "titulo": "Mi logro de hoy",
       "seccion": "Habilidades para la vida",
       "paginaPDF": 115,
       "paginaCuadernillo": 110,
-      "id": "p115"
+      "id": "p115",
+      "numero": 106
     }
   ],
   "almacenamiento": "portal-privado"
