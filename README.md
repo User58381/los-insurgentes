@@ -1,10 +1,12 @@
-# Los Insurgentes · La aventura del saber — v17
+# Los Insurgentes · La aventura del saber — v18
 
-## Sala de 3.º A y 6.º B · Diciembre de 2026
+## Sala en línea de 3.º A y 6.º B
 
-Cada alumno puede elegir su grupo y entrar a la sala con el ID que usa para consultar sus reportes. Los compañeros que comparten el patio o el mismo salón se ven con un alias y pueden saludarse. La partida individual y sus logros se guardan en el dispositivo.
+Para jugar, selecciona el grupo y escribe tu ID de alumno. El panel lateral indica quién está conectado y en qué lugar de la escuela está. En el patio y los salones, los jugadores en línea caminan con su nombre de pila y un distintivo de color. Pueden saludarse y encontrarse en el mismo lugar. Los maestros y alumnos que forman parte de la aventura siguen ofreciendo sus actividades.
 
-El marcador de la explanada muestra los puntos escolares acumulados de 3.º A y 6.º B. El servicio consulta las pestañas Puntos de las dos hojas de reportes. La puerta de 6.º B conduce al salón del maestro Emilio. En el menú de clima se pueden probar los bancos de neblina y la lluvia con salpicaduras.
+El cartel de la explanada y el pizarrón de Emilio muestran los puntos que los alumnos han ganado **jugando**. Todos ven los mismos totales por grupo. El servicio guarda las recompensas en la base compartida y reconoce los reintentos. Las hojas de reportes se utilizan para validar la identidad. Cada alumno tiene su propio guardado de aventura en el dispositivo.
+
+La puerta entre 1.º B y 5.º A lleva al salón de Emilio. El menú de clima permite probar la lluvia, la tormenta y la neblina del patio.
 
 ## Novedades de v16
 
@@ -81,5 +83,5 @@ Respeta silencio global, pausas y regreso a la música del patio.
 
 `node --test tests/*.cjs` ejecuta pruebas de lógica, integración, guardados,
 controles, clima, audio y escondidas. `python3 preparar_version.py` regenera los
-hashes de recursos y el identificador v17 después de cualquier edición.
+hashes de recursos y el identificador v18 después de cualquier edición.
 Consulta `VERIFICACION_V16.txt` para el alcance de la revisión de esta entrega.

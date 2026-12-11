@@ -11,14 +11,19 @@ function normalize(data,receivedAt){const c=data?.current;if(!c||!Number.isFinit
 function validateCache(c,now){return !!(c&&Number.isFinite(c.temperature)&&c.temperature>=-65&&c.temperature<=65&&CODES.has(c.code)&&Number.isFinite(c.receivedAt)&&c.receivedAt<=now+60000);}
 function winter(current,options){if(options.uniform==='winter')return true;if(options.uniform==='daily')return false;return !!current&&current.temperature<=options.threshold;}
 function createController({fetch:fetcher,storage,now=()=>Date.now(),timeout=10000,setTimer=setTimeout,clearTimer=clearTimeout}={}){
- let preferences={...DEFAULTS},current=null,demo=null,busy=false,failed=false,listeners=new Set(),lastAttempt=0;
+ let preferences={...DEFAULTS},current=null,demo=null,shared=null,inRoom=false,busy=false,failed=false,listeners=new Set(),lastAttempt=0;
  try{preferences=settings(JSON.parse(storage?.getItem(SETTINGS)||'null'));const cached=JSON.parse(storage?.getItem(KEY)||'null');if(validateCache(cached,now()))current=cached;}catch(_){}
- function snapshot(){const data=demo||current,age=data?Math.max(0,now()-data.receivedAt):null;return {data,condition:data?condition(data.code,data.precipitation,data.cloud):null,source:demo?'demo':data?(failed||age>STALE?'cached':'live'):'unavailable',age,busy,failed,settings:{...preferences},winter:winter(data,preferences),lastAttempt};}
+ function snapshot(){const data=demo||(inRoom?shared:current),age=data?Math.max(0,now()-data.receivedAt):null;return {data,inRoom,condition:data?condition(data.code,data.precipitation,data.cloud):null,source:demo?'demo':data?((!inRoom&&failed)||age>STALE?'cached':'live'):'unavailable',age,busy,failed,settings:{...preferences},winter:winter(data,preferences),lastAttempt};}
  function emit(){for(const fn of listeners)fn(snapshot());}
- async function refresh(){if(busy||!fetcher)return false;busy=true;lastAttempt=now();emit();const abort=new AbortController(),timer=setTimer(()=>abort.abort(),timeout);try{const response=await fetcher(URL,{signal:abort.signal,cache:'no-store'});if(!response.ok)throw Error('HTTP '+response.status);current=normalize(await response.json(),now());failed=false;try{storage?.setItem(KEY,JSON.stringify(current));}catch(_){}return true;}catch(_){failed=true;return false;}finally{clearTimer(timer);busy=false;emit();}}
+ async function refresh(){if(inRoom||busy||!fetcher)return false;busy=true;lastAttempt=now();emit();const abort=new AbortController(),timer=setTimer(()=>abort.abort(),timeout);try{const response=await fetcher(URL,{signal:abort.signal,cache:'no-store'});if(!response.ok)throw Error('HTTP '+response.status);current=normalize(await response.json(),now());failed=false;try{storage?.setItem(KEY,JSON.stringify(current));}catch(_){}return true;}catch(_){failed=true;return false;}finally{clearTimer(timer);busy=false;emit();}}
  function setSettings(value){preferences=settings({...preferences,...value});try{storage?.setItem(SETTINGS,JSON.stringify(preferences));}catch(_){}emit();}
  function setDemo(id){const codes={clear:[24,0,0,5],cloudy:[16,3,0,100],rain:[14,63,2,100],storm:[13,95,7,100],fog:[10,45,0,100],snow:[0,73,.3,100]};const v=codes[id];demo=v?{temperature:v[0],feelsLike:v[0],code:v[1],precipitation:v[2],cloud:v[3],isDay:true,observation:'',receivedAt:now()}:null;emit();}
- return {snapshot,refresh,setSettings,setDemo,isWinter:()=>snapshot().winter,subscribe(fn){listeners.add(fn);return()=>listeners.delete(fn);},uniformColumn(actor,day,fallback){return preferences.peDay===day?6+(actor.style==='girl'?1:0):fallback;}};
+ function setShared(data,active){
+  const next=active&&validateCache(data,Number.MAX_SAFE_INTEGER)?data:null;
+  if(inRoom===active&&shared?.receivedAt===next?.receivedAt)return;
+  inRoom=active;shared=next;emit();
+ }
+ return {snapshot,refresh,setSettings,setDemo,setShared,isWinter:()=>snapshot().winter,subscribe(fn){listeners.add(fn);return()=>listeners.delete(fn);},uniformColumn(actor,day,fallback){return preferences.peDay===day?6+(actor.style==='girl'?1:0):fallback;}};
 }
 // A single small tile repeats without a seam. Its gradients are never rebuilt per frame.
 function mistTile(doc){
@@ -128,12 +133,12 @@ function drawRain(ctx,width,height,t,strength,reducedMotion){
 function createBrowser(root){let storage;try{storage=root.localStorage;}catch(_){}const controller=createController({fetch:root.fetch?.bind(root),storage}),doc=root.document;
  let initialized=false,dialog,badge,options={},lastFocus=null,padDirection=0,padTime=0;
  const $=id=>doc.getElementById(id);
- function update(){if(!initialized)return;const s=controller.snapshot(),d=s.data,source=s.source==='demo'?'DEMOSTRACIÓN':s.source==='cached'?'Último dato':s.source==='live'?'Nuevo Laredo':'Sin conexión';
+ function update(){if(!initialized)return;const s=controller.snapshot(),d=s.data,source=s.source==='demo'?'DEMOSTRACIÓN':s.source==='cached'?'Último dato':s.source==='live'?(s.inRoom?'Clima de la sala':'Nuevo Laredo'):'Sin conexión';
  badge.innerHTML='';const icon=doc.createElement('span'),body=doc.createElement('span'),strong=doc.createElement('strong'),small=doc.createElement('small');icon.textContent=s.condition?.icon||'🌡';icon.setAttribute('aria-hidden','true');strong.textContent=d?formatTemperature(d.temperature):'— °C';small.textContent=source;body.append(strong,small);badge.append(icon,body);badge.classList.toggle('weather-demo',s.source==='demo');badge.setAttribute('aria-label',(d?d.temperature+' grados Celsius. '+s.condition.label+'. ':'Clima sin datos. ')+source+'. Abrir ajustes de clima y uniforme');
  $('weather-temperature').textContent=d?formatTemperature(d.temperature):'— °C';$('weather-condition').textContent=s.condition?.label||'Clima no disponible';
  $('weather-details').textContent=s.source==='demo'?'Modo de demostración: esta temperatura y estos efectos no son el clima actual.':d?`${s.source==='cached'?'Último dato guardado; no se pudo confirmar el clima actual. ':''}Consulta: ${new Date(d.receivedAt).toLocaleString('es-MX',{timeZone:'America/Matamoros',dateStyle:'short',timeStyle:'short'})}. ${d.feelsLike===null?'':'Sensación: '+formatTemperature(d.feelsLike)+'.'}`:'Conéctate a internet para consultar el clima. No se ha recibido ninguna temperatura; se conserva el uniforme del día.';
  $('weather-uniform-status').textContent=s.winter?'Uniforme de invierno: chamarra y pantalón del conjunto escolar, polo roja y tenis blancos. Niñas: rojo. Niños: azul marino.':'Uniforme del día. Educación Física se configura según el horario del grupo.';
- $('weather-refresh').disabled=s.busy;$('weather-refresh').textContent=s.busy?'Consultando…':'Actualizar clima real';$('weather-threshold').value=String(s.settings.threshold);$('weather-uniform-mode').value=s.settings.uniform;$('weather-pe-day').value=String(s.settings.peDay);
+ $('weather-refresh').disabled=s.busy||s.inRoom;$('weather-refresh').textContent=s.inRoom?'Clima compartido · actualización automática':s.busy?'Consultando…':'Actualizar clima real';$('weather-threshold').value=String(s.settings.threshold);$('weather-uniform-mode').value=s.settings.uniform;$('weather-pe-day').value=String(s.settings.peDay);
  doc.dispatchEvent(new CustomEvent('school-weather-change',{detail:s}));
  }
  function init(config={}){options=config;if(initialized)return;initialized=true;

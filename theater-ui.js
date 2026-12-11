@@ -13,14 +13,14 @@
   function timeLabel(seconds){seconds=Math.max(0,Math.floor(seconds));return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');}
   function readRecord(){
     record={easy:0,hard:0,mode:'easy',offsetMs:0};
-    try{const value=JSON.parse(localStorage.getItem(RECORD_KEY));if(value&&typeof value==='object'){
+    try{const value=JSON.parse(callbacks.recordStore?.readRecord(RECORD_KEY));if(value&&typeof value==='object'){
       for(const mode of ['easy','hard'])if(Number.isFinite(value[mode]))record[mode]=Math.max(0,Math.floor(value[mode]));
       if(R.MODES[value.mode])record.mode=value.mode;if(Number.isFinite(value.offsetMs))record.offsetMs=Math.max(-250,Math.min(250,value.offsetMs));
     }}catch(_){}
   }
   function saveRecord(){
     if(state){record[state.mode]=Math.max(record[state.mode],state.highScore,state.score);record.mode=state.mode;record.offsetMs=state.offsetMs;}
-    try{localStorage.setItem(RECORD_KEY,JSON.stringify(record));}catch(_){}
+    try{callbacks.recordStore?.writeRecord(RECORD_KEY,JSON.stringify(record));}catch(_){}
   }
   function resetState(mode=record.mode){state=R.createState(song,{mode,offsetMs:record.offsetMs,highScore:record[mode],finishAtDuration:false});if(Number.isFinite(audio.duration)&&audio.duration>song.beats.at(-1)+.3)state.duration=audio.duration;uiPhase='';}
   function buildCast(){
@@ -81,7 +81,13 @@
     }
   }
   function events(){
-    for(const event of state.events.splice(0))if(event.type==='complete'){saveRecord();callbacks.sound?.('victory');}
+    for(const event of state.events.splice(0))if(event.type==='complete'){
+      const accuracy=R.snapshot(state).accuracy;
+      for(const threshold of [50,75,90]){
+        if(accuracy>=threshold)window.SchoolGamePoints?.record('theater:'+threshold);
+      }
+      saveRecord();callbacks.sound?.('victory');
+    }
   }
   function render(){
     if(!state||!opened)return;
@@ -93,7 +99,7 @@
     $('theater-overlay').hidden=!menu;$('theater-mode-row').hidden=!['intro','complete','audioerror'].includes(stage);$('theater-offset-row').hidden=!menu;
     $('theater-play').hidden=!menu;$('theater-pause').disabled=!['playing','paused'].includes(stage);text('theater-pause',stage==='paused'?'▶ Continuar':'Ⅱ Pausa');
     text('theater-mode-info',R.MODES[state.mode].label+' · '+state.notes.length+' flechas · canción completa');
-    if(stage==='intro'){text('theater-overlay-title','¡La escuela hace música!');text('theater-overlay-copy','¿Quieres ensayar una canción en el teatro con el maestro Ángel? Tú cantas con tus compañeros y él toca la guitarra. Los profes y el director vienen a escucharlos.');text('theater-play','Enter / A · Sí, ensayar');}
+    if(stage==='intro'){text('theater-overlay-title','¡La escuela hace música!');text('theater-overlay-copy','¿Quieres ensayar una canción en el teatro con el maestro Ángel? Él toca la guitarra y tú sigues las flechas. Al terminar, tu grupo gana 10 puntos la primera vez que alcanzas cada meta de precisión: 50%, 75% y 90%.');text('theater-play','Enter / A · Sí, ensayar');}
     else if(stage==='paused'){text('theater-overlay-title','Ensayo en pausa');text('theater-overlay-copy','La canción y las flechas te esperan. Elige continuar o volver a la explanada.');text('theater-play','Enter / A · Continuar ensayo');}
     else if(stage==='complete'){text('theater-overlay-title','¡Bravo, '+(callbacks.player?.name||'artista')+'!');text('theater-overlay-copy','Ensayaron toda la canción. '+report.hits+' de '+report.notes+' flechas · '+report.accuracy+'% de precisión · mejor racha: '+report.bestCombo+'. ¡El director José Guadalupe y toda la escuela los aplauden!');text('theater-play','Enter / A · Ensayar otra vez');}
     else if(stage==='audioerror'){text('theater-overlay-title','La canción no se pudo cargar');text('theater-overlay-copy','Vuelve a intentarlo o actualiza el juego con el paquete completo. También puedes regresar a la explanada.');text('theater-play','Enter / A · Volver a intentar');}

@@ -338,7 +338,7 @@ const STUDENT_FRAMES = [[[65,27,117,213,57,213],[279,25,138,215,57,215],[501,27,
       if(state.scene==='classroom6b'){
         const emilio=TEACHERS.find(teacher=>teacher.id==='emilio').positions.classroom6b;
         if(distance(p,emilio)<62) return {id:'emilio',label:'Saludar al maestro Emilio',...emilio};
-        if(distance(p,{x:618,y:205})<95) return {id:'scoreboard',label:'Leer el marcador de grupos',x:618,y:205};
+        if(distance(p,{x:618,y:205})<95) return {id:'scoreboard',label:'Ver puntos del juego',x:618,y:205};
         return null;
       }
       const mission=nearbyTeacherMission(state);if(mission)return {...mission,id:'teacher-'+mission.hostId};
@@ -350,7 +350,7 @@ const STUDENT_FRAMES = [[[65,27,117,213,57,213],[279,25,138,215,57,215],[501,27,
     if (p.y < 1140 && distance(p, {x:1104,y:1090}) < 63) return {id:'leave',label:'Salir por la entrada',x:1104,y:1090};
     if (distance(p,EMILIO_DOOR) < 50 && distance(p,EMILIO_DOOR)<distance(p,CLASSROOM_DOOR))
       return {id:'emilio-door',label:'Entrar al salón del maestro Emilio',x:EMILIO_DOOR.x,y:EMILIO_DOOR.y-11};
-    if (distance(p,SCOREBOARD)<61) return {id:'scoreboard',label:'Leer el marcador de grupos',...SCOREBOARD};
+    if (distance(p,SCOREBOARD)<61) return {id:'scoreboard',label:'Ver puntos del juego',...SCOREBOARD};
     if (distance(p,CLASSROOM_DOOR) < 65) return {id:'door',label:'Entrar a '+STATIONS.classroom.name,x:CLASSROOM_DOOR.x,y:CLASSROOM_DOOR.y-11};
     for (const id of ['fountain','field']) {
       const s = STATIONS[id];
@@ -372,7 +372,7 @@ const STUDENT_FRAMES = [[[65,27,117,213,57,213],[279,25,138,215,57,215],[501,27,
     return null;
   }
   function emit(state,type,payload={}) { state.events.push({type,...payload}); }
-  function interact(state) {
+  function interact(state, sharedKick) {
     if(state.phase==='welcome')return finishWelcome(state)?'welcome':null;
     if(state.phase==='uniform')return closeUniformGuide(state)?'uniform':null;
     if(state.phase==='trompo')return trompoAction(state)?'trompo':null;
@@ -392,7 +392,7 @@ const STUDENT_FRAMES = [[[65,27,117,213,57,213],[279,25,138,215,57,215],[501,27,
         const door=roomEntrance(state.scene);
         state.scene='outside'; p.x=door.x; p.y=door.y+6; p.facing='down'; emit(state,'transition'); break;
       }
-      case 'emilio': emit(state,'toast',{text:'Maestro Emilio: ¡Bienvenidos! En el pizarrón pueden consultar los puntos de ambos grupos.'}); break;
+      case 'emilio': emit(state,'toast',{text:'Maestro Emilio: ¡Bienvenidos! En el pizarrón pueden ver los puntos que sus grupos han ganado en el juego.'}); break;
       case 'scoreboard': emit(state,'scoreboard'); break;
       case 'arcade': p.walking=false;emit(state,'arcade',{name:ARCADE.name});break;
       case 'theater': state.phase='theater';p.walking=false;emit(state,'theater-open');break;
@@ -400,6 +400,7 @@ const STUDENT_FRAMES = [[[65,27,117,213,57,213],[279,25,138,215,57,215],[501,27,
         state.quiz={station:target.id,index:0,feedback:'',correct:false,awarded:state.completed[target.id]};
         p.walking=false; emit(state,'quiz'); break;
       case 'ball': {
+        if(sharedKick){if(sharedKick(p.facing))emit(state,'kick');break;}
         const vector={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[p.facing];
         state.ball.vx=vector[0]*600; state.ball.vy=vector[1]*600; emit(state,'kick'); break;
       }
@@ -419,7 +420,7 @@ const STUDENT_FRAMES = [[[65,27,117,213,57,213],[279,25,138,215,57,215],[501,27,
     const question=QUESTIONS[q.station][q.index];
     q.correct=index===question.answer;
     q.feedback=q.correct ? '¡Correcto! Bien pensado.' : question.hint;
-    if(q.correct) { if(!q.awarded) state.points+=10; emit(state,'correct'); }
+    if(q.correct) { if(!q.awarded) state.points+=10; emit(state,'correct',{station:q.station,questionIndex:q.index}); }
     else emit(state,'try');
     return q.correct;
   }
@@ -505,7 +506,7 @@ const STUDENT_FRAMES = [[[65,27,117,213,57,213],[279,25,138,215,57,215],[501,27,
       else {t.oliverWins++;t.message='Oliver ganó esta ronda. ¡Vamos por la siguiente!';}
     }
   }
-  function tick(state,dt,input={}) { if(state.phase==='trompo'){updateTrompo(state,dt);return;}move(state,input.x||0,input.y||0,dt,!!input.run); updateBall(state,dt); updateClassmates(state,dt); }
+  function tick(state,dt,input={}) { if(state.phase==='trompo'){updateTrompo(state,dt);return;}move(state,input.x||0,input.y||0,dt,!!input.run); if(!input.sharedWorld){updateBall(state,dt); updateClassmates(state,dt);} }
   function objective(state) {
     if(state.phase==='title')return 'Pulsa Enter o START para jugar';
     if(state.phase==='welcome')return 'La bienvenida del director José Guadalupe';
@@ -516,7 +517,7 @@ const STUDENT_FRAMES = [[[65,27,117,213,57,213],[279,25,138,215,57,215],[501,27,
     if(state.phase==='criss-dialogue')return 'La invitación de Criss';
     if(state.phase==='mission')return 'Aprende con las comisiones de tu escuela';
     if(state.scene==='outside'&&state.player.y>1150) return 'Entra por el portón azul';
-    if(state.scene==='classroom6b') return 'Consulta el marcador en el pizarrón';
+    if(state.scene==='classroom6b') return 'Visita el pizarrón de 6.º B';
     if(!state.completed.fountain) return 'Busca la estrella de la fuente';
     if(!state.completed.classroom) return state.scene==='classroom'?'Acércate al pizarrón':'Visita '+STATIONS.classroom.name;
     if(!state.completed.field) return 'Sube a la cancha para el último reto';

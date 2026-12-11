@@ -4,11 +4,13 @@
   const groups = {'3A': '3.º A', '6B': '6.º B'};
   const rooms = {outside: 'Patio', classroom: 'Salón de 3.º A', classroom6b: 'Salón de 6.º B'};
   const directions = ['down', 'left', 'right', 'up'];
-  const pollMs = 2400, totalsMs = 180000;
+  const pollMs = 900;
   let hooks, dialog, ui, session = null, peers = new Map(), totals = {'3A': null, '6B': null};
   let updatedAt = {'3A': null, '6B': null};
   let timer, requestInFlight = false, sendSoon = false, greetingQueued = false, nextGreeting = 0;
-  let joining = false, joinAttempt = 0, retryDelay = 0, guestReadAt = 0, guestRequest = false;
+  let joining = false, joinAttempt = 0, retryDelay = 0;
+  let online = new Map(), rosterKey = '', personal = null, noticeUntil = 0, lastRoom = '';
+  let sidebar, sidebarLabel, sidebarPeople, sidebarNotice;
   let connectionText = '', lastResponse = 0;
 
   function endpoint() { return window.INSURGENTES_SALA_URL || ''; }
@@ -42,7 +44,7 @@
         if (date !== updatedAt[key]) changed = true;
         updatedAt[key] = date;
       }
-      normalized[key] = Number.isFinite(value[key]) ? value[key] : null;
+      normalized[key] = Number.isFinite(value[key]) ? Math.max(totals[key] || 0, value[key]) : null;
       if (normalized[key] !== totals[key]) changed = true;
     }
     if (!changed) return;
@@ -50,16 +52,86 @@
     window.dispatchEvent(new CustomEvent('sala-totals', {detail: {...totals}}));
   }
 
-  async function readGuestTotals() {
-    if (!endpoint() || session || document.hidden || guestRequest || Date.now() - guestReadAt < totalsMs) return;
-    guestReadAt = Date.now();
-    guestRequest = true;
+  function displayName(row) {
+    return typeof row?.displayName === 'string' && row.displayName.trim()
+      ? row.displayName.trim().slice(0, 36) : 'Alumno';
+  }
+
+  function applyScore(data) {
+    if (data.type !== 'game') return;
+    updateTotals(data.totals, data.updatedAt);
+    if (Number.isSafeInteger(data.personalPoints) && data.personalPoints >= 0 && (personal === null || data.personalPoints > personal)) {
+      personal = data.personalPoints;
+      window.dispatchEvent(new CustomEvent('sala-score', {detail: {personalPoints: personal, totals: {...totals}}}));
+    }
+  }
+
+  async function submitScore(key, eventId) {
+    const owner = session;
+    if (!owner) throw Object.assign(new Error('Inicia sesión para registrar puntos.'), {code: 'expired'});
     try {
-      const response = await post({action: 'totals'});
-      if (!session) updateTotals(response.totals, response.updatedAt);
-    } catch (_) {
-      // Keep the last successful reading with its original date until a new one arrives.
-    } finally { guestRequest = false; }
+      const result = await post({action: 'score', token: owner.token, key, eventId});
+      if (session === owner) applyScore(result);
+      return result;
+    } catch (error) {
+      if (session === owner && (error.status === 401 || error.code === 'expired')) expire();
+      throw error;
+    }
+  }
+
+  function announce(text) {
+    sidebarNotice.textContent = text;
+    noticeUntil = Date.now() + 6000;
+  }
+
+  function applyOnline(list, announceChanges) {
+    const next = new Map();
+    for (const item of Array.isArray(list) ? list : []) {
+      if (!item || typeof item.playerId !== 'string' || !Object.hasOwn(groups, item.group)) continue;
+      next.set(item.playerId, {playerId: item.playerId, name: displayName(item), group: item.group,
+        room: Object.hasOwn(rooms, item.room) ? item.room : null, joinedAt: item.joinedAt || 0});
+    }
+    const newcomers = [];
+    if (announceChanges) {
+      for (const [id,item] of next) if (id !== session.playerId && !online.has(id)) newcomers.push(item.playerId);
+    }
+    const duplicates = new Map();
+    const keyOf = item => item.group + ':' + item.name.toLocaleLowerCase('es');
+    for (const member of next.values()) {
+      const key = keyOf(member);
+      duplicates.set(key, (duplicates.get(key) || 0) + 1);
+    }
+    for (const member of next.values()) {
+      member.label = member.name;
+      if (duplicates.get(keyOf(member)) > 1) member.label += ' · ' + member.playerId.slice(-3).toUpperCase();
+    }
+    online = next;
+    const labels = newcomers.map(id => next.get(id).label);
+    if (labels.length) announce(labels.length === 1 ? labels[0] + ' se conectó.' :
+      labels.slice(0, 2).join(' y ') + (labels.length > 2 ? ' y ' + (labels.length - 2) + ' más' : '') + ' se conectaron.');
+  }
+
+  function roomList(rows, here) {
+    const list = [];
+    for (const member of rows) {
+      const item = document.createElement('li');
+      const name = document.createElement('b'), place = document.createElement('small');
+      name.textContent = member.playerId === session.playerId ? member.label + ' (tú)' : member.label;
+      const group = groups[member.group], room = rooms[member.room] || 'Entrando';
+      place.textContent = group + ' · ' + room;
+      item.dataset.group = member.group;
+      item.dataset.here = String(member.room === here);
+      item.append(name, place); list.push(item);
+    }
+    return list;
+  }
+
+  function refreshSidebar() {
+    if (!sidebar) return;
+    const show = Boolean(session && hooks.isPlaying());
+    sidebar.hidden = !show;
+    if (sidebarNotice.textContent && Date.now() > noticeUntil) sidebarNotice.textContent = '';
+    if (show && lastRoom !== hooks.position().room) updatePanel();
   }
 
   function release(token) {
@@ -70,8 +142,19 @@
       referrerPolicy: 'no-referrer', credentials: 'omit'}).catch(() => {});
   }
 
-  function resetSession(message) {
+  function resetSession(message, pagehide = false) {
+    const signedIn = Boolean(session);
     session = null;
+    online.clear();
+    personal = null;
+    rosterKey = '';
+    if (sidebarNotice) sidebarNotice.textContent = '';
+    if (signedIn) {
+      window.dispatchEvent(new CustomEvent('sala-left'));
+      window.SchoolWorld?.reset?.();
+      hooks.onLeft(pagehide);
+    }
+    updateTotals({'3A': null, '6B': null}, {'3A': null, '6B': null});
     peers.clear();
     clearTimeout(timer);
     greetingQueued = false;
@@ -80,6 +163,12 @@
     sendSoon = false;
     connectionText = message || '';
     updatePanel();
+  }
+
+  function expire() {
+    if (dialog.open) dialog.close();
+    resetSession('Tu sesión terminó. Entra de nuevo con tu ID.');
+    hooks.notify(connectionText);
   }
 
   function labelButton(host, id, text, style) {
@@ -98,29 +187,33 @@
     ui.form.hidden = joined;
     ui.connected.hidden = !joined;
     ui.join.disabled = joining || !reachable;
-    ui.status.textContent = connectionText || (reachable ? '' : 'La sala todavía no está disponible. Puedes entrar a la aventura individual.');
-    ui.titleButton.textContent = joined ? 'Mi sala · ' + session.alias : 'Entrar con mi ID';
-    ui.mapButton.textContent = joined ? 'Ver compañeros en línea' : 'Entrar a la sala con mi ID';
+    ui.status.textContent = connectionText || (reachable ? '' : 'La sala no está disponible. Intenta conectarte más tarde.');
+    ui.mapButton.textContent = 'Ver alumnos en línea';
     const here = hooks.position().room;
-    const herePeers = Array.from(peers.values()).filter(peer => peer.room === here);
-    ui.hudButton.textContent = joined ? (retryDelay ? 'Sala · …' : 'Sala · ' + (1 + herePeers.length)) : 'Sala';
-    ui.hudButton.setAttribute('aria-label', joined ? 'Ver sala, ' + (1 + herePeers.length) + ' en este lugar' : 'Abrir sala de alumnos');
-    if (!joined) return;
-    ui.identity.textContent = session.alias + ' · ' + groups[session.group];
-    ui.location.textContent = (rooms[here] || 'Escuela') + ' · ' + (1 + herePeers.length) + ' en este lugar';
-    ui.greet.disabled = retryDelay > 0 || nextGreeting > Date.now();
-    if (!dialog.open) return;
-    ui.roster.replaceChildren();
-    const ordered = herePeers.sort((a, b) => a.alias.localeCompare(b.alias, 'es'));
-    for (const peer of ordered) {
-      const item = document.createElement('li');
-      const name = document.createElement('b'), place = document.createElement('small');
-      name.textContent = peer.alias;
-      place.textContent = groups[peer.group] + ' · ' + (rooms[peer.room] || 'Escuela');
-      item.append(name, place);
-      ui.roster.append(item);
+    lastRoom = here;
+    sidebar.hidden = !joined || !hooks.isPlaying();
+    const fresh = joined && !retryDelay;
+    const rows = Array.from(online.values()).map(member => member.playerId === session.playerId ? {...member, room: here} : member);
+    rows.sort((a, b) => Number(b.room === here) - Number(a.room === here) || a.name.localeCompare(b.name, 'es'));
+    const hereCount = rows.filter(item => item.room === here).length;
+    ui.hudButton.textContent = joined ? (fresh ? 'Sala · ' + online.size : 'Sala · …') : 'Sala';
+    ui.hudButton.setAttribute('aria-label', 'Abrir sala de alumnos');
+    if (!joined) {
+      sidebarPeople.replaceChildren(); ui.roster.replaceChildren();
+      ui.identity.textContent = ''; ui.location.textContent = ''; return;
     }
-    ui.empty.hidden = ordered.length > 0;
+    ui.identity.textContent = (online.get(session.playerId)?.label || session.name) + ' · ' + groups[session.group];
+    sidebarLabel.textContent = fresh ? 'En línea · ' + online.size : 'Reconectando…';
+    ui.location.textContent = fresh ? (rooms[here] || 'Escuela') + ' · ' + hereCount + ' aquí de ' + online.size + ' en línea' : 'Buscando conexión…';
+    ui.greet.disabled = !fresh || nextGreeting > Date.now();
+    const key = JSON.stringify([fresh, here, rows]);
+    if (key !== rosterKey) {
+      rosterKey = key;
+      sidebarPeople.replaceChildren();
+      ui.roster.replaceChildren();
+      if (fresh) { sidebarPeople.append(...roomList(rows, here)); ui.roster.append(...roomList(rows, here)); }
+    }
+    ui.empty.hidden = rows.length > 0 || !fresh;
   }
 
   function open() {
@@ -129,7 +222,7 @@
     updatePanel();
     (session ? ui.greet : ui.id).focus({preventScroll: true});
     if (session) schedule(0);
-    else void readGuestTotals();
+
   }
 
   async function join(event) {
@@ -142,22 +235,29 @@
     connectionText = 'Comprobando tu ID…';
     updatePanel();
     try {
+      const sent = performance.now();
       const data = await post({action: 'join', group, studentId: id});
       if (attempt !== joinAttempt) { release(data.token); return; }
-      if (!data.token || !data.playerId || !data.alias || !Object.hasOwn(groups, data.group)) throw new Error();
-      session = {token: data.token, playerId: data.playerId, alias: data.alias, group: data.group};
+      if (!data.token || !data.playerId || !/^[a-f0-9]{64}$/i.test(data.profileKey) || !Object.hasOwn(groups, data.group)) {
+        release(data.token); throw new Error();
+      }
+      session = {token: data.token, playerId: data.playerId, name: displayName(data), group: data.group};
+      applyOnline(data.online, false);
       ui.id.value = '';
       connectionText = '';
-      updateTotals(data.totals, data.updatedAt);
+      applyScore(data);
       lastResponse = Date.now();
       dialog.close();
-      hooks.onJoined();
+      window.dispatchEvent(new CustomEvent('sala-joined', {detail: {profileKey: data.profileKey, personalPoints: personal}}));
+      hooks.onJoined(data.profileKey);
+      if (data.world) window.SchoolWorld?.receive?.(data.world, session.playerId, sent);
+      announce('Entraste como ' + session.name + '.');
       schedule(0);
     } catch (error) {
       if (attempt !== joinAttempt) return;
       if (error.status === 429 || error.code === 'rate_limited') connectionText = 'Espera un momento antes de volver a intentar.';
       else if ([400, 401, 403].includes(error.status) || error.code === 'invalid_id') connectionText = 'Revisa tu grupo y el ID que usas en Aula Digital QR.';
-      else connectionText = 'No pudimos conectar con la sala. Puedes volver a intentar o jugar individualmente.';
+      else connectionText = 'No pudimos conectar con la sala. Revisa tu conexión y vuelve a intentar.';
     } finally {
       if (attempt === joinAttempt) { joining = false; updatePanel(); }
     }
@@ -179,16 +279,16 @@
   function updatePeers(list, self) {
     const updated = new Map(), time = performance.now();
     for (const p of list) {
-      if (!p || typeof p.playerId !== 'string' || p.playerId === self || typeof p.alias !== 'string' ||
+      if (!p || typeof p.playerId !== 'string' || p.playerId === self ||
           !Object.hasOwn(groups, p.group) || !Object.hasOwn(rooms, p.room) || !directions.includes(p.dir) ||
           !Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
       const previous = peers.get(p.playerId);
       let from = {x: p.x, y: p.y};
-      if (previous?.room === p.room && Math.hypot(previous.x - p.x, previous.y - p.y) < 240) {
+      if (previous?.room === p.room && Math.hypot(previous.x - p.x, previous.y - p.y) < 450) {
         from = positionAt(previous, time);
       }
-      updated.set(p.playerId, {alias: p.alias.slice(0, 42), group: p.group, room: p.room,
-        x: p.x, y: p.y, dir: p.dir, avatar: p.avatar === 'girl' ? 'girl' : 'boy',
+      updated.set(p.playerId, {playerId: p.playerId, name: displayName(p), group: p.group, room: p.room,
+        x: p.x, y: p.y, dir: p.dir, avatar: typeof p.avatar === 'string' ? p.avatar : 'boy',
         fromX: from.x, fromY: from.y, start: time,
         greeting: p.greeting === 'hola' && Number.isFinite(p.greetedAt) ? p.greetedAt : 0});
     }
@@ -201,27 +301,31 @@
     const current = session, greeting = greetingQueued;
     greetingQueued = false;
     try {
-      const data = await post({action: 'sync', token: current.token, ...hooks.position(), ...(greeting ? {greeting: 'hola'} : {})});
+      const worldRequest = window.SchoolWorld?.request?.() || {};
+      const sent = performance.now();
+      const data = await post({action: 'sync', token: current.token, ...hooks.position(), ...worldRequest, ...(greeting ? {greeting: 'hola'} : {})});
       if (session !== current) return;
       if (!Array.isArray(data.players)) throw new Error();
+      if (data.world) window.SchoolWorld?.receive?.(data.world, current.playerId, sent, worldRequest);
       updatePeers(data.players, current.playerId);
-      updateTotals(data.totals, data.updatedAt);
+      applyOnline(data.online, retryDelay === 0);
+      applyScore(data);
       lastResponse = Date.now();
       retryDelay = 0;
       connectionText = greeting ? 'Saludaste a tus compañeros.' : '';
     } catch (error) {
       if (session !== current) return;
       if (error.status === 401 || error.code === 'expired') {
-        resetSession('Tu sesión terminó. Entra de nuevo con tu ID.');
-        hooks.notify(connectionText);
+        expire();
         return;
       }
       retryDelay = Math.min(15000, retryDelay ? retryDelay * 2 : 3000);
-      if (Date.now() - lastResponse > 35000) peers.clear();
+      updateTotals({'3A': null, '6B': null}, {'3A': null, '6B': null});
+      if (Date.now() - lastResponse > 35000) { peers.clear(); online.clear(); }
       connectionText = 'Reconectando con la sala…';
     } finally {
       requestInFlight = false;
-      const delay = sendSoon ? 0 : (retryDelay || pollMs);
+      const delay = sendSoon ? 0 : (retryDelay || (peers.size ? pollMs : 2400));
       sendSoon = false;
       if (session) schedule(delay);
       updatePanel();
@@ -238,37 +342,60 @@
   }
 
   function draw(context, scene, time, reducedMotion, sprite) {
-    if (!session || !peers.size || Date.now() - lastResponse > 35000) return;
+    if (!session) return;
     const now = Date.now(), ms = performance.now();
-    const actors = [];
-    for (const peer of peers.values()) {
-      if (peer.room !== scene) continue;
-      const motion = reducedMotion ? {x: peer.x, y: peer.y, walking: false} : positionAt(peer, ms);
-      actors.push({...motion, peer});
+    const actors = [], local = hooks.position();
+    if (now - lastResponse <= 35000 && !retryDelay) {
+      for (const peer of peers.values()) {
+        if (peer.room !== scene) continue;
+        const motion = reducedMotion ? {x: peer.x, y: peer.y, walking: false} : positionAt(peer, ms);
+        actors.push({...motion, peer});
+      }
     }
     actors.sort((a, b) => a.y - b.y);
+    // Keep both silhouettes visible when several players spawn on the same tile.
+    let sharedTile = 0;
+    for (const actor of actors) {
+      if (Math.hypot(actor.x - local.x, actor.y - local.y) < 9) {
+        actor.x += (sharedTile % 2 === 0 ? -1 : 1) * (13 + 5 * Math.floor(sharedTile / 2));
+        sharedTile++;
+      }
+    }
+    actors.push({peer: session, x: local.x, y: local.y, self: true});
     context.save();
-    context.textAlign = 'center';
-    context.textBaseline = 'middle';
-    for (const {peer, x, y, walking} of actors) {
-      context.fillStyle = '#194f5670';
-      context.beginPath();
-      context.ellipse(x, y, 12, 4, 0, 0, Math.PI * 2);
-      context.fill();
-      sprite(context, {x, y, facing: peer.dir, time, walking, style: peer.avatar, kind: 'student'}, 44);
-      const greeting = peer.greeting > 0 && Math.abs(now - peer.greeting) < 7000;
-      const label = greeting ? '¡Hola! · ' + peer.alias : peer.alias + ' · ' + groups[peer.group];
-      context.font = 'bold 10px Trebuchet MS, sans-serif';
-      const width = context.measureText(label).width + 14;
-      context.fillStyle = greeting ? '#ffdd81' : '#163e45';
-      context.strokeStyle = greeting ? '#7e541c' : '#9de7d9';
-      context.lineWidth = 1;
-      context.beginPath();
-      context.roundRect(x - width / 2, y - 62, width, 16, 5);
-      context.fill();
+    for (const {peer, x, y, walking, self} of actors) {
+      const accent = peer.group === '3A' ? '#ffd459' : '#6eebff';
+      context.lineWidth = 4;
+      context.strokeStyle = '#183434';
+      context.beginPath(); context.ellipse(x, y, 16, 6, 0, 0, Math.PI * 2); context.stroke();
+      context.lineWidth = 2;
+      context.strokeStyle = accent;
       context.stroke();
-      context.fillStyle = greeting ? '#3b2e20' : '#f5fff7';
-      context.fillText(label, x, y - 54);
+      if (!self) {
+        const staff = peer.avatar.startsWith('staff:') && window.SchoolGame.TEACHERS.find(actor => actor.id === peer.avatar.slice(5));
+        const actor = staff ? {...staff, kind: 'staff'} : {kind: 'student', style: peer.avatar === 'girl' ? 'girl' : 'boy'};
+        sprite(context, {...actor, x, y, facing: peer.dir, time, walking}, staff ? 53 : 45);
+      }
+    }
+
+    // Stack tags when two children meet at exactly the same map coordinate.
+    const placed = [];
+    context.textAlign = 'center'; context.textBaseline = 'middle'; context.font = 'bold 11px Trebuchet MS, sans-serif';
+    for (const {peer, x, y, self} of actors.reverse()) {
+      const greeting = !self && peer.greeting > 0 && Math.abs(now - peer.greeting) < 7000;
+      const label = (self ? 'Tú · ' : greeting ? '¡Hola! · ' : '') + (online.get(peer.playerId)?.label || peer.name) + (peer.group === '3A' ? ' ◆' : ' ●');
+      const width = context.measureText(label).width + 14;
+      let top = y - 69;
+      while (placed.some(box => Math.abs(x - box.x) < (width + box.w) / 2 + 2 && Math.abs(top - box.top) < 18)) top -= 18;
+      placed.push({x, w: width, top});
+      const accent = peer.group === '3A' ? '#ffd459' : '#6eebff';
+      if (top < y - 69) {
+        context.strokeStyle = accent; context.lineWidth = 1;
+        context.beginPath(); context.moveTo(x, top + 16); context.lineTo(x, y - 46); context.stroke();
+      }
+      context.fillStyle = '#18343e'; context.strokeStyle = accent; context.lineWidth = 1.5;
+      context.beginPath(); context.roundRect(x - width / 2, top, width, 16, 5); context.fill(); context.stroke();
+      context.fillStyle = greeting ? '#ffe68f' : '#fff'; context.fillText(label, x, top + 8);
     }
     context.restore();
   }
@@ -276,10 +403,14 @@
   function init(options) {
     hooks = options;
     document.getElementById('game-shell').insertAdjacentHTML('beforeend', `
+      <aside id="sala-sidebar" aria-label="Alumnos en línea" hidden>
+        <details open><summary><span data-online-count>En línea</span></summary><ul data-online-people></ul></details>
+        <p data-online-notice role="status" aria-live="polite"></p>
+      </aside>
       <dialog id="sala-dialog" aria-labelledby="sala-heading">
         <header><h2 id="sala-heading">Sala de alumnos</h2><button type="button" class="close-button" data-sala="close" aria-label="Volver al juego">✕</button></header>
         <form data-sala="form" autocomplete="off">
-          <p>Entra con tu ID de Aula Digital QR. Tus compañeros te verán con un apodo.</p>
+          <p>Entra con tu ID de Aula Digital QR. Tus compañeros verán tu nombre de pila.</p>
           <label>Grupo<select data-sala="group"><option value="3A">3.º A · Maestro Ángel</option><option value="6B">6.º B · Maestro Emilio</option></select></label>
           <label>Mi ID de alumno<input data-sala="id" type="password" maxlength="160" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
           <button data-sala="join" class="primary-button" type="submit">Entrar a la sala</button>
@@ -287,8 +418,8 @@
         <section data-sala="connected" hidden>
           <h3 data-sala="identity"></h3><p data-sala="location"></p>
           <button type="button" class="primary-button" data-sala="greet">👋 Saludar aquí</button>
-          <h4>Compañeros en este lugar</h4><ul data-sala="roster"></ul>
-          <p data-sala="empty">Todavía no hay otros compañeros aquí.</p>
+          <h4>Alumnos en línea</h4><ul data-sala="roster"></ul>
+          <p data-sala="empty">Aún no hay compañeros en línea.</p>
           <button type="button" class="uniform-button" data-sala="leave">Salir de la sala</button>
         </section>
         <p data-sala="status" role="status" aria-live="polite"></p>
@@ -296,7 +427,10 @@
     dialog = document.getElementById('sala-dialog');
     ui = {};
     for (const node of dialog.querySelectorAll('[data-sala]')) ui[node.dataset.sala] = node;
-    ui.titleButton = labelButton(document.querySelector('.title-composition'), 'sala-title-button', 'Entrar con mi ID', 'title-music');
+    sidebar = document.getElementById('sala-sidebar');
+    sidebarLabel = sidebar.querySelector('[data-online-count]');
+    sidebarPeople = sidebar.querySelector('[data-online-people]');
+    sidebarNotice = sidebar.querySelector('[data-online-notice]');
     ui.hudButton = labelButton(document.querySelector('.hud-actions'), 'sala-hud-button', 'Sala', 'square-button');
     ui.mapButton = labelButton(document.querySelector('.map-guide'), 'sala-map-button', 'Entrar a la sala con mi ID', 'uniform-button');
     ui.form.addEventListener('submit', join);
@@ -304,9 +438,9 @@
     ui.greet.addEventListener('click', greet);
     ui.leave.addEventListener('click', () => {
       if (session) release(session.token);
-      resetSession('Saliste de la sala.');
       dialog.close();
-      hooks.notify('Saliste de la sala. Tu aventura continúa.');
+      resetSession('Saliste de la sala.');
+      hooks.notify('Sesión cerrada. Ingresa con tu ID para jugar.');
     });
     dialog.addEventListener('close', () => {
       ++joinAttempt;
@@ -319,27 +453,32 @@
     document.addEventListener('visibilitychange', () => {
       clearTimeout(timer);
       if (!document.hidden) {
-        if (Date.now() - lastResponse > 35000) peers.clear();
+        if (Date.now() - lastResponse > 35000) { peers.clear(); online.clear(); updatePanel(); }
         if (session) schedule(0);
-        else void readGuestTotals();
+
       }
     });
     window.addEventListener('online', () => {
       if (session) schedule(0);
-      else { guestReadAt = 0; void readGuestTotals(); }
+
+    });
+    window.addEventListener('offline', () => {
+      if (!session) return;
+      retryDelay = 3000; peers.clear(); online.clear();
+      updateTotals({'3A': null, '6B': null}, {'3A': null, '6B': null});
+      connectionText = 'Reconectando con la sala…'; updatePanel();
     });
     window.addEventListener('pagehide', () => {
       if (session) release(session.token);
-      resetSession();
+      resetSession('', true);
     });
     updatePanel();
-    void readGuestTotals();
-    setInterval(readGuestTotals, totalsMs);
+
   }
 
   window.SchoolSala = {
-    init, draw, isOpen: () => Boolean(dialog?.open), totals: () => totals, updatedAt: () => updatedAt,
-    identity: () => session ? session.alias + ' · ' + groups[session.group] : '',
+    init, draw, open, refreshSidebar, submitScore, wake: () => schedule(0), authenticated: () => Boolean(session), personalPoints: () => personal, isOpen: () => Boolean(dialog?.open), totals: () => totals, updatedAt: () => updatedAt,
+    identity: () => session ? (online.get(session.playerId)?.label || session.name) + ' · ' + groups[session.group] : '',
     pad(x, y, confirm, back, timestamp, menu) {
       if (back) dialog.close();
       else menu(dialog, x, y, confirm, timestamp, ui.close);

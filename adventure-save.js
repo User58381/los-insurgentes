@@ -2,7 +2,8 @@
   'use strict';
   // These keys describe the save format, never the deployment number.
   const KEY='insurgentes-adventure-v1',BACKUP=KEY+'-backup',FORMAT='los-insurgentes-aventura';
-  const RECORD_KEYS=['insurgentes-pacman-record-v1','insurgentes-theater-record-v1','insurgentes-sound','insurgentes-controls-v15','insurgentes-weather-settings-v15'];
+  const GAME_RECORDS=['insurgentes-pacman-record-v1','insurgentes-theater-record-v1'];
+  const RECORD_KEYS=[...GAME_RECORDS,'insurgentes-sound','insurgentes-controls-v15','insurgentes-weather-settings-v15'];
   const TASK_IDS=['daniel','alexis','joaquin','dalila','criss','cesia','diana','dibujo','ingles','uniforme','puntualidad','romina'];
   const copy=value=>JSON.parse(JSON.stringify(value));
   function number(value,name,max=100000000){if(!Number.isFinite(value)||value<0||value>max)throw new Error('Dato no válido: '+name);return value;}
@@ -31,34 +32,45 @@
     Object.assign(state,{points:data.points,goals:data.goals,completed:data.completed,won:data.won,started:data.started,challenges:data.challenges,quiz:data.quiz,unlocks:data.unlocks});
     game.setSchoolDay(state,data.day);return state;
   }
-  function createStore(game,characters,storage){
+  function createStore(game,characters,storage,profileKey=null){
+    if(profileKey!==null&&(typeof profileKey!=='string'||!/^[a-f0-9]{64}$/.test(profileKey)))throw new Error('Perfil de alumno no válido.');
+    const prefix=profileKey?'insurgentes-profile:'+profileKey+':':'';
+    const recordKeys=profileKey?GAME_RECORDS:RECORD_KEYS;
+    function readRecord(key){return storage.getItem(prefix+key);}
+    function writeRecord(key,value){storage.setItem(prefix+key,value);}
+
     let last='',message='',available=true;
     function load(){
-      let raw=null;try{raw=storage.getItem(KEY);if(raw){const result=validate(game,characters,JSON.parse(raw));last=raw;return result;}}
+      let raw=null;try{raw=readRecord(KEY);if(raw){const result=validate(game,characters,JSON.parse(raw));last=raw;return result;}}
       catch(_){message='Se recuperará la copia anterior de tu partida.';}
-      if(raw){try{const backup=storage.getItem(BACKUP);if(backup){const result=validate(game,characters,JSON.parse(backup));return result;}}catch(_){}
+      if(raw){try{const backup=readRecord(BACKUP);if(backup){const result=validate(game,characters,JSON.parse(backup));return result;}}catch(_){}
         available=false;message='No se pudo leer la partida. Conservamos el archivo original; puedes importar una copia.';}
       return null;
     }
     function save(state,force=false){
       if(!available)return false;
-      try{const next=JSON.stringify(validate(game,characters,capture(state)));if(next===last)return true;
-        const old=storage.getItem(KEY);
+      try{const next=JSON.stringify(validate(game,characters,capture(state)));if(next===last&&!force)return true;
+        const old=readRecord(KEY);
         // Only a valid previous save can become the recovery copy.
-        if(old&&old!==next){try{validate(game,characters,JSON.parse(old));storage.setItem(BACKUP,old);}catch(_){}}
-        storage.setItem(KEY,next);last=next;message='Partida guardada automáticamente.';return true;
+        if(old&&old!==next){try{validate(game,characters,JSON.parse(old));writeRecord(BACKUP,old);}catch(_){}}
+        writeRecord(KEY,next);last=next;message='Partida guardada automáticamente.';return true;
       }catch(_){message='No se pudo guardar. Exporta una copia desde el mapa antes de cerrar.';return false;}
     }
     function bundle(state,settings){
-      const records={};for(const key of RECORD_KEYS){try{const value=storage.getItem(key);if(value!==null)records[key]=value;}catch(_){}}
-      return JSON.stringify({format:'los-insurgentes-copia-completa',version:1,exportedAt:new Date().toISOString(),progress:validate(game,characters,capture(state)),school:JSON.parse(settings.exportSave()),records},null,2);
+      const records={};for(const key of recordKeys){try{const value=readRecord(key);if(value!==null)records[key]=value;}catch(_){}}
+      const copy={format:'los-insurgentes-copia-completa',version:profileKey?2:1,exportedAt:new Date().toISOString(),progress:validate(game,characters,capture(state)),records};
+      if(profileKey)copy.profileKey=profileKey;
+      else copy.school=JSON.parse(settings.exportSave());
+      return JSON.stringify(copy,null,2);
     }
     function parseBundle(text,settingsDefaults,schoolSettings){
       if(typeof text!=='string'||text.length>262144)throw new Error('La copia debe ser un JSON de menos de 256 KB.');
       let data;try{data=JSON.parse(text);}catch(_){throw new Error('No se pudo leer el archivo JSON.');}
-      if(data.format!=='los-insurgentes-copia-completa'||data.version!==1)throw new Error('Selecciona una copia completa de Los Insurgentes. Para ajustes antiguos, usa Importar guardado en el editor.');
-      const progress=validate(game,characters,data.progress),school=schoolSettings.validate(data.school,settingsDefaults),records={};
-      for(const key of RECORD_KEYS)if(data.records?.[key]!==undefined){
+      if(data?.format!=='los-insurgentes-copia-completa')throw new Error('Selecciona una copia de la partida de Los Insurgentes.');
+      if(profileKey&&(data.version!==2||data.profileKey!==profileKey))throw new Error('Esta copia no pertenece a tu perfil de alumno.');
+      if(!profileKey&&data.version!==1)throw new Error('Abre esta copia desde la cuenta del alumno que la guardó.');
+      const progress=validate(game,characters,data.progress),school=profileKey?null:schoolSettings.validate(data.school,settingsDefaults),records={};
+      for(const key of recordKeys)if(data.records?.[key]!==undefined){
         const raw=data.records[key];if(typeof raw!=='string'||raw.length>4096)throw new Error('Récord no válido.');
         if(key!=='insurgentes-sound'){const record=JSON.parse(raw);if(!record||Array.isArray(record)||typeof record!=='object')throw new Error('Récord no válido.');}
         else if(!['yes','no'].includes(raw))throw new Error('Ajuste de sonido no válido.');
@@ -66,7 +78,33 @@
       }
       return {progress,school,records};
     }
-    return {load,save,bundle,parseBundle,status:()=>message,allowSaving(){available=true;},restoreRecords(records){for(const key of RECORD_KEYS)if(records[key]!==undefined)storage.setItem(key,records[key]);}};
+    function restoreRecords(records){
+      for(const key of recordKeys){
+        if(records[key]!==undefined)writeRecord(key,records[key]);
+        else if(profileKey)storage.removeItem(prefix+key);
+      }
+    }
+    function importProgress(state,records){
+      const keys=[...recordKeys,BACKUP,KEY];
+      const before=new Map(keys.map(key=>[key,readRecord(key)]));
+      const oldLast=last,oldAvailable=available;
+      try{
+        restoreRecords(records);
+        available=true;
+        if(!save(state,true))throw new Error(message);
+      }catch(error){
+        last=oldLast;
+        available=oldAvailable;
+        // A full storage quota can reject one write after earlier records changed.
+        for(const [key,value] of before){
+          if(readRecord(key)===value)continue;
+          if(value===null)storage.removeItem(prefix+key);
+          else writeRecord(key,value);
+        }
+        throw error;
+      }
+    }
+    return {load,save,bundle,parseBundle,readRecord,writeRecord,restoreRecords,importProgress,status:()=>message,allowSaving(){available=true;}};
   }
   return {KEY,BACKUP,FORMAT,RECORD_KEYS,TASK_IDS,validate,capture,restore,createStore};
 });

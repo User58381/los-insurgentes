@@ -139,3 +139,43 @@ test('limpieza: los seis recortes caben en el PNG de sprites entregado',()=>{
  const fs=require('fs'),path=require('path'),png=fs.readFileSync(path.join(__dirname,'../assets/limpieza-sprites.png')),width=png.readUInt32BE(16),height=png.readUInt32BE(20);assert.equal(png.subarray(1,4).toString(),'PNG');
  for(const group of Object.values(P.CLEANUP_FRAMES))for(const [x,y,w,h] of Object.values(group)){assert(x>=0&&y>=0&&w>0&&h>0);assert(x+w<=width&&y+h<=height);}
 });
+
+test('cada copia y su respaldo se recuperan únicamente con el perfil que los creó',()=>{
+ const data=new Map(),mem={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
+ const keyA='1'.repeat(64),keyB='2'.repeat(64);
+ const a=Save.createStore(G,C,mem,keyA),b=Save.createStore(G,C,mem,keyB);
+ const guest=Save.createStore(G,C,mem),school=S.createStore(G,mem);
+ const state=G.createState();state.started=true;
+ state.points=999;guest.save(state);
+ assert.equal(a.load(),null);assert.equal(b.load(),null);
+ state.points=80;a.save(state);state.points=100;a.save(state);
+ state.points=30;b.save(state);
+ a.writeRecord('insurgentes-pacman-record-v1',JSON.stringify({highScore:345,maxAddend:49}));
+ const restored=G.createState();Save.restore(G,C,restored,a.load());
+ const aBundle=a.bundle(restored,school);
+ const parsed=a.parseBundle(aBundle,school.getConfig(),S);
+ assert.equal(JSON.parse(parsed.records['insurgentes-pacman-record-v1']).highScore,345);
+ assert.equal(parsed.school,null);
+ assert.throws(()=>b.parseBundle(aBundle,school.getConfig(),S),/pertenece/);
+ assert.throws(()=>a.parseBundle(guest.bundle(state,school),school.getConfig(),S),/pertenece/);
+ assert.throws(()=>guest.parseBundle(aBundle,school.getConfig(),S),/cuenta/);
+ a.writeRecord(Save.KEY,'{copia dañada');
+ assert.equal(Save.createStore(G,C,mem,keyA).load().points,80);
+ assert.equal(b.load().points,30);assert.equal(guest.load().points,999);
+});
+
+test('restauración sin espacio conserva avances y récords anteriores del mismo perfil',()=>{
+ const db=new Map(),key='4'.repeat(64),pac='insurgentes-pacman-record-v1',theater='insurgentes-theater-record-v1';
+ let failNext=false;
+ const mem={getItem:k=>db.get(k)??null,removeItem:k=>db.delete(k),setItem(k,v){
+   if(failNext&&k.endsWith(theater)){failNext=false;throw new Error('Cuota');}db.set(k,v);
+ }};
+ const store=Save.createStore(G,C,mem,key),state=G.createState();
+ state.started=true;state.points=20;store.save(state);store.writeRecord(pac,'{"highScore":300}');
+ state.points=600;failNext=true;
+ const records={[pac]:'{"highScore":900}',[theater]:'{"easy":200}'};
+ assert.throws(()=>store.importProgress(state,records),/Cuota/);
+ assert.equal(store.load().points,20);assert.equal(JSON.parse(store.readRecord(pac)).highScore,300);
+ store.importProgress(state,records);
+ assert.equal(store.load().points,600);assert.equal(JSON.parse(store.readRecord(theater)).easy,200);
+});

@@ -7,18 +7,22 @@
   canvas.width=P.COLS*P.TILE;canvas.height=P.ROWS*P.TILE;
   function text(id,value){const node=$(id),next=String(value);if(node.textContent!==next)node.textContent=next;}
   function readRecord(){
-    try{const value=JSON.parse(localStorage.getItem(RECORD_KEY));if(value&&typeof value==='object'){savedRecord.highScore=Number.isFinite(value.highScore)?Math.max(0,Math.floor(value.highScore)):0;savedRecord.maxAddend=value.maxAddend===49?49:9;}}catch(_){}
+    savedRecord={highScore:0,maxAddend:9};
+    try{const value=JSON.parse(callbacks.recordStore?.readRecord(RECORD_KEY));if(value&&typeof value==='object'){savedRecord.highScore=Number.isFinite(value.highScore)?Math.max(0,Math.floor(value.highScore)):0;savedRecord.maxAddend=value.maxAddend===49?49:9;}}catch(_){}
   }
   function saveRecord(){
     if(state)savedRecord={highScore:Math.max(savedRecord.highScore,state.highScore),maxAddend:state.maxAddend};
-    try{localStorage.setItem(RECORD_KEY,JSON.stringify(savedRecord));}catch(_){}lastRecord=savedRecord.highScore;lastSavedAt=state?.time||0;
+    try{callbacks.recordStore?.writeRecord(RECORD_KEY,JSON.stringify(savedRecord));}catch(_){}lastRecord=savedRecord.highScore;lastSavedAt=state?.time||0;
   }
   function sound(kind){callbacks.sound?.(kind);}
   function events(){
     for(const event of state.events.splice(0)){
       const tones={dot:'pac-dot',power:'pac-power',correct:'start',wrong:'try',death:'pac-hit',start:'pac-ready',level:'pac-ready',gameover:'pac-hit',fruit:'star','extra-life':'star'};
       if(tones[event.type])sound(tones[event.type]);
-      if(event.type==='correct')callbacks.onCorrect?.(event);
+      if(event.type==='correct'){
+        if([1,3,5,10].includes(state.correct))window.SchoolGamePoints?.record('pacman:'+state.correct);
+        callbacks.onCorrect?.(event);
+      }
     }
     if(state.highScore>lastRecord&&(state.time-lastSavedAt>=5||['levelclear','gameover'].includes(state.phase)))saveRecord();
   }
@@ -31,7 +35,7 @@
     for(const ghost of state.ghosts){const node=$('pacman-answer-'+ghost.id);node.style.setProperty('--ghost-color',ghost.color);node.title=ghost.name;text('pacman-answer-'+ghost.id,ghost.answer);}
     const overlay=$('pacman-overlay'),stage=state.phase;overlay.hidden=stage==='playing'||stage==='dying';$('pacman-range-row').hidden=stage!=='intro'&&stage!=='gameover';
     $('pacman-start').hidden=!['intro','paused','gameover'].includes(stage);$('pacman-pause').disabled=['intro','gameover'].includes(stage);text('pacman-pause',stage==='paused'?'▶ Continuar':'Ⅱ Pausa');
-    if(stage==='intro'){text('pacman-overlay-title','PAC-MAN EDUCATIVO');text('pacman-overlay-copy','Come una bolita grande. Los fantasmas se pondrán azules y llevarán números. Resuelve la suma y cómete el que tenga la respuesta correcta.');text('pacman-start','A / Enter · Jugar');}
+    if(stage==='intro'){text('pacman-overlay-title','PAC-MAN EDUCATIVO');text('pacman-overlay-copy','Come una bolita grande. Los fantasmas se pondrán azules y llevarán números. Come el fantasma con la respuesta correcta. Tu grupo gana 10 puntos la primera vez que llegas a 1, 3, 5 y 10 sumas en una misma partida.');text('pacman-start','A / Enter · Jugar');}
     else if(stage==='paused'){text('pacman-overlay-title','PAUSA');text('pacman-overlay-copy','Tu partida está detenida. Continúa cuando estés listo.');text('pacman-start','A / Enter · Continuar');}
     else if(stage==='levelclear'){text('pacman-overlay-title','¡CORRECTO!');text('pacman-overlay-copy',state.question.text+' = '+state.question.answer+' · +500 puntos. ¡Vamos al siguiente nivel!');}
     else if(stage==='ready'){text('pacman-overlay-title','¡LISTO!');text('pacman-overlay-copy','Muévete por el laberinto. Evita a los fantasmas hasta tener poder.');}
@@ -44,7 +48,7 @@
     }
   }
   function open(options={}){
-    if(opened)return;readRecord();callbacks=options;state=P.createState({highScore:savedRecord.highScore,maxAddend:savedRecord.maxAddend});lastRecord=state.highScore;lastSavedAt=0;uiPhase='';
+    if(opened)return;callbacks=options;readRecord();state=P.createState({highScore:savedRecord.highScore,maxAddend:savedRecord.maxAddend});lastRecord=state.highScore;lastSavedAt=0;uiPhase='';
     text('pacman-player',(options.playerName||'Jugador')+(options.group?' · '+options.group:''));$('pacman-range').value=String(state.maxAddend);
     opened=true;dialog.showModal();render();
   }
