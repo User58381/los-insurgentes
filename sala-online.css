@@ -215,3 +215,54 @@
 .cloud-save #cloud-status[data-state="pending"],.cloud-save #cloud-status[data-state="locked"]{color:#834113}
 #cloud-save-now{font-size:14px;min-height:44px;white-space:normal;max-width:100%;color:white;background:#136056;border-color:#12433e}
 #cloud-save-now:disabled{background:#dcece4;color:#31544a;border-color:transparent;opacity:1;cursor:default}
+
+/* Optional sign-in shortcut. The title never shows the ID or a student's name. */
+#saved-id-options {
+  display: flex; align-items: stretch; justify-content: center;
+  gap: 8px; margin: 12px auto 0;
+}
+#saved-id-options button {
+  border: 1px solid #ebd59b; border-radius: 8px; color: #fff8dc;
+  background: #103731f2; font-weight: 700; min-height: 44px;
+  font-size: 15px; padding: 9px 16px;
+}
+#saved-id-options button:hover { background: #23634e; }
+#saved-id-options #forget-id { background: #182e35ea; border-color: #c7d8c5; }
+#remember-status:empty { display: none; }
+#remember-status { color: #fff2c3; font-size: 15px; margin: 8px auto 0; font-weight: 700; text-shadow: 0 1px 3px #09271e; }
+#sala-dialog #remember-choice {
+  cursor: pointer; display: flex; gap: 11px; align-items: center; padding: 9px 11px;
+  border-radius: 9px; color: #184737; background: #f1ebd7; min-height: 48px;
+  line-height: 1.25; margin-bottom: 9px;
+}
+#sala-dialog #remember-choice:has(:checked) { background: #dbf0dc; box-shadow: inset 0 0 0 1px #7ab492; }
+#sala-dialog #remember-choice input {
+  flex: none; padding: 0; margin: 0; width: 22px; height: 22px; min-height: 22px;
+  color-scheme: light; accent-color: #196349; cursor: pointer;
+}
+#remember-hint { font-size: 13px; color: #465a4a; display: block; margin-top: 2px; font-weight: 400; }
+#sala-dialog #remember-note { font-size: 14px; }
+#sala-dialog [data-sala="id"] { color-scheme: light; }
+.score-help {
+  text-align: left; color: #164638; background: #e5efdf; border-radius: 8px;
+  border: 1px solid #9cb9a1; padding: 0 12px; margin: 8px 0 14px;
+}
+.score-help summary { font-weight: 800; line-height: 1.35; padding: 12px 0; cursor: pointer; }
+.map-guide .score-help p { font-size: 15px; line-height: 1.35; margin: 0 0 10px; }
+@media (max-height: 470px) and (min-width: 520px) {
+  #sala-dialog #remember-choice { grid-area: 3 / 1 / 4 / 3; margin: 1px 0 0; padding: 6px 10px; }
+  #sala-dialog [data-sala="join"] { grid-area: 2 / 2; }
+  #sala-dialog [data-sala="status"] { margin: 7px 0 0; font-size: 14px; }
+  #sala-dialog form p { margin: 2px 0; font-size: 14px; }
+  #sala-dialog label { gap: 3px; }
+  .title-composition:has(#saved-id-options:not([hidden])) .adventure-title {
+    display: block; width: fit-content; margin: 5px auto 13px;
+  }
+  #saved-id-options { display: inline-flex; margin: 0 0 0 6px; gap: 6px; vertical-align: middle; }
+  #saved-id-options button { font-size: 14px; padding: 6px 11px; }
+  .title-composition:has(#saved-id-options:not([hidden])) #start-button { display: inline-block; vertical-align: middle; font-size: 16px; letter-spacing: 1px; }
+}
+@media (max-width: 370px) {
+  #saved-id-options button { padding-inline: 12px; }
+  #start-button { font-size: 16px; letter-spacing: 1px; }
+}

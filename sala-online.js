@@ -104,7 +104,7 @@
     return post(body);
   }
   const updateLifetime = 90000;
-  let hooks, dialog, ui, session = null, peers = new Map(), totals = {'3A': null, '6B': null};
+  let hooks, dialog, ui, remembered, session = null, peers = new Map(), totals = {'3A': null, '6B': null};
   let updatedAt = {'3A': null, '6B': null};
   let timer, requestInFlight = false, sendSoon = false, greetingQueued = false, nextGreeting = 0;
   let joining = false, joinAttempt = 0, retryDelay = 0;
@@ -337,7 +337,7 @@
       const finalSave=window.SchoolCloud?.packet(true);
       if(leaving || (pagehide && finalSave))release(signedIn.token,finalSave,!leaving);
       window.SchoolCloud?.end();
-
+      if(!pagehide)void remembered?.refresh();
     }
     updateTotals({'3A': null, '6B': null}, {'3A': null, '6B': null});
     peers.clear();
@@ -419,10 +419,18 @@
     if (joining || resuming || session || !endpoint() || !ui.form.reportValidity()) return;
     const id = ui.id.value.trim();
     if (!id) { ui.id.focus(); return; }
-    return enter({action: 'join', studentId: id});
+    return enter({action: 'join', studentId: id},ui.remember?.checked ? 'remember' : 'manual');
   }
 
-  async function enter(request) {
+  function manualEntry(message='') {
+    if(session || joining || resuming)return;
+    ui.id.value='';
+    if(ui.remember)ui.remember.checked=false;
+    connectionText=message;
+    open();
+  }
+
+  async function enter(request,source='resume') {
     const attempt = ++joinAttempt;
     const restoring = request.action === 'resume';
     resuming = restoring;
@@ -454,10 +462,16 @@
         characterId: data.characterId, avatar: data.avatar
       });
       if (data.world) window.SchoolWorld?.receive?.(data.world, session.playerId, sent);
+      if(source==='remember' || source==='manual') {
+        void remembered?.accept(request.studentId,source==='remember').then(ok=>{
+          if(!ok && session?.playerId===data.playerId)hooks.notify('Revisa el acceso guardado al salir del juego.');
+        });
+      }
       if (!restoring) announce(data.cloud?.data?'Recuperaste tu partida de la nube.':'Entraste como ' + session.name + '.');
       schedule(0);
     } catch (error) {
       if (attempt !== joinAttempt) return;
+      if(source==='saved' && error.code==='invalid_id')void remembered?.accept(null,false);
       if (restoring) {
         connectionText = error.status === 401 || error.code === 'expired'
           ? 'Tu sesión terminó. Entra de nuevo con tu ID.'
@@ -470,6 +484,9 @@
         joining = false;
         resuming = false;
         updatePanel();
+        if (source==='saved' && !session) {
+          manualEntry(connectionText);
+        }
         if (restoring && !session) {
           hooks.onResumeFailed?.();
           open();
@@ -633,8 +650,13 @@
       <dialog id="sala-dialog" aria-labelledby="sala-heading">
         <header><h2 id="sala-heading">Sala de alumnos</h2><button type="button" class="close-button" data-sala="close" aria-label="Volver al juego">✕</button></header>
         <form data-sala="form" autocomplete="off">
-          <p>Escribe tu ID de Aula Digital QR. Tu personaje y tu grupo se eligen automáticamente. Tus compañeros verán tu nombre de pila.</p>
+          <p>Tu ID de Aula Digital QR elige tu personaje y grupo. Tus compañeros verán tu nombre de pila.</p>
           <label>Mi ID de alumno<input data-sala="id" type="password" maxlength="160" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
+          <label id="remember-choice" hidden>
+            <input data-sala="remember" type="checkbox" autocomplete="off" aria-describedby="remember-hint">
+            <span>Recordar mi ID<small id="remember-hint">Solo en tu dispositivo. Quien lo use podrá entrar.</small></span>
+          </label>
+          <p id="remember-note" hidden></p>
           <button data-sala="join" class="primary-button" type="submit">Entrar a la sala</button>
         </form>
         <section data-sala="connected" hidden>
@@ -655,6 +677,14 @@
     sidebarNotice = sidebar.querySelector('[data-online-notice]');
     ui.hudButton = labelButton(document.querySelector('.hud-actions'), 'sala-hud-button', 'Sala', 'square-button');
     ui.mapButton = labelButton(document.querySelector('.map-guide'), 'sala-map-button', 'Entrar a la sala con mi ID', 'uniform-button');
+    remembered=window.SchoolRemember?.mount({
+      endpoint:endpoint(),change:manualEntry,
+      use:id=>{
+        if(!session && !joining && !resuming && !dialog.open) {
+          return enter({action:'join',studentId:id},'saved');
+        }
+      }
+    });
     ui.form.addEventListener('submit', join);
     ui.close.addEventListener('click', () => dialog.close());
     ui.greet.addEventListener('click', greet);
@@ -668,6 +698,7 @@
       ++joinAttempt;
       joining = false;
       ui.id.value = '';
+      if(ui.remember)ui.remember.checked=false;
       if (!session && connectionText === 'Comprobando tu ID…') connectionText = '';
       hooks.onModalChange();
       updatePanel();

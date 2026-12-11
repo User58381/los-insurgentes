@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es" data-version="v23-06bf6852716edde0">
+<html lang="es" data-version="v24-a459f52b603831d7">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
@@ -8,12 +8,12 @@
   <meta name="description" content="La aventura del saber: entra con tu ID, explora Los Insurgentes, resuelve retos y juega con tus compañeros.">
   <title>Los Insurgentes · La aventura del saber</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231a5554'/%3E%3Cpath d='M32 10l6 14 15 2-11 10 3 16-13-8-13 8 3-16-11-10 15-2z' fill='%23ffd168'/%3E%3C/svg%3E">
-  <link id="game-style" rel="stylesheet" href="style.css?v=v23-06bf6852716edde0">
-  <link id="weather-style" rel="stylesheet" href="weather.css?v=v23-06bf6852716edde0">
-  <link id="controls-style" rel="stylesheet" href="controls.css?v=v23-06bf6852716edde0">
-  <link id="hide-seek-style" rel="stylesheet" href="hide-seek.css?v=v23-06bf6852716edde0">
-  <link id="sala-online-style" rel="stylesheet" href="sala-online.css?v=v23-06bf6852716edde0">
-  <script defer src="bootstrap.js?v=v23-06bf6852716edde0"></script>
+  <link id="game-style" rel="stylesheet" href="style.css?v=v24-a459f52b603831d7">
+  <link id="weather-style" rel="stylesheet" href="weather.css?v=v24-a459f52b603831d7">
+  <link id="controls-style" rel="stylesheet" href="controls.css?v=v24-a459f52b603831d7">
+  <link id="hide-seek-style" rel="stylesheet" href="hide-seek.css?v=v24-a459f52b603831d7">
+  <link id="sala-online-style" rel="stylesheet" href="sala-online.css?v=v24-a459f52b603831d7">
+  <script defer src="bootstrap.js?v=v24-a459f52b603831d7"></script>
 </head>
 <body>
   <main id="game-shell" aria-label="Aventura en la escuela Los Insurgentes">
@@ -52,6 +52,11 @@
         <p class="adventure-title">La aventura del saber</p>
         <div class="title-stars" aria-hidden="true">✦ · ✦ · ✦</div>
         <button id="start-button" class="start-button" type="button" disabled>Preparando aventura…</button>
+        <div id="saved-id-options" role="group" aria-label="ID guardado en este dispositivo" hidden>
+          <button id="change-id" type="button">Cambiar ID</button>
+          <button id="forget-id" type="button">Olvidar ID</button>
+        </div>
+        <p id="remember-status" role="status" aria-live="polite"></p>
         <p id="load-status" class="title-status" role="status">Cargando tu escuela</p>
         <button id="title-character" class="title-music" type="button" hidden disabled>Elegir personaje</button>
         <button id="title-music" class="title-music" type="button" aria-pressed="false">♪ Escuchar música</button>
@@ -156,7 +161,13 @@
       <p class="menu-keyboard-help">Flechas · Elegir &nbsp; Enter / A · Confirmar &nbsp; E / START o Espacio / B · Volver</p>
       <div class="map-layout">
         <div class="map-image-wrap"><img id="overview-image" src="assets/mapa.png" alt="Plano de Los Insurgentes: salones al norte; teatro al oeste del patio y sala de usos múltiples al este con el mural unido. La plazuela de la fuente tiene cercas fijas y una reja con puerta central al patio; entrada azul al sureste y portón Bicentenario al suroeste."><span id="map-player" aria-label="Tu posición"></span><span class="map-pin pin-fountain">1</span><span class="map-pin pin-room">2</span><span class="map-pin pin-field">3</span><span id="map-emilio-pin" class="map-pin" title="Salón del maestro Emilio">6B</span></div>
-        <div class="map-guide"><p>Consigue una estrella en cada lugar. Puedes hacerlo en el orden que prefieras.</p><ol><li><b>La fuente</b><span>Resuelve dos sumas.</span></li><li><b id="map-classroom-name">Salón 3.º A</b><span>Entra por la puerta azul y lee en el pizarrón.</span></li><li><b>La cancha</b><span>Descubre números y patea el balón con Enter o A.</span></li></ol><p><b>Salón del maestro Emilio.</b> Busca la puerta de 6.º B. Su pizarrón y el cartel de la explanada muestran los puntos ganados en el juego. Cada grupo empieza en cero. Entra a la sala con tu ID para sumar a tu equipo.</p><p id="map-group-scores" aria-live="polite"></p><p>Habla con Romina en la explanada para jugar escondidas. Busca a Oliver frente a los salones para retarlo al trompo.</p><p>En el teatro, a la izquierda de la explanada, puedes ensayar una canción con el maestro Ángel. Acércate a las escaleras y pulsa Enter o A.</p><p class="fine-print">Flechas para moverte; Enter es A. Mantén espacio (B) para correr. E abre o cierra la pausa y el mapa. En teléfono: cruceta y A.</p><div class="keyboard-options"><button id="map-run" class="uniform-button" type="button" aria-pressed="false">Paso: caminar</button><button id="map-sound" class="uniform-button" type="button" aria-pressed="true">♫ Sonido activado</button></div><p class="controller-help">Xbox 360: joystick o cruceta para caminar; A para actuar; B para correr o cerrar; X / START para abrir el mapa; Y para sonido. En los retos, elige con la cruceta y confirma con A.</p><a class="download-link" href="https://github.com/User58381/los-insurgentes/archive/refs/heads/main.zip">Descargar los archivos del juego</a></div>
+        <div class="map-guide"><p>Consigue una estrella en cada lugar. Puedes hacerlo en el orden que prefieras.</p><ol><li><b>La fuente</b><span>Resuelve dos sumas.</span></li><li><b id="map-classroom-name">Salón 3.º A</b><span>Entra por la puerta azul y lee en el pizarrón.</span></li><li><b>La cancha</b><span>Descubre números y patea el balón con Enter o A.</span></li></ol><p><b>Salón del maestro Emilio.</b> Busca la puerta de 6.º B. Su pizarrón y el cartel de la explanada muestran los puntos ganados en el juego. Cada punto que ganas también se suma a tu grupo, aunque después salgas del juego.</p><p id="map-group-scores" aria-live="polite"></p>
+          <details class="score-help"><summary>¿Cómo sumo puntos para mi grupo?</summary>
+          <p><b>+10</b> por cada pregunta de la fuente, el salón de 3.º A o la cancha que aciertes por primera vez.</p>
+          <p><b>+80</b> la primera vez que superes cada uno de los 12 retos. Puedes repetirlos para mejorar tu récord.</p>
+          <p><b>+10</b> por cada meta nueva. En la maquinita, consigue 1, 3, 5 y 10 sumas en una partida. En el teatro, alcanza 50 %, 75 % y 90 % de precisión.</p>
+          <p><b>+20</b> por cada ronda de trompo que ganes o cada gol del patio si fuiste la última persona en patear el balón.</p>
+          <p>El cartel suma puntos del juego. Las calificaciones se llevan por separado.</p></details><p>Habla con Romina en la explanada para jugar escondidas. Busca a Oliver frente a los salones para retarlo al trompo.</p><p>En el teatro, a la izquierda de la explanada, puedes ensayar una canción con el maestro Ángel. Acércate a las escaleras y pulsa Enter o A.</p><p class="fine-print">Flechas para moverte; Enter es A. Mantén espacio (B) para correr. E abre o cierra la pausa y el mapa. En teléfono: cruceta y A.</p><div class="keyboard-options"><button id="map-run" class="uniform-button" type="button" aria-pressed="false">Paso: caminar</button><button id="map-sound" class="uniform-button" type="button" aria-pressed="true">♫ Sonido activado</button></div><p class="controller-help">Xbox 360: joystick o cruceta para caminar; A para actuar; B para correr o cerrar; X / START para abrir el mapa; Y para sonido. En los retos, elige con la cruceta y confirma con A.</p><a class="download-link" href="https://github.com/User58381/los-insurgentes/archive/refs/heads/main.zip">Descargar los archivos del juego</a></div>
         <section class="adventure-tools"><h3>Juega con tus compañeros</h3><p>Encuéntralos en la escuela o elige un reto aquí. Habla con Criss para desbloquear su misión.</p><div id="challenge-list" class="challenge-list"></div><button id="map-character" class="uniform-button" type="button">Cambiar personaje</button></section>
         <section class="adventure-tools"><h3>Misiones de los maestros</h3><p>Habla con cada docente para aprender con su comisión. El dibujo se juega dentro del salón con el maestro Ángel.</p><div id="teacher-mission-list" class="challenge-list"></div></section>
         <section class="adventure-tools"><h3>Tu partida</h3><div class="cloud-save"><p id="cloud-status" role="status" aria-live="polite">Entra con tu ID para recuperar tu partida.</p><button id="cloud-save-now" class="uniform-button" type="button" disabled>Guardar en la nube ahora</button></div><p id="adventure-save-status" role="status">Se guarda automáticamente en este navegador.</p><div class="backup-buttons"><button id="adventure-export" class="uniform-button" type="button">Guardar copia completa</button><button id="adventure-import" class="uniform-button" type="button">Restaurar copia</button></div><input id="adventure-import-file" type="file" accept=".json,application/json" hidden><p class="fine-print">Al entrar con tu ID recuperas estrellas, retos, récords y el último lugar guardado. Antes de cambiar de equipo, espera a que aparezca «Partida guardada en la nube». También puedes descargar una copia personal.</p><p id="update-status" class="fine-print" role="status">Las actualizaciones conservan tu partida.</p></section>

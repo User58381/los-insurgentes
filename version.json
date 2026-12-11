@@ -1,5 +1,5 @@
 {
-  "version": "v23-06bf6852716edde0",
+  "version": "v24-a459f52b603831d7",
   "assets": {
     "Pacman_Educativo_Web.html": "50d94181dff87ea1e2e1",
     "adventure-save.js": "7db5179781a8d99c3cbd",
@@ -35,7 +35,7 @@
     "assets/teatro-ensayo.png": "bde729194387837dc57c",
     "assets/trompos.png": "52bc9f0a00b4cd6d7fdd",
     "audio.js": "898a853a7335399f1ccb",
-    "bootstrap.js": "416c7836ad44b9a398bf",
+    "bootstrap.js": "5ba434a174e4c74b528d",
     "character-ui.js": "42ccfa8b9694ae0ba132",
     "characters.js": "c50ca9540b210c483e95",
     "cloud-save.js": "3c7d799d18a597bfb4f2",
@@ -55,8 +55,9 @@
     "pacman-ui.js": "41b2b66eea041bb3ad93",
     "playground-engine.js": "b385c9fbf2c1936365bb",
     "playground-ui.js": "d7e85302375ce1ed7b8c",
-    "sala-online.css": "9b084ba0c4a6968305cb",
-    "sala-online.js": "a354275a68d8ec4f6d5c",
+    "recordar-id.js": "8ac0c9cfcae4eb3e611a",
+    "sala-online.css": "3b75270b9022ffb4a003",
+    "sala-online.js": "abef8532ed53e290d3a9",
     "school-editor.js": "905bd8d5f80fdea6f16a",
     "school-settings.js": "78cd2631ac1094ff3ed3",
     "style.css": "1740991ba1cda9318f33",

@@ -15,7 +15,9 @@ test('la publicación corresponde a los archivos y todas las dependencias tienen
   for(const file of [...scripts,'bootstrap.js','sala-online.css']){
     assert(Object.hasOwn(manifest.assets,file),file);
   }
-  assert(scripts.includes('cloud-save.js') && scripts.indexOf('cloud-save.js')<scripts.indexOf('sala-online.js'));
+  for(const module of ['cloud-save.js','recordar-id.js']){
+    assert(scripts.includes(module) && scripts.indexOf(module)<scripts.indexOf('sala-online.js'));
+  }
 });
 
 test('cada reto y pregunta de la web cabe en la partida que acepta el servidor',async()=>{

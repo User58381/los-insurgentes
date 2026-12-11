@@ -1,4 +1,4 @@
-# Los Insurgentes · La aventura del saber — v23
+# Los Insurgentes · La aventura del saber — v24
 
 ## Sala en línea de 3.º A y 6.º B
 
@@ -9,6 +9,31 @@ El cartel de la explanada y el pizarrón de Emilio muestran los puntos que los a
 La puerta entre 1.º B y 5.º A lleva al salón de Emilio. El menú de clima permite probar la lluvia, la tormenta y la neblina del patio.
 
 En **Mapa → Clima y uniforme de invierno**, el martes de 3.º A y el jueves de 6.º B ofrecen dos opciones. El juego muestra Educación Física al inicio. Se puede elegir blanco y cuadros de manera independiente para cada grupo en ese dispositivo. La función `configureUniforms` de `weather.js` aplica ambos horarios sobre la semana de `engine.js`. El reto de uniformes acepta las dos respuestas en el día correspondiente. En automático, los dos grupos pasan a invierno a 18 °C o menos, salvo que se ajuste el umbral.
+
+## Acceso desde la portada
+
+- En **Entrar con mi ID**, la casilla **Recordar mi ID** viene desmarcada. Se guarda un único acceso por juego y servidor en ese navegador, solo después de validar el ID.
+- En la siguiente visita, **Usar el mismo ID** abre la partida con una nueva validación. **Cambiar ID** abre un campo vacío. Si el acceso nuevo se valida, reemplaza al anterior con la casilla marcada, o lo quita si está desmarcada. Cancelar o equivocarse al escribir otro ID conserva el anterior.
+- **Olvidar ID** elimina el acceso local y conserva los logros y puntos en la nube. Al cerrar la sesión con **Salir de la sala** también se regresa a la portada.
+- Solo usar la opción en un equipo personal. Quien pueda utilizar ese navegador podrá entrar con un toque. La portada oculta el nombre y el ID. El módulo `recordar-id.js` guarda el ID cifrado con AES-GCM y una clave no exportable en IndexedDB. La clave permanece en el mismo navegador. Si este impide el almacenamiento, se puede escribir el ID al entrar.
+- La página es pública. La sala valida los ID de los grupos autorizados. El juego usa HTTPS y WSS para cifrar la conexión con el servidor, que necesita leer el ID para verificarlo. Los alumnos pueden enviar el saludo fijo **¡Hola!**. La sala carece de chat de voz y de texto libre.
+
+## Movimiento y puntos compartidos
+
+Los alumnos del mismo lugar se ven caminar al acercarse. Un aro dorado y un rombo identifican a 3.º A. Un aro turquesa y un círculo identifican a 6.º B. En distintas zonas siguen visibles en el panel de la sala. Comparten el balón del patio y el clima. Cada alumno resuelve sus propios minijuegos.
+
+El cartel suma los saldos confirmados de todos los alumnos de cada grupo, incluidos quienes ya salieron. El marcador es acumulativo. El mapa contiene la guía **¿Cómo sumo puntos para mi grupo?**.
+
+| Actividad | Puntos | Frecuencia por alumno |
+| --- | ---: | --- |
+| Dos preguntas en cada una de tres estaciones | 10 por respuesta | Primera vez que acierta cada una |
+| Doce retos | 80 por reto | Primera victoria de cada reto |
+| Maquinita, 1, 3, 5 y 10 sumas en una partida | 10 por meta | Una vez por meta |
+| Teatro, 50 %, 75 % y 90 % de precisión | 10 por meta | Una vez por meta |
+| Partida de trompo | 20 | Cada ronda ganada |
+| Gol del patio | 20 | Cada gol para quien dio el último toque |
+
+Los premios únicos suman 1,090 puntos posibles por alumno. El récord interno de un minijuego se lleva por separado. No hay bono extra por juntar las tres estrellas. Los puntos del juego son independientes de las calificaciones escolares.
 
 ## Cómo se conserva la partida
 
@@ -51,7 +76,7 @@ Ejecuta `python3 preparar_version.py` desde la raíz del juego. Publica los camb
 
 El juego abierto consulta la publicación cada 15 segundos y cuando recupera el foco o la conexión. Comprueba que el HTML y el manifiesto pertenecen a la misma publicación. En GitHub Pages también comprueba la fecha de publicación para detectar cambios directos. Durante un reto, una pregunta, un menú o un envío de puntos, espera a que termine la actividad. Después guarda la aventura y recupera la sesión en la misma pestaña. Si el navegador impide el guardado, la actualización queda en espera.
 
-La sala usa WebSockets y un Durable Object de Cloudflare Workers con SQLite para guardar las sesiones, los puntos por alumno y grupo y el balón compartido. Consulta [la configuración del servidor](servidor/README.md) antes de activar una instalación nueva. La aventura se sincroniza con el servidor y conserva una copia local. Los cambios hechos en el editor de escuela solo afectan a ese dispositivo. Al abrir una pestaña nueva o recargar manualmente, se requiere el ID del alumno.
+La sala usa WebSockets y un Durable Object de Cloudflare Workers con SQLite para guardar las sesiones, los puntos por alumno y grupo y el balón compartido. Consulta [la configuración del servidor](servidor/README.md) antes de activar una instalación nueva. La aventura se sincroniza con el servidor y conserva una copia local. Los cambios hechos en el editor de escuela solo afectan a ese dispositivo. Al abrir una pestaña nueva o recargar manualmente se puede escribir el ID o elegir el acceso guardado en ese navegador.
 
 ### Actualizaciones desde el chat
 

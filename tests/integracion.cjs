@@ -406,7 +406,10 @@ test('sala: un alumno remoto se dibuja con el contexto del juego y solo en su ub
  T.startGame();
  assert.equal(T.getState().phase,'title');assert(d.getElementById('sala-dialog').open);assert(!w.CharacterSelect.isOpen());
  const form=d.querySelector('[data-sala="form"]');form.reportValidity=()=>true;
- assert.equal(form.querySelectorAll('input').length,1);assert.equal(form.querySelector('select'),null);
+ const fields=Array.from(form.querySelectorAll('input'),input=>[input.dataset.sala,input.getAttribute('type')]);
+ assert.deepEqual(fields,[['id','password'],['remember','checkbox']]);
+ assert(!form.querySelector('[data-sala="remember"]').hasAttribute('checked'));
+ assert.equal(form.querySelector('select'),null);
  d.querySelector('[data-sala="id"]').value='fixture';
  form.dispatchEvent({type:'submit'});
  await new Promise(setImmediate);await sync();
