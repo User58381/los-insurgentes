@@ -46,3 +46,25 @@ test('neblina y lluvia sólo en exteriores, intensidad y movimiento reducido',()
  assert.deepEqual(frame('rain','outside',4,true),frame('rain','outside',17,true));
  assert.equal(tiles,1);
 });
+
+test('horarios independientes para el alumno, los jugadores en línea y los NPC con prioridad de invierno',()=>{
+ const old=global.SchoolWeather,week=G.uniformDays('6B'),monday=week[1];
+ try{
+   assert.deepEqual(week,G.uniformDays('3A'));
+   assert.notEqual(week[1],G.uniformDays('3A')[1]);
+   week[1]={...monday,uniform:'Educación Física',column:6};
+   const state=G.createState(),weather=W.createController({storage:memory()});
+   global.SchoolWeather=weather;
+   C.selectStudent(G,state,{group:'6B',avatar:'girl',displayName:'Nube'});
+   const students=G.classmatesInScene(state,[{id:'s6b-01',style:'boy'}],5);
+   const local=state.player,peer={groupCode:'3A',kind:'student',style:'girl'};
+   const third=students.find(a=>a.groupCode==='3A'&&a.style==='boy'),sixth=students.find(a=>a.groupCode==='6B');
+   const columns=()=>[local,peer,third,sixth].map(actor=>C.frame(G,actor,1).column);
+   assert.deepEqual(columns(),[7,1,0,6]);
+   G.setSchoolDay(state,1);assert.equal(G.snapshot(state).uniform,'Educación Física');
+   weather.setSettings({uniform:'winter'});
+   assert.deepEqual(columns(),[5,5,4,4]);
+   weather.setSettings({uniform:'daily'});
+   assert.deepEqual(columns(),[7,1,0,6]);
+ }finally{week[1]=monday;global.SchoolWeather=old;}
+});

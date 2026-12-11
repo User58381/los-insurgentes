@@ -58,3 +58,154 @@
   #sala-sidebar { top: 92px; left: 9px; width: 140px; font-size: 11px; }
   #sala-sidebar ul { max-height: 46px; }
 }
+
+/* Compact controls keep the game accessible above a phone keyboard or notch. */
+#game-shell {
+  --top: env(safe-area-inset-top, 0px);
+  --bottom: env(safe-area-inset-bottom, 0px);
+  --left: max(12px, env(safe-area-inset-left, 0px));
+  --right: max(12px, env(safe-area-inset-right, 0px));
+  min-height: 0;
+}
+#sala-dialog { max-height: min(90dvh, calc(100dvh - var(--top) - var(--bottom) - 12px)); }
+#sala-dialog h2 { font-size: clamp(21px, 6vw, 27px); }
+#sala-dialog [data-sala="roster"] {
+  max-height: clamp(65px, calc(86dvh - 355px), 355px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-gutter: stable;
+}
+#sala-dialog li b { overflow-wrap: anywhere; }
+#sala-dialog li small { flex: 0 0 auto; }
+#sala-dialog [data-sala="leave"] { width: 100%; }
+#sala-sidebar { left: max(20px, var(--left)); }
+#sala-sidebar summary { min-height: 38px; display: list-item; padding-block: 10px; }
+#sala-sidebar [data-online-notice] { overflow-wrap: anywhere; }
+@media (max-width: 410px), (max-height: 520px) {
+  #sala-dialog { padding: 13px 15px 15px; max-width: calc(100% - 18px); }
+  #sala-dialog p { margin: 6px 0 10px; font-size: 15px; line-height: 1.35; }
+  #sala-dialog h3, #sala-dialog h4 { margin-top: 10px; }
+  #sala-dialog label { margin-bottom: 7px; }
+  #sala-dialog .primary-button { padding: 10px 12px; min-height: 44px; }
+  #sala-dialog [data-sala="roster"] { max-height: clamp(75px, calc(85dvh - 290px), 360px); }
+  #sala-dialog li { font-size: 14px; }
+  #sala-dialog li small { max-width: 52%; }
+}
+@media (max-height: 470px) and (min-width: 520px) {
+  #sala-dialog { width: min(570px, calc(100vw - var(--left) - var(--right))); }
+  #sala-dialog form { display: grid; grid-template-columns: 1fr 175px; align-items: end; gap: 6px 14px; }
+  #sala-dialog form p { grid-column: 1 / -1; }
+  #sala-dialog label, #sala-dialog [data-sala="join"] { margin: 0; }
+  #sala-dialog [data-sala="connected"] { display: grid; grid-template-columns: minmax(175px,.85fr) minmax(0,1.15fr); gap: 4px 16px; }
+  #sala-dialog [data-sala="connected"] > * { grid-column: 1; align-self: center; }
+  #sala-dialog [data-sala="connected"] h4 { grid-area: 1 / 2; }
+  #sala-dialog [data-sala="connected"] ul { grid-area: 2 / 2 / 5; height: 42dvh; max-height: 170px; margin: 0; }
+  #sala-dialog [data-sala="leave"] { grid-row: 4; min-height: 40px; }
+  #sala-dialog li { gap: 5px; }
+}
+@media (pointer: coarse) {
+  #keyboard-hint, .title-controls, #welcome-dialog .menu-keyboard-help, .desktop-keys { display: none; }
+  .intro-screen { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; }
+  .intro-shade { background: linear-gradient(#082b3452, #0b2a3480 48%, #0a272dc9); }
+  .title-composition { padding: max(18px, var(--top)) var(--right) max(20px, var(--bottom)) var(--left); }
+  #title-music, .title-editor, #title-controls-settings {
+    display: inline-flex; align-items: center; min-height: 44px; padding: 9px 12px;
+    margin: 5px 2px; border-radius: 10px; background: #123d36eb; font-weight: 700;
+  }
+  .title-status { margin-bottom: 15px; }
+  #touch-controls { bottom: max(16px, var(--bottom)); left: var(--left); right: var(--right); }
+  #dpad button { font-family: Arial, sans-serif; font-variant-emoji: text; }
+  #toast { width: fit-content; max-width: min(44vw, 415px); z-index: 5; }
+  #interaction { white-space: normal; text-align: center; max-width: 45vw; }
+  #welcome-dialog { max-width: calc(100% - 16px); width: min(1180px, calc(100% - 16px)); }
+  #welcome-continue { white-space: normal; }
+}
+@media (pointer: coarse) and (max-width: 480px) {
+  #title-music { display: flex; margin: 8px auto 2px; }
+  #start-title { font-size: clamp(46px,14.4vw,68px); }
+  .title-status { margin-bottom: 20px; }
+  .director-speech { display: block; left: 9px; right: 9px; bottom: 12px; padding: 28px 12px 12px; }
+  #director-name { left: 6px; top: -18px; font-size: 15px; padding: 7px 10px; }
+  #director-message { font-size: clamp(15px,4.2vw,17px); line-height: 1.4; }
+  .welcome-actions { max-width: none; min-width: 0; margin: 13px 0 0; }
+  #welcome-continue { width: 100%; margin: 0; }
+  #welcome-dialog .director-portrait { width: 66%; right: 10%; bottom: 290px; max-height: calc(100% - 294px); }
+}
+@media (pointer: coarse) and (max-height: 480px) {
+  .title-composition { padding-block: max(6px,var(--top)) max(8px,var(--bottom)); }
+  #start-title { font-size: clamp(44px,17dvh,73px); }
+  .adventure-title { margin: 6px 0 14px; font-size: 20px; padding-bottom: 4px; }
+  .title-stars { display: none; }
+  #start-button { display: block; margin: auto; min-height: 44px; padding: 9px 22px; }
+  #load-status { margin: 8px 0; }
+  .director-speech { left: 12px; right: 12px; padding: 21px 14px 11px; gap: 6px 12px; max-height: calc(100% - 40px); }
+  #director-message { font-size: 15px; line-height: 1.3; }
+  .welcome-actions { width: 164px; min-width: 0; }
+  #welcome-continue { min-height: 44px; padding: 8px 9px; }
+}
+@media (max-width: 720px), (max-height: 570px) {
+  #hud { gap: 8px; padding: max(7px,var(--top)) var(--right) 12px var(--left); }
+  .hud-title { gap: 2px; }
+  #player-name { font-size: 13px; line-height: 1.25; }
+  #objective { font-size: 14px; line-height: 1.25; max-width: 100%; }
+  .hud-actions { gap: 6px; }
+  .hud-actions button { padding: 0 9px; min-width: 42px; height: 42px; font-size: 14px; white-space: nowrap; }
+  #stars { font-size: 20px; letter-spacing: 1px; }
+  #points { font-size: 12px; }
+  #location-tag, .weather-badge { top: calc(max(7px, var(--top)) + 53px); }
+  #location-tag { left: var(--left); font-size: 12px; padding: 7px 9px; }
+  .weather-badge { right: var(--right); padding: 6px 9px; gap: 5px; }
+  .weather-badge strong { font-size: 16px; }
+  .weather-badge > span:first-child { font-size: 20px; }
+  .weather-badge small { font-size: 9px; }
+  #sala-sidebar { width: 138px; font-size: 12px; left: var(--left); top: calc(max(7px,var(--top)) + 89px); }
+  #sala-sidebar ul { max-height: min(15dvh, 96px); }
+  #sala-sidebar summary { min-height: 34px; padding: 9px 8px; }
+  #toast { width: fit-content; max-width: calc(50vw - 16px); padding: 9px 10px; font-size: 14px; }
+}
+@media (max-width: 540px) {
+  #hud {
+    display: grid; grid-template-columns: minmax(0,1fr) auto auto auto; grid-template-rows: auto auto auto;
+    gap: 1px 5px; align-content: start;
+  }
+  .hud-title, .hud-actions { display: contents; }
+  #player-name { grid-area: 1 / 1; display: block; }
+  #objective { grid-area: 3 / 1 / 4 / -1; margin-top: 5px; }
+  .score { grid-area: 2 / 1; display: flex; align-items: center; gap: 5px; text-align: left; }
+  #stars { font-size: 17px; letter-spacing: 0; }
+  #points { font-size: 12px; }
+  #map-button { grid-area: 1 / 2 / 3; }
+  #sound-button { grid-area: 1 / 3 / 3; }
+  #sala-hud-button { grid-area: 1 / 4 / 3; padding: 0 8px; font-size: 13px; }
+  #location-tag, .weather-badge { top: calc(max(7px,var(--top)) + 81px); }
+  #location-tag { max-width: calc(100vw - 141px); font-size: 12px; }
+  #sala-sidebar { top: calc(max(7px,var(--top)) + 126px); max-width: 41vw; }
+  #sala-sidebar [data-online-notice] { font-size: 11px; padding: 5px 8px; }
+  #toast, #toast.visible { top: calc(max(7px,var(--top)) + 132px); left: auto; right: var(--right); transform: none; max-width: 49vw; }
+  #interaction { width: fit-content; max-width: calc(100vw - 141px); top: calc(max(7px,var(--top)) + 77px); bottom: auto; left: var(--left); transform: none; padding: 6px; font-size: 13px; }
+  #interaction .keycap { padding: 2px 5px; margin-right: 2px; }
+  #game-shell:has(#interaction:not([hidden])) #location-tag { display: none; }
+}
+@media (max-width: 370px) {
+  #game-shell { --left: max(8px,env(safe-area-inset-left)); --right: max(8px,env(safe-area-inset-right)); }
+  #points { font-size: 11px; white-space: normal; }
+  #stars { font-size: 15px; }
+  .hud-actions button, #sala-hud-button { padding-inline: 6px; }
+  #dpad { grid-template-rows: repeat(3,42px); grid-template-columns: repeat(3,42px); }
+}
+@media (max-height: 570px) and (min-width: 541px) {
+  #location-tag { top: calc(max(7px, var(--top)) + 52px); left: 50%; transform: translateX(-50%); }
+  #sala-sidebar { top: calc(max(7px,var(--top)) + 51px); }
+  #sala-sidebar ul { max-height: clamp(38px,calc(100dvh - 288px),85px); }
+  html:is([data-touch-size=large],[data-touch-size=xl]) #sala-sidebar [data-online-notice] { display: none; }
+  #sala-sidebar [data-online-notice] { font-size: 11px; padding: 5px 6px; }
+  #sala-sidebar li { padding: 2px 0; }
+  #sala-sidebar summary { min-height: 32px; padding: 7px 8px; }
+  .weather-badge small { display: none; }
+  .hud-title { min-width: 0; }
+  #objective { font-size: clamp(12px,2.15vw,14px); line-height: 1.17; }
+  #toast { top: calc(max(7px,var(--top)) + 87px); max-width: min(43vw,360px); }
+  #interaction { bottom: max(12px,var(--bottom)); padding: 7px 11px; font-size: 14px; max-width: 42vw; }
+  #dpad { grid-template-rows: repeat(3,40px); grid-template-columns: repeat(3,40px); }
+}

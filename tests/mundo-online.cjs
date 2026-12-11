@@ -47,3 +47,70 @@ test('una réplica de clima alimenta el patio de todos y las demostraciones qued
   c.setShared(null,true);assert.equal(c.snapshot().condition,null);
   c.setShared(null,false);assert.equal(c.snapshot().inRoom,false);
 });
+
+const sixth = Array.from({length:31},(_,i)=>({
+  id:'s6b-'+String(i+1).padStart(2,'0'), style:i%2?'boy':'girl', name:'Prueba privada'
+}));
+
+test('6.º B tiene 31 recorridos sincronizados en patio y salón, fuera de puertas y muebles',()=>{
+  const s=G.createState(),walked=new Set(),seen=new Set();
+  for(const scene of ['outside','classroom6b']){
+    s.scene=scene;
+    const count=scene==='outside'?13:18;
+    const staff=G.teachersInScene(s);
+    const entrances=scene==='outside'?[G.EMILIO_DOOR,G.CLASSROOM_DOOR,G.SCOREBOARD]:[{x:640,y:721},{x:618,y:205}];
+    for(let t=0;t<30;t+=.25){
+      const actors=G.classmatesInScene(s,sixth,t),students=actors.filter(a=>a.groupCode==='6B');
+      assert.equal(students.length,count);
+      assert.deepEqual(students,G.classmatesInScene(s,sixth,t).filter(a=>a.groupCode==='6B'));
+      for(const actor of students){
+        assert.equal(actor.name,undefined);
+        assert(G.canStand(scene,actor.x,actor.y));
+        assert(entrances.every(p=>Math.hypot(actor.x-p.x,actor.y-p.y)>70));
+        assert([...actors,...staff].every(p=>p.id===actor.id||Math.hypot(actor.x-p.x,actor.y-p.y)>39));
+        if(actor.walking)walked.add(actor.id);
+        seen.add(actor.id);
+      }
+    }
+  }
+  assert.equal(seen.size,31);assert.equal(walked.size,31);
+  s.scene='classroom';assert.equal(G.classmatesInScene(s,sixth).length,G.STUDENTS.length);
+  s.scene='classroom6b';assert.deepEqual(G.classmatesInScene(s),[]);
+});
+
+test('al entrar o salir solo cambia el doble de cada jugador, sin mover a los demás',()=>{
+  const s=G.createState();
+  const first=G.STUDENTS[1].id;
+  for(const scene of ['outside','classroom','classroom6b']){
+    s.scene=scene;
+    const before=G.classmatesInScene(s,sixth,7);
+    s.activeCharacters=new Set([first,sixth[0].id,sixth[30].id]);
+    const during=G.classmatesInScene(s,[...sixth,sixth[0],null,{id:'s6b-00'},{id:'s6b-32'}],7);
+    assert.deepEqual(during,before.filter(actor=>!s.activeCharacters.has(actor.id)));
+    assert(during.length<before.length);
+    s.activeCharacters.clear();
+    assert.deepEqual(G.classmatesInScene(s,sixth,7),before);
+  }
+});
+
+test('las misiones permanecen en su sitio sin duplicar al compañero que entró en línea',()=>{
+  const s=G.createState();G.start(s);G.finishWelcome(s);
+  s.activeCharacters=new Set(G.STUDENTS.map(a=>a.id));
+  assert.equal(G.classmatesInScene(s).length,0);
+  assert(G.teachersInScene(s).length);
+  for(const actor of G.challengeActors(s)){
+    if(actor.id==='criss')continue;
+    assert(actor.station);
+    Object.assign(s.player,{x:actor.x,y:actor.y});
+    assert.equal(G.nearby(s).id,'challenge-'+actor.id);
+  }
+  for(const id of ['oliver','romina']){
+    const host=s.classmates.find(a=>a.id===id);host.x+=14;
+    const sign=G.classmateAnchor(s,id);
+    assert(sign.station);assert.equal(sign.x,host.homeX);
+    Object.assign(s.player,{x:sign.x,y:sign.y});
+    assert.equal(G.nearby(s).id,id);
+    s.activeCharacters.delete(id);
+    assert.equal(G.classmateAnchor(s,id),host);
+  }
+});

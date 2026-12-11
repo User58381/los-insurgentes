@@ -1,12 +1,14 @@
-# Los Insurgentes · La aventura del saber — v19
+# Los Insurgentes · La aventura del saber — v20
 
 ## Sala en línea de 3.º A y 6.º B
 
-Para jugar, escribe tu ID de Aula Digital QR. La sala te asigna el grupo que aparece en tu registro escolar. El panel lateral indica quién está conectado y en qué lugar de la escuela está. En el patio y los salones, los jugadores en línea caminan con su nombre de pila y un distintivo de color. Pueden saludarse y encontrarse en el mismo lugar. Los maestros y alumnos que forman parte de la aventura siguen ofreciendo sus actividades.
+Para jugar, escribe tu ID de Aula Digital QR. La sala te asigna tu grupo y tu personaje. Al conectarte, tomas el lugar de tu personaje automático y al salir este vuelve a caminar. Los retos de un compañero conectado siguen disponibles mediante los iconos de actividad. El panel lateral indica quién está conectado y en qué lugar de la escuela está. En el patio y los salones, los jugadores en línea caminan con su nombre de pila y un distintivo de color. Pueden saludarse y encontrarse en el mismo lugar. Los maestros y alumnos que forman parte de la aventura siguen ofreciendo sus actividades.
 
 El cartel de la explanada y el pizarrón de Emilio muestran los puntos que los alumnos han ganado **jugando**. Todos ven los mismos totales por grupo. El servicio guarda las recompensas en la base compartida y reconoce los reintentos. Las hojas de reportes se utilizan para validar la identidad. Cada alumno tiene su propio guardado de aventura en el dispositivo.
 
 La puerta entre 1.º B y 5.º A lleva al salón de Emilio. El menú de clima permite probar la lluvia, la tormenta y la neblina del patio.
+
+El horario de cada grupo se configura de forma independiente en `GROUP_UNIFORMS` en `engine.js`, de lunes a viernes. El horario de 6.º B es provisional. El modo de invierno se mantiene.
 
 ## Novedades de v16
 
@@ -42,7 +44,7 @@ Ejecuta `python3 preparar_version.py` desde la raíz del juego. Publica los camb
 
 El juego abierto consulta la publicación cada 15 segundos y cuando recupera el foco o la conexión. Comprueba que el HTML y el manifiesto pertenecen a la misma publicación. En GitHub Pages también comprueba la fecha de publicación para detectar cambios directos. Durante un reto, una pregunta, un menú o un envío de puntos, espera a que termine la actividad. Después guarda la aventura y recupera la sesión en la misma pestaña. Si el navegador impide el guardado, la actualización queda en espera.
 
-La sala utiliza Cloudflare Workers y D1 para las sesiones, los puntos por alumno y grupo, y el balón compartido. El progreso de la aventura y los cambios hechos en el editor de escuela se guardan en el dispositivo. Al abrir una pestaña nueva o recargar manualmente, se requiere el ID del alumno.
+La sala de la versión 20 usa WebSockets y un Durable Object de Cloudflare Workers con SQLite para guardar las sesiones, los puntos por alumno y grupo y el balón compartido. Consulta [la configuración del servidor](servidor/README.md) antes de activar una instalación nueva. El progreso de la aventura y los cambios hechos en el editor de escuela se guardan en el dispositivo. Al abrir una pestaña nueva o recargar manualmente, se requiere el ID del alumno.
 
 ## Controles de escondidas
 

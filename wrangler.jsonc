@@ -1,0 +1,13 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "sala-los-insurgentes",
+  "main": "servidor/src/worker.mjs",
+  "compatibility_date": "2026-06-01",
+  "compatibility_flags": ["web_socket_compression"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "durable_objects": { "bindings": [{ "name": "SALA", "class_name": "SalaEscolar" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SalaEscolar"] }],
+  "vars": { "WORLD_WEATHER": "1" }
+}

@@ -390,10 +390,11 @@ test('marcador de juego: acceso por ID, cero real, acumulados y desconexión',as
 
 test('sala: un alumno remoto se dibuja con el contexto del juego y solo en su ubicación',async()=>{
  const {window:w,document:d}=await runtime([],{room:true}),T=w.__test;
+ Object.assign(w.SchoolGame.uniformDays('6B')[1],{uniform:'Educación Física',column:6,description:'Prueba del lunes de sexto.'});
  w.INSURGENTES_SALA_URL='/sala-fixture';
  let sync;
  w.setTimeout=(fn,delay)=>{if(fn.name==='sync'&&delay===0)sync=fn;return 1;};
- const self={playerId:'self',group:'6B',displayName:'Camila',room:'outside'};
+ const self={playerId:'self',group:'6B',displayName:'Camila',room:'outside',avatar:'girl'};
  const peer={playerId:'peer',group:'3A',displayName:'Marcos',room:'outside',x:900,y:748,dir:'up',avatar:'girl'};
  w.fetch=async(url,options)=>{
    const body=JSON.parse(options.body);
@@ -409,16 +410,82 @@ test('sala: un alumno remoto se dibuja con el contexto del juego y solo en su ub
  d.querySelector('[data-sala="id"]').value='fixture';
  form.dispatchEvent({type:'submit'});
  await new Promise(setImmediate);await sync();
- assert(w.CharacterSelect.isOpen());
- d.getElementById('character-confirm').click();T.finishWelcome();
+ assert(!w.CharacterSelect.isOpen());
+ assert.equal(T.getState().phase,'welcome');
+ assert.equal(T.getState().player.name,'Camila');
+ assert.equal(T.getState().player.style,'girl');
+ assert.equal(T.getState().player.groupCode,'6B');
+ assert(!w.SchoolGame.STUDENTS.some(actor=>actor.id===T.getState().player.id));
+ T.finishWelcome();
+ w.SchoolGame.setSchoolDay(T.getState(),1);
+ w.SchoolWeather.setSettings({uniform:'daily'});
  assert.equal(d.getElementById('player-name').textContent,'Camila · 6.º B');
+ assert.equal(d.getElementById('uniform-title').textContent,'Uniforme de 6.º B');
+ assert.match(d.getElementById('uniform-daily-details').textContent,/Prueba del lunes de sexto/);
  assert.match(d.getElementById('sala-sidebar').textContent,/Marcos/);
  const calls=[],draw=w.SchoolCharacters.draw;
  w.SchoolCharacters.draw=(...args)=>{if(args[3].x===900&&args[3].y===748)calls.push(args);return draw(...args);};
  T.frame(11000);assert.equal(calls.length,1);
  assert.equal(calls[0][0],d.getElementById('world').getContext('2d'));assert.equal(calls[0][3].style,'girl');
+ assert.equal(calls[0][3].groupCode,'3A');
+ assert.equal(w.SchoolCharacters.frame(w.SchoolGame,calls[0][3],1).column,1);
+ assert.equal(w.SchoolCharacters.frame(w.SchoolGame,T.getState().player,1).column,7);
+ assert.match(d.getElementById('uniform-summary').textContent,/Prueba del lunes de sexto/);
+ T.openMission('uniforme','angelica');
+ assert.match(w.__missionTest.getState().cards[0].explanation,/Prueba del lunes de sexto/);
+ w.MissionActivities.close();
  assert.equal(d.getElementById('sala-hud-button').textContent,'Sala · 2');
  T.getState().scene='classroom';T.frame(11040);assert.equal(calls.length,1);
+ T.openPacman();assert.equal(d.getElementById('pacman-player').textContent,'Camila · 6.º B');w.PacmanArcade.close();
+ T.openTheater();assert.equal(d.getElementById('theater-player').textContent,'Camila · 6.º B');w.TheaterRehearsal.close();
+ d.getElementById('restart-button').click();
+ assert.equal(T.getState().player.name,'Camila');
+ assert.equal(T.getState().player.style,'girl');
+ assert(!w.CharacterSelect.isOpen());
+});
+
+test('sala: el ID asigna personaje aunque el guardado anterior, la copia o el mapa pidan otro',async()=>{
+ const G=require('../engine.js'),Save=require('../adventure-save.js');
+ const old=G.createState(),profileKey='a'.repeat(64),key='insurgentes-profile:'+profileKey+':'+Save.KEY;
+ old.started=true;old.points=40;old.completed.field=true;
+ Object.assign(old.player,{id:G.TEACHERS[0].id,x:900,y:810,facing:'left'});
+ const seed=JSON.stringify(Save.capture(old));
+ const r=await runtime([[key,seed]],{room:true}),w=r.window,T=w.__test,d=r.document;
+ const assigned=G.STUDENTS.find(actor=>actor.style==='girl');
+ w.INSURGENTES_SALA_URL='/sala-de-prueba';
+ w.fetch=async(_url,req)=>{
+   const body=JSON.parse(req.body);
+   assert.deepEqual(body,{action:'join',studentId:'fixture'});
+   return {ok:true,json:async()=>({playerId:'yo',token:'fixture',group:'3A',profileKey,
+     displayName:'Nube',characterId:assigned.id,avatar:assigned.style,type:'game',personalPoints:40})};
+ };
+ T.startGame();
+ const form=d.querySelector('[data-sala="form"]');form.reportValidity=()=>true;
+ d.querySelector('[data-sala="id"]').value='fixture';form.dispatchEvent({type:'submit'});
+ await new Promise(setImmediate);
+ function check(points){
+   const s=T.getState();
+   assert.equal(s.phase,'play');assert.equal(s.player.kind,'student');
+   assert.equal(s.player.id,assigned.id);assert.equal(s.player.name,'Nube');
+   assert.equal(s.player.style,assigned.style);assert.equal(s.points,points);
+   assert.equal(s.classmates.length,G.STUDENTS.length);
+   assert.equal(JSON.parse(r.storage.get(key)).playerId,assigned.id);
+   assert(!r.storage.get(key).includes('Nube'));
+   assert(!w.CharacterSelect.isOpen());
+ }
+ check(40);
+ assert(T.getState().completed.field);
+ assert.equal(T.getState().player.x,900);assert.equal(T.getState().player.facing,'left');
+ T.openMap();
+ assert(d.getElementById('map-character').hidden&&d.getElementById('map-character').disabled);
+ T.openCharacters(false);assert(!w.CharacterSelect.isOpen());
+ const payload={format:'los-insurgentes-copia-completa',version:2,profileKey,records:{},progress:{...JSON.parse(seed),points:80}};
+ const input=d.getElementById('adventure-import-file');
+ input.files=[{size:512,text:async()=>JSON.stringify(payload)}];input.dispatchEvent({type:'change'});
+ await new Promise(setImmediate);
+ check(80);
+ d.getElementById('restart-button').click();
+ check(0);
 });
 
 test('mismo dispositivo: al cambiar de alumno se separan estrellas, retos, Pac-Man y teatro',async()=>{
@@ -484,4 +551,44 @@ test('archivo pendiente de lectura al cambiar alumno nunca modifica la partida n
  T.closeStudentProfile();T.loadStudentProfile(keyB);T.getState().started=true;T.getState().points=15;
  release(payload);await new Promise(setImmediate);
  assert.equal(T.getState().points,15);
+});
+
+test('sala: los NPC aparecen tras el acceso y se reemplazan por los jugadores conectados',async()=>{
+  const r=await runtime([],{room:true}),w=r.window,T=w.__test,d=r.document;
+  const active=new Set(['oliver','romina','s6b-01','s6b-14']);
+  const sixth=Array.from({length:31},(_,i)=>['s6b-'+String(i+1).padStart(2,'0'),i%2]);
+  const rendered=new Set(),texts=[],draw=w.SchoolCharacters.draw;
+  w.SchoolCharacters.draw=(...args)=>{
+    const actor=args[3];if(args[7]===36)rendered.add(actor.id);return draw(...args);
+  };
+  d.getElementById('world').getContext('2d').fillText=text=>texts.push(text);
+  let sync;
+  w.setTimeout=(fn,delay)=>{if(fn.name==='sync'&&delay===0)sync=fn;return 1;};
+  w.INSURGENTES_SALA_URL='/sala-prueba';
+  w.fetch=async()=>({ok:true,json:async()=>({playerId:'yo',group:'6B',displayName:'Nube',characterId:'s6b-01',
+    classmates:sixth,players:[],online:[...active].map(characterId=>({characterId,group:characterId.startsWith('s6b-')?'6B':'3A',
+      playerId:characterId==='s6b-01'?'yo':'fixture-'+characterId,displayName:'Prueba privada'})),
+    avatar:'boy',token:'fixture',profileKey:'c'.repeat(64),personalPoints:0,type:'game'})});
+  T.frame(1000);assert(!rendered.has('s6b-01'));
+  const form=d.querySelector('[data-sala="form"]');form.reportValidity=()=>true;
+  async function logIn(){
+    T.startGame();d.querySelector('[data-sala="id"]').value='fixture';
+    form.dispatchEvent({type:'submit'});await new Promise(setImmediate);
+  }
+  await logIn();
+  assert.equal(T.getState().phase,'welcome');
+  w.SchoolSala.open();d.querySelector('[data-sala="leave"]').click();
+  await logIn();
+  assert.equal(T.getState().phase,'play');
+  const s=T.getState();
+  function drawAt(t){rendered.clear();texts.length=0;T.frame(t);}
+  drawAt(1200);
+  assert(rendered.has('s6b-02'));
+  assert(!rendered.has('s6b-01'));assert(!rendered.has('oliver'));assert(!rendered.has('romina'));
+  assert(texts.includes('🌀'));assert(texts.includes('🔎'));
+  active.delete('oliver');await sync();drawAt(1300);assert(rendered.has('oliver'));
+  s.scene='classroom6b';Object.assign(s.player,{x:638,y:376});
+  drawAt(1400);assert.equal(rendered.size,17);assert(!rendered.has('s6b-14'));
+  assert.equal(texts.filter(text=>text==='6.º B').length,1);
+  active.delete('s6b-14');await sync();drawAt(1500);assert.equal(rendered.size,18);assert(rendered.has('s6b-14'));
 });

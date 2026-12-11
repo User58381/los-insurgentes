@@ -124,7 +124,7 @@
     {id:'miguel',name:'Miguel',style:'boy'},
     {id:'karla_valeria',name:'Karla Valeria',style:'girl'},
     {id:'yaneisi',name:'Yaneisi',style:'girl'}
-  ];
+  ].map(student=>({...student,groupCode:'3A'}));
   const TEACHERS = [
     {id:'angel',name:'Maestro Ángel',group:'3.º A',assetKey:'teacherAngel',assetPath:'assets/maestro-angel.png',frames:[[246,79,268,536,133,524],[766,79,257,536,122.5,526],[246,629,263,531,137,520],[750,629,276,531,138.5,521]],positions:{outside:{x:1100,y:754,facing:'down'},classroom:{x:175,y:315,facing:'down'}}},
     {id:'raul',name:'Teacher Raúl',group:'',assetKey:'staffBatch1',assetPath:'assets/personal-escuela-tanda-1.png',frames:[[138,16,216,290,108.5,279],[163,308,162,277,81.5,271],[154,585,170,263,78.5,257],[139,848,207,257,103,247]],positions:{outside:{x:670,y:805,facing:'down'}}},
@@ -170,13 +170,24 @@
   function teachersInScene(state) {
     return TEACHERS.filter(teacher=>teacher.positions[state.scene]).map(teacher=>({...teacher,...teacher.positions[state.scene]}));
   }
-  const UNIFORM_DAYS = {
-    1:{name:'Lunes',uniform:'Gala',column:0,description:'Camisa blanca y corbata roja; blusa blanca, chaleco y boina rojos con falda azul marino.'},
-    2:{name:'Martes',uniform:'Blanco y cuadros',column:2,description:'Camisa blanca y pantalón azul marino; blusa blanca con uniforme de cuadros y zapatos negros. Educación Física se usa el día que corresponde a cada grupo.'},
-    3:{name:'Miércoles',uniform:'Polo rojo',column:4,description:'Polo roja, pantalón de mezclilla y tenis blancos.'},
-    4:{name:'Jueves',uniform:'Blanco y cuadros',column:2,description:'Camisa blanca con pantalón azul marino; blusa blanca con uniforme de cuadros y zapatos negros.'},
-    5:{name:'Viernes',uniform:'Polo rojo',column:4,description:'Polo roja, pantalón de mezclilla y tenis blancos.'}
+  const UNIFORM_TYPES={
+    gala:{uniform:'Gala',column:0,description:'Camisa blanca y corbata roja. Blusa blanca, chaleco y boina rojos con falda azul marino.'},
+    cuadros:{uniform:'Blanco y cuadros',column:2,description:'Camisa blanca y pantalón azul marino. Blusa blanca con uniforme de cuadros y zapatos negros.'},
+    polo:{uniform:'Polo rojo',column:4,description:'Polo roja, pantalón de mezclilla y tenis blancos.'},
+    deporte:{uniform:'Educación Física',column:6,description:'Polo escolar, short o bermuda azul marino, calcetas y tenis blancos.'}
   };
+  function schoolWeek(...types){
+    const days=['Lunes','Martes','Miércoles','Jueves','Viernes'];
+    return Object.fromEntries(days.map((name,i)=>[i+1,{name,...UNIFORM_TYPES[types[i]]}]));
+  }
+  // Horarios de lunes a viernes. Usa 'deporte' el día de Educación Física
+  // que corresponda a cada grupo cuando se confirme su horario.
+  const GROUP_UNIFORMS={
+    '3A':schoolWeek('gala','cuadros','polo','cuadros','polo'),
+    '6B':schoolWeek('gala','cuadros','polo','cuadros','polo')
+  };
+  const UNIFORM_DAYS=GROUP_UNIFORMS['3A'];
+  function uniformDays(groupCode){return GROUP_UNIFORMS[groupCode==='6B'?'6B':'3A'];}
 const STUDENT_FRAMES = [[[65,27,117,213,57,213],[279,25,138,215,57,215],[501,27,117,213,57.5,213],[713,32,144,208,56.5,208],[938,27,117,215,58,215],[1151,32,141,210,54,210],[1376,27,117,215,56.5,215],[1589,32,142,210,54,210]],[[65,254,115,214,50.5,214],[279,250,133,218,52,218],[501,254,116,214,50.5,214],[712,259,140,209,52,209],[939,256,116,215,49.5,215],[1147,261,140,210,48.5,210],[1376,256,115,214,52,214],[1587,261,140,209,51.5,209]],[[64,476,116,214,61.5,214],[262,472,140,218,82.5,218],[500,476,117,214,60.5,214],[699,483,139,207,83.5,207],[938,478,117,213,61.5,213],[1136,484,140,206,81.5,206],[1376,478,117,213,59,213],[1572,484,141,207,86.5,207]],[[67,698,105,181,52,181],[273,694,124,185,69,185],[502,698,107,181,53.5,181],[706,702,127,177,75.5,177],[942,698,107,183,53,183],[1143,702,123,179,71.5,179],[1379,698,107,182,52,182],[1583,702,123,179,72,179]]];
   const SCHOOL_WEEKDAY = new Intl.DateTimeFormat('en-US',{timeZone:'America/Matamoros',weekday:'short'});
   const STUDENT_HOMES = [
@@ -185,6 +196,19 @@ const STUDENT_FRAMES = [[[65,27,117,213,57,213],[279,25,138,215,57,215],[501,27,
     [325,875],[550,867],[820,875],[310,700],[485,700],[735,700],
     [340,180],[500,155],[690,180],[875,180],
     [345,380],[500,430],[800,410],[920,390],[260,460],[960,455],[1055,1030]
+  ];
+  // Each slot has its own short route [center x, center y, horizontal or
+  // vertical half-distance]. The slot never moves when a classmate logs in.
+  const patio6B=[
+    [336,158,54,0],[449,265,0,48],[624,124,38,0],[797,125,31,0],
+    [945,210,0,36],[266,314,0,54],[718,458,35,0],[777,317,0,42],
+    [1015,405,32,0],[452,870,32,0],[650,867,31,0],[908,765,24,0],[918,984,0,21]
+  ];
+  const room6B=[
+    ...[376,499,630].flatMap(y=>[323,637,947].map(x=>[x,y,52,0])),
+    [159,453,0,55],[481,321,0,65],[782,468,0,68],
+    [1096,395,0,56],[481,548,0,58],[1092,585,0,55],
+    [300,689,74,0],[960,686,73,0],[882,235,80,0]
   ];
   function schoolDay(date=new Date()) {
     const weekday=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].indexOf(SCHOOL_WEEKDAY.format(date));
@@ -201,7 +225,7 @@ const STUDENT_FRAMES = [[[65,27,117,213,57,213],[279,25,138,215,57,215],[501,27,
     const day=schoolDay(date),changed=day!==state.schoolDay;state.schoolDay=day;return changed;
   }
   function studentUniformColumn(student,day) {
-    return UNIFORM_DAYS[day].column+(student.style==='girl'?1:0);
+    return uniformDays(student.groupCode)[day].column+(student.style==='girl'?1:0);
   }
   const CHALLENGE_ACTORS={daniel:{id:'daniel',x:380,y:455},alexis:{id:'jose_alexis',x:850,y:455},joaquin:{id:'joaquin',x:865,y:180},dalila:{id:'dalila',x:550,y:795},criss:{id:'criss'}};
   const TEACHER_MISSIONS={
@@ -220,22 +244,50 @@ const STUDENT_FRAMES = [[[65,27,117,213,57,213],[279,25,138,215,57,215],[501,27,
       return position?{...mission,...position,hostId}:null;
     }).filter(mission=>mission&&Math.hypot(mission.x-state.player.x,mission.y-state.player.y)<62).sort((a,b)=>Math.hypot(a.x-state.player.x,a.y-state.player.y)-Math.hypot(b.x-state.player.x,b.y-state.player.y))[0]||null;
   }
-  function challengeActors(state){return Object.entries(CHALLENGE_ACTORS).map(([id,target])=>{const actor=id==='criss'?TEACHERS.find(t=>t.id==='criss').positions.outside:state.classmates.find(a=>a.id===target.id);return {...actor,id};});}
+  function classmateAnchor(state,id){
+    const actor=state.classmates.find(a=>a.id===id);
+    // A real player is never an interactive quest target. Keep the original
+    // activity available as a fixed sign while its guide is in the room.
+    return actor&&state.activeCharacters?.has(id)?{id,x:actor.homeX,y:actor.y,station:true}:actor;
+  }
+  function challengeActors(state){return Object.entries(CHALLENGE_ACTORS).map(([id,target])=>{const actor=id==='criss'?TEACHERS.find(t=>t.id==='criss').positions.outside:classmateAnchor(state,target.id);return {...actor,id};});}
   function createClassmates() {
     return STUDENTS.map((student,index)=>{
       const spot=Object.values(CHALLENGE_ACTORS).find(a=>a.id===student.id);
       const [x,y]=spot&&spot.x!==undefined?[spot.x,spot.y]:STUDENT_HOMES[index];
-      return {id:student.id,x,y,homeX:x,direction:index%2?1:-1,pause:1+(index%5)*.8,facing:'down',walking:false,time:0};
+      return {id:student.id,groupCode:'3A',x,y,homeX:x,direction:index%2?1:-1,pause:1+(index%5)*.8,facing:'down',walking:false,time:0};
     });
   }
-  function classmatesInScene(state) {
-    if(state.scene==='classroom6b') return [];
-    return state.classmates.map((actor,index)=>{
+  function sixthGradeWalker(student,scene,seconds){
+    if(!/^s6b-(0[1-9]|[12]\d|3[01])$/.test(student?.id))return null;
+    const slot=Number(student.id.slice(-2))-1;
+    const route=scene==='outside'?patio6B[slot]:room6B[slot-patio6B.length];
+    if(!route)return null;
+    const [cx,cy,dx,dy]=route;
+    const wait=1.4+slot%4*.45,travel=2*(dx+dy)/(19+slot%5*2);
+    const half=wait+travel,t=(seconds+slot*2.17)%(2*half);
+    const sign=t<half?1:-1,elapsed=t%half;
+    const walking=elapsed>wait;
+    const fraction=sign*(walking?2*(elapsed-wait)/travel-1:-1);
+    const facing=walking?(dx?(sign>0?'right':'left'):(sign>0?'down':'up')):'down';
+    return {id:student.id,style:student.style==='girl'?'girl':'boy',groupCode:'6B',
+      x:cx+dx*fraction,y:cy+dy*fraction,facing,walking,time:seconds%60};
+  }
+  function classmatesInScene(state,sixth=[],seconds=0) {
+    const result=state.scene==='classroom6b'?[]:state.classmates.map((actor,index)=>{
       const student=STUDENTS[index];
       if(state.scene==='outside')return {...actor,name:student.name,style:student.style};
       const desk=Math.floor(index/3),seat=index%3;
       return {...actor,name:student.name,style:student.style,x:[250,563,872][desk%3]+[0,66,133][seat],y:[375,498,622][Math.floor(desk/3)],facing:'up',walking:false};
-    });
+    }).filter(actor=>!state.activeCharacters?.has(actor.id));
+    if(state.scene==='classroom'||!sixth.length)return result;
+    const seen=new Set();
+    for(const student of sixth){
+      if(!student||seen.has(student.id)||state.activeCharacters?.has(student.id))continue;
+      const actor=sixthGradeWalker(student,state.scene,seconds);
+      if(actor){seen.add(actor.id);result.push(actor);}
+    }
+    return result;
   }
   function updateClassmates(state,dt) {
     if(state.phase!=='play'||state.quiz||state.scene!=='outside')return;
@@ -359,11 +411,11 @@ const STUDENT_FRAMES = [[[65,27,117,213,57,213],[279,25,138,215,57,215],[501,27,
     if (distance(p,state.ball) < 47 && p.y < 505) return {id:'ball',label:'Patear el balón',x:state.ball.x,y:state.ball.y};
     const challenge=challengeActors(state).filter(actor=>distance(p,actor)<49).sort((a,b)=>distance(p,a)-distance(p,b))[0];
     if(challenge){const labels={daniel:'Atajar los tiros de Daniel',alexis:'Atajar los tiros de Alexis',joaquin:'Marcar goles a Joaquín',dalila:'Saltar la cuerda con Dalila',criss:'Hablar con Criss · Limpiar la explanada'};return {id:'challenge-'+challenge.id,label:labels[challenge.id],x:challenge.x,y:challenge.y};}
-    const romina=state.classmates.find(actor=>actor.id==='romina');
-    if(romina&&distance(p,romina)<55)return {id:'romina',label:'Hablar con Romina · Jugar a las escondidas',x:romina.x,y:romina.y};
-    const oliver=state.classmates.find(actor=>actor.id==='oliver');
+    const romina=classmateAnchor(state,'romina');
+    if(romina&&distance(p,romina)<55)return {id:'romina',label:romina.station?'Jugar a las escondidas':'Hablar con Romina · Jugar a las escondidas',x:romina.x,y:romina.y};
+    const oliver=classmateAnchor(state,'oliver');
     const theaterDistance=distance(p,THEATER);
-    if(oliver&&distance(p,oliver)<55&&distance(p,oliver)<=theaterDistance)return {id:'oliver',label:'Jugar trompo con Oliver',x:oliver.x,y:oliver.y};
+    if(oliver&&distance(p,oliver)<55&&distance(p,oliver)<=theaterDistance)return {id:'oliver',label:oliver.station?'Reto del trompo':'Jugar trompo con Oliver',x:oliver.x,y:oliver.y};
     if(theaterDistance<THEATER.reach)return {id:'theater',label:'Ensayar una canción con el maestro Ángel',x:THEATER.x,y:THEATER.y};
     const director=TEACHERS.find(teacher=>teacher.id==='guadalupe').positions.outside;
     if(distance(p,director)<62)return {id:'director',label:'Hablar con el director · Mi uniforme',x:director.x,y:director.y};
@@ -524,7 +576,7 @@ const STUDENT_FRAMES = [[[65,27,117,213,57,213],[279,25,138,215,57,215],[501,27,
     return '¡Tres estrellas! Sigue explorando';
   }
   function snapshot(state) {
-    return {phase:state.phase,scene:state.scene,player:{id:state.player.id,name:state.player.name,style:state.player.style},position:{x:Math.round(state.player.x),y:Math.round(state.player.y)},stars:Object.values(state.completed).filter(Boolean).length,points:state.points,goals:state.goals,completed:{...state.completed},objective:objective(state),nearby:nearby(state)?.label||null,question:state.quiz?{station:state.quiz.station,index:state.quiz.index,correct:state.quiz.correct,feedback:state.quiz.feedback}:null,trompo:state.trompo?{round:state.trompo.round,stage:state.trompo.stage,power:Math.round(state.trompo.power*100),wins:state.trompo.wins,oliverWins:state.trompo.oliverWins}:null,classmates:STUDENTS.length,schoolDay:UNIFORM_DAYS[state.schoolDay].name,uniform:UNIFORM_DAYS[state.schoolDay].uniform,automaticDay:state.dayMode==='auto',teachers:teachersInScene(state).map(teacher=>({name:teacher.name,group:teacher.group}))};
+    return {phase:state.phase,scene:state.scene,player:{id:state.player.id,name:state.player.name,style:state.player.style},position:{x:Math.round(state.player.x),y:Math.round(state.player.y)},stars:Object.values(state.completed).filter(Boolean).length,points:state.points,goals:state.goals,completed:{...state.completed},objective:objective(state),nearby:nearby(state)?.label||null,question:state.quiz?{station:state.quiz.station,index:state.quiz.index,correct:state.quiz.correct,feedback:state.quiz.feedback}:null,trompo:state.trompo?{round:state.trompo.round,stage:state.trompo.stage,power:Math.round(state.trompo.power*100),wins:state.trompo.wins,oliverWins:state.trompo.oliverWins}:null,classmates:STUDENTS.length,schoolDay:UNIFORM_DAYS[state.schoolDay].name,uniform:uniformDays(state.player.groupCode)[state.schoolDay].uniform,automaticDay:state.dayMode==='auto',teachers:teachersInScene(state).map(teacher=>({name:teacher.name,group:teacher.group}))};
   }
-  return {GAME_TITLE,WELCOME_TEXT,ASSET_PATHS,TOP_FRAMES,WORLD,QUESTIONS,STATIONS,CLASSROOM_DOOR,EMILIO_DOOR,SCOREBOARD,roomEntrance,MAP_LABELS,buildingEntrance,setClassroomBuilding,classroomLabel,LAYOUT_REVISION,ORGANIZATION_REVISION,FRAME_BOUNDS,OUTSIDE_RECTS,OUTSIDE_CIRCLES,FENCE_SEGMENTS,MURAL,ROOM_RECTS:ANGEL_ROOM_RECTS,ARCADE,THEATER,CHALLENGE_ACTORS,challengeActors,TEACHER_MISSIONS,nearbyTeacherMission,STUDENTS,TEACHERS,teachersInScene,UNIFORM_DAYS,STUDENT_FRAMES,schoolDay,setSchoolDay,refreshSchoolDay,studentUniformColumn,classmatesInScene,updateClassmates,createState,start,finishWelcome,openUniformGuide,closeUniformGuide,move,canStand,nearby,interact,answer,nextQuestion,cancelQuiz,trompoAction,leaveTrompo,tick,objective,snapshot};
+  return {GAME_TITLE,WELCOME_TEXT,ASSET_PATHS,TOP_FRAMES,WORLD,QUESTIONS,STATIONS,CLASSROOM_DOOR,EMILIO_DOOR,SCOREBOARD,roomEntrance,MAP_LABELS,buildingEntrance,setClassroomBuilding,classroomLabel,LAYOUT_REVISION,ORGANIZATION_REVISION,FRAME_BOUNDS,OUTSIDE_RECTS,OUTSIDE_CIRCLES,FENCE_SEGMENTS,MURAL,ROOM_RECTS:ANGEL_ROOM_RECTS,ARCADE,THEATER,CHALLENGE_ACTORS,classmateAnchor,challengeActors,TEACHER_MISSIONS,nearbyTeacherMission,STUDENTS,TEACHERS,teachersInScene,UNIFORM_DAYS,GROUP_UNIFORMS,uniformDays,STUDENT_FRAMES,schoolDay,setSchoolDay,refreshSchoolDay,studentUniformColumn,classmatesInScene,updateClassmates,createState,start,finishWelcome,openUniformGuide,closeUniformGuide,move,canStand,nearby,interact,answer,nextQuestion,cancelQuiz,trompoAction,leaveTrompo,tick,objective,snapshot};
 });

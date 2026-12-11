@@ -7,6 +7,20 @@ function roundKeeper(s,win){
  if(s.stage==='result')P.action(s);tick(s,2,{},()=>.5);
  s.keeperX=win?360:170;tick(s,1,{},()=>.5);
 }
+test('identidad en sala: nunca elige por nombre ni sustituye un alumno por un docente',()=>{
+ const s=G.createState(),a=G.STUDENTS[0],copy=JSON.stringify(G.STUDENTS);
+ for(const student of G.STUDENTS){
+   C.selectStudent(G,s,{displayName:'Nube',group:'3A',groupLabel:'3.º A',characterId:student.id});
+   assert.equal(s.player.id,student.id);assert.equal(s.player.style,student.style);assert.equal(s.player.name,'Nube');
+ }
+ for(const [group,characterId] of [['6B',a.id],['3A',undefined],['3A',G.TEACHERS[0].id],['3A','desconocido']]){
+   C.selectStudent(G,s,{displayName:a.name,group,characterId,avatar:'girl'});
+   assert.equal(s.player.kind,'student');assert.equal(s.player.style,'girl');
+   assert(!C.list(G).some(actor=>actor.id===s.player.id));
+   assert(Save.validate(G,C,Save.capture(s)));
+ }
+ assert.equal(JSON.stringify(G.STUDENTS),copy);
+});
 test('directorio compatible: los 45 identificadores anteriores conservan posición y estrellas',()=>{
  const s=G.createState();s.points=80;s.completed.fountain=true;
  for(const actor of C.list(G)){

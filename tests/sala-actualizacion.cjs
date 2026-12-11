@@ -8,7 +8,8 @@ const vm = require('node:vm');
 const source = readFileSync(path.join(__dirname, '../sala-online.js'), 'utf8');
 const student = {
   token: 'f'.repeat(64), playerId: 'yo', displayName: 'Nube', group: '3A',
-  profileKey: 'a'.repeat(64), personalPoints: 50, type: 'game', totals: {'3A': 70, '6B': 10}
+  profileKey: 'a'.repeat(64), personalPoints: 50, type: 'game', totals: {'3A': 70, '6B': 10},
+  characterId: 'prueba', avatar: 'girl'
 };
 const settle = () => new Promise(setImmediate);
 
@@ -56,7 +57,7 @@ function visit(tab, {version = 'v19', release, build = release || version, resum
   const room = window.SchoolSala;
   room.init({
     position: () => ({room: 'outside'}), isPlaying: () => true, onModalChange() {},
-    notify() {}, onLeft() {}, onJoined(key, restored) { joined.push({key, restored}); }
+    notify() {}, onLeft() {}, onJoined(key, restored, profile) { joined.push({key, restored, profile}); }
   });
   async function signIn() {
     room.open();
@@ -80,7 +81,9 @@ test('sala: el cambio de versión recupera una sola vez al mismo alumno sin reen
   await after.signIn();
   await settle();
   assert.deepEqual(after.requests, [{action: 'resume', token: student.token}]);
-  assert.deepEqual(after.joined, [{key: student.profileKey, restored: true}]);
+  assert.deepEqual(JSON.parse(JSON.stringify(after.joined)), [{key: student.profileKey, restored: true, profile: {
+    displayName: 'Nube', group: '3A', groupLabel: '3.º A', characterId: 'prueba', avatar: 'girl'
+  }}]);
   assert.equal(after.room.personalPoints(), 50);
   assert.equal(after.room.identity(), 'Nube · 3.º A');
   after.hide();

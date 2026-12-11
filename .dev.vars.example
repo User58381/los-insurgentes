@@ -1,0 +1,2 @@
+# Configuración privada que se carga como secreto en el Worker.
+SCHOOL_CONFIG=

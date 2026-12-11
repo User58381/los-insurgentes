@@ -1,19 +1,19 @@
 <!doctype html>
-<html lang="es" data-version="v19-057a8815947cdc33">
+<html lang="es" data-version="v20-0433a23948c301e5">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta http-equiv="Cache-Control" content="no-cache">
   <meta name="theme-color" content="#142b2b">
-  <meta name="description" content="La aventura del saber: explora Los Insurgentes, elige tu personaje, resuelve retos y juega con tus compañeros.">
+  <meta name="description" content="La aventura del saber: entra con tu ID, explora Los Insurgentes, resuelve retos y juega con tus compañeros.">
   <title>Los Insurgentes · La aventura del saber</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231a5554'/%3E%3Cpath d='M32 10l6 14 15 2-11 10 3 16-13-8-13 8 3-16-11-10 15-2z' fill='%23ffd168'/%3E%3C/svg%3E">
-  <link id="game-style" rel="stylesheet" href="style.css?v=v19-057a8815947cdc33">
-  <link id="weather-style" rel="stylesheet" href="weather.css?v=v19-057a8815947cdc33">
-  <link id="controls-style" rel="stylesheet" href="controls.css?v=v19-057a8815947cdc33">
-  <link id="hide-seek-style" rel="stylesheet" href="hide-seek.css?v=v19-057a8815947cdc33">
-  <link id="sala-online-style" rel="stylesheet" href="sala-online.css?v=v19-057a8815947cdc33">
-  <script defer src="bootstrap.js?v=v19-057a8815947cdc33"></script>
+  <link id="game-style" rel="stylesheet" href="style.css?v=v20-0433a23948c301e5">
+  <link id="weather-style" rel="stylesheet" href="weather.css?v=v20-0433a23948c301e5">
+  <link id="controls-style" rel="stylesheet" href="controls.css?v=v20-0433a23948c301e5">
+  <link id="hide-seek-style" rel="stylesheet" href="hide-seek.css?v=v20-0433a23948c301e5">
+  <link id="sala-online-style" rel="stylesheet" href="sala-online.css?v=v20-0433a23948c301e5">
+  <script defer src="bootstrap.js?v=v20-0433a23948c301e5"></script>
 </head>
 <body>
   <main id="game-shell" aria-label="Aventura en la escuela Los Insurgentes">
@@ -27,16 +27,16 @@
       </div>
     </header>
     <div id="location-tag">Entrada · Los Insurgentes</div>
-    <div id="interaction" hidden><span class="keycap">Enter / A</span> <span id="interaction-label"></span></div>
+    <div id="interaction" hidden><span class="keycap"><span class="desktop-keys">Enter / </span>A</span> <span id="interaction-label"></span></div>
     <div id="oliver-invitation" class="speech-bubble" hidden><strong>Oliver</strong><span>¿Quieres jugar trompo conmigo?</span></div>
     <div id="criss-invitation" class="speech-bubble" hidden><strong>Criss</strong><span>¿Me ayudas a limpiar la explanada?</span></div>
     <div id="toast" role="status" aria-live="polite"></div>
     <div id="touch-controls" aria-label="Controles del juego">
       <div id="dpad" aria-label="Movimiento">
         <button type="button" data-direction="up" aria-label="Caminar hacia arriba">▲</button>
-        <button type="button" data-direction="left" aria-label="Caminar a la izquierda">◀</button>
+        <button type="button" data-direction="left" aria-label="Caminar a la izquierda">◀︎</button>
         <span class="dpad-center" aria-hidden="true"></span>
-        <button type="button" data-direction="right" aria-label="Caminar a la derecha">▶</button>
+        <button type="button" data-direction="right" aria-label="Caminar a la derecha">▶︎</button>
         <button type="button" data-direction="down" aria-label="Caminar hacia abajo">▼</button>
       </div>
       <button id="action-button" type="button" aria-label="Interactuar"><strong>A</strong><span>Acción</span></button>
@@ -53,7 +53,7 @@
         <div class="title-stars" aria-hidden="true">✦ · ✦ · ✦</div>
         <button id="start-button" class="start-button" type="button" disabled>Preparando aventura…</button>
         <p id="load-status" class="title-status" role="status">Cargando tu escuela</p>
-        <button id="title-character" class="title-music" type="button" disabled>Elegir personaje</button>
+        <button id="title-character" class="title-music" type="button" hidden disabled>Elegir personaje</button>
         <button id="title-music" class="title-music" type="button" aria-pressed="false">♪ Escuchar música</button>
         <button class="title-editor" type="button" data-open-school-editor>⚙ Editar escuela</button>
       </div>
@@ -77,7 +77,7 @@
       <div class="director-speech">
         <h2 id="director-name">Director José Guadalupe</h2>
         <p id="director-message"></p>
-        <div class="welcome-actions"><button id="welcome-uniform" class="uniform-button" type="button">Ver mi uniforme</button><button id="welcome-continue" class="primary-button" type="button">Enter / A · Comenzar aventura</button></div>
+        <div class="welcome-actions"><button id="welcome-uniform" class="uniform-button" type="button">Ver mi uniforme</button><button id="welcome-continue" class="primary-button" type="button"><span class="desktop-keys">Enter / A · </span>Comenzar aventura</button></div>
         <p class="menu-keyboard-help">Flechas · Elegir &nbsp; Enter · Confirmar</p>
       </div>
     </dialog>
@@ -158,7 +158,7 @@
         <div class="map-guide"><p>Consigue una estrella en cada lugar. Puedes hacerlo en el orden que prefieras.</p><ol><li><b>La fuente</b><span>Resuelve dos sumas.</span></li><li><b id="map-classroom-name">Salón 3.º A</b><span>Entra por la puerta azul y lee en el pizarrón.</span></li><li><b>La cancha</b><span>Descubre números y patea el balón con Enter o A.</span></li></ol><p><b>Salón del maestro Emilio.</b> Busca la puerta de 6.º B. Su pizarrón y el cartel de la explanada muestran los puntos ganados en el juego. Cada grupo empieza en cero. Entra a la sala con tu ID para sumar a tu equipo.</p><p id="map-group-scores" aria-live="polite"></p><p>Habla con Romina en la explanada para jugar escondidas. Busca a Oliver frente a los salones para retarlo al trompo.</p><p>En el teatro, a la izquierda de la explanada, puedes ensayar una canción con el maestro Ángel. Acércate a las escaleras y pulsa Enter o A.</p><p class="fine-print">Flechas para moverte; Enter es A. Mantén espacio (B) para correr. E abre o cierra la pausa y el mapa. En teléfono: cruceta y A.</p><div class="keyboard-options"><button id="map-run" class="uniform-button" type="button" aria-pressed="false">Paso: caminar</button><button id="map-sound" class="uniform-button" type="button" aria-pressed="true">♫ Sonido activado</button></div><p class="controller-help">Xbox 360: joystick o cruceta para caminar; A para actuar; B para correr o cerrar; X / START para abrir el mapa; Y para sonido. En los retos, elige con la cruceta y confirma con A.</p><a class="download-link" href="https://github.com/User58381/los-insurgentes/archive/refs/heads/main.zip">Descargar los archivos del juego</a></div>
         <section class="adventure-tools"><h3>Juega con tus compañeros</h3><p>Encuéntralos en la escuela o elige un reto aquí. Habla con Criss para desbloquear su misión.</p><div id="challenge-list" class="challenge-list"></div><button id="map-character" class="uniform-button" type="button">Cambiar personaje</button></section>
         <section class="adventure-tools"><h3>Misiones de los maestros</h3><p>Habla con cada docente para aprender con su comisión. El dibujo se juega dentro del salón con el maestro Ángel.</p><div id="teacher-mission-list" class="challenge-list"></div></section>
-        <section class="adventure-tools"><h3>Tu partida</h3><p id="adventure-save-status" role="status">Se guarda automáticamente en este navegador.</p><div class="backup-buttons"><button id="adventure-export" class="uniform-button" type="button">Guardar copia completa</button><button id="adventure-import" class="uniform-button" type="button">Restaurar copia</button></div><input id="adventure-import-file" type="file" accept=".json,application/json" hidden><p class="fine-print">Tu copia guarda personaje, estrellas, retos y récords de Pac-Man y teatro. Para restaurarla en otro dispositivo, entra con el mismo ID. Los puntos del marcador se guardan en tu cuenta.</p><p id="update-status" class="fine-print" role="status">Las actualizaciones conservan tu partida.</p></section>
+        <section class="adventure-tools"><h3>Tu partida</h3><p id="adventure-save-status" role="status">Se guarda automáticamente en este navegador.</p><div class="backup-buttons"><button id="adventure-export" class="uniform-button" type="button">Guardar copia completa</button><button id="adventure-import" class="uniform-button" type="button">Restaurar copia</button></div><input id="adventure-import-file" type="file" accept=".json,application/json" hidden><p class="fine-print">Tu copia guarda estrellas, retos y récords de Pac-Man y teatro. Entra con el mismo ID para recuperar tu personaje y restaurar la copia en otro dispositivo. Los puntos del marcador se guardan en tu cuenta.</p><p id="update-status" class="fine-print" role="status">Las actualizaciones conservan tu partida.</p></section>
         <section class="school-tools"><button class="uniform-button" type="button" data-open-school-editor>⚙ Editar escuela</button><p>Cambia las etiquetas de los edificios y los grupos de los profes. Guarda una copia o actualiza los archivos del juego.</p></section>
         <section class="uniform-settings" aria-labelledby="uniform-title">
           <div class="uniform-control"><label id="uniform-title" for="school-day">Uniforme del grupo</label><select id="school-day"><option value="auto">Hoy · automático</option><option value="1">Lunes · gala</option><option value="2">Martes · blanco y cuadros</option><option value="3">Miércoles · polo rojo</option><option value="4">Jueves · blanco y cuadros</option><option value="5">Viernes · polo rojo</option></select></div>
@@ -178,7 +178,7 @@
       <div class="pac-lesson"><p id="pacman-operation">Busca una bolita grande</p><span id="pacman-power">SIN PODER</span><div id="pacman-answers" class="pac-answers" aria-label="Respuestas en los fantasmas" hidden><span id="pacman-answer-0"></span><span id="pacman-answer-1"></span><span id="pacman-answer-2"></span><span id="pacman-answer-3"></span></div></div>
       <div class="pac-board"><canvas id="pacman-canvas" tabindex="0" width="420" height="460" aria-label="Laberinto de Pac-Man. Flechas para moverte, Enter para jugar, E para pausar y espacio para volver al salón. Come una bolita grande y alcanza al fantasma que lleva la respuesta correcta."></canvas><div id="pacman-overlay" class="pac-overlay"><div><p class="pac-kicker">LA MAQUINITA DEL SALÓN</p><h3 id="pacman-overlay-title">PAC-MAN EDUCATIVO</h3><p id="pacman-overlay-copy"></p><label id="pacman-range-row" class="pac-range">Tus sumas<select id="pacman-range"><option value="9">Sumas sencillas · 0 a 9</option><option value="49">Sumas de dos cifras · 0 a 49</option></select></label><button id="pacman-start" class="pac-start" type="button">A / Enter · Jugar</button></div></div></div>
       <p id="pacman-message" class="pac-message" role="status" aria-live="polite"></p>
-      <footer class="pac-footer"><div class="pac-dpad" aria-label="Movimiento de Pac-Man"><button type="button" data-pac-direction="up" aria-label="Pac-Man hacia arriba">▲</button><button type="button" data-pac-direction="left" aria-label="Pac-Man hacia la izquierda">◀</button><span></span><button type="button" data-pac-direction="right" aria-label="Pac-Man hacia la derecha">▶</button><button type="button" data-pac-direction="down" aria-label="Pac-Man hacia abajo">▼</button></div><p>Flechas · Mover o elegir<br>Enter / A · Jugar o confirmar<br>En el menú: ← → cambia las sumas<br>E / START · Pausa &nbsp; Espacio / B · Salón</p></footer>
+      <footer class="pac-footer"><div class="pac-dpad" aria-label="Movimiento de Pac-Man"><button type="button" data-pac-direction="up" aria-label="Pac-Man hacia arriba">▲</button><button type="button" data-pac-direction="left" aria-label="Pac-Man hacia la izquierda">◀︎</button><span></span><button type="button" data-pac-direction="right" aria-label="Pac-Man hacia la derecha">▶︎</button><button type="button" data-pac-direction="down" aria-label="Pac-Man hacia abajo">▼</button></div><p>Flechas · Mover o elegir<br>Enter / A · Jugar o confirmar<br>En el menú: ← → cambia las sumas<br>E / START · Pausa &nbsp; Espacio / B · Salón</p></footer>
     </dialog>
     <dialog id="school-editor" aria-labelledby="school-editor-title">
       <div class="school-editor-heading"><div><p class="eyebrow">TU ESCUELA, A TU MANERA</p><h2 id="school-editor-title">Editar escuela</h2></div><button id="school-editor-close" class="close-button" type="button" aria-label="Cerrar editor de la escuela">✕</button></div>

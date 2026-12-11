@@ -1,0 +1,450 @@
+import { readWorld } from './world.mjs';
+
+// Entry point for the shared school rooms. All sheet access is server-side.
+const ORIGIN = 'https://user58381.github.io';
+const GROUPS = ['3A', '6B'];
+const ROOMS = { outside: [1215, 1295], classroom: [1280, 800], classroom6b: [1280, 800] };
+const DIRECTIONS = new Set(['down', 'up', 'left', 'right']);
+const AVATARS = new Set(['boy', 'girl']);
+const AGES = { session: 8 * 3600000, presence: 35000, sheets: 300000, retry: 30000, offlineLogin: 72 * 3600000, greeting: 4500, limits: 300000 };
+const MAX_FAILURES = 15;
+const ID = /^ID[0-9A-F]{8}$/;
+const workerCache = new WeakMap();
+const errors = {
+  invalid_id: [401, 'Revisa tu ID de alumno.'],
+  expired: [401, 'Tu sesión terminó. Vuelve a entrar con tu ID.'],
+  unavailable: [503, 'La sala está temporalmente fuera de servicio.'],
+  rate_limited: [429, 'Espera unos minutos antes de intentar de nuevo.'],
+  invalid_request: [400, 'La solicitud no es válida.'],
+  forbidden: [403, 'Este origen no está permitido.'],
+  not_found: [404, 'Ruta desconocida.']
+};
+
+class RoomError extends Error {}
+function fail(code) { throw new RoomError(code); }
+function hex(value) { return Array.from(new Uint8Array(value), b => b.toString(16).padStart(2, '0')).join(''); }
+function randomHex(bytes) { return hex(crypto.getRandomValues(new Uint8Array(bytes))); }
+const bytes = new TextEncoder();
+function cleanId(value) { return typeof value === 'string' ? value.trim().toUpperCase() : ''; }
+
+function cache(env) {
+  if (!workerCache.has(env.DB)) workerCache.set(env.DB, {});
+  return workerCache.get(env.DB);
+}
+async function signingKey(env) {
+  const local = cache(env);
+  if (!local.key) {
+    local.key = (async () => {
+      let secret = env.SALA_SECRET;
+      if (!secret) {
+        const query = env.DB.prepare('SELECT value FROM sala_config WHERE name = ?').bind('identity_key');
+        let stored = await query.first();
+        if (!stored) {
+          await env.DB.prepare('INSERT OR IGNORE INTO sala_config(name, value) VALUES (?, ?)').bind('identity_key', randomHex(32)).run();
+          stored = await query.first();
+        }
+        secret = stored.value;
+      }
+      return crypto.subtle.importKey('raw', bytes.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    })().catch(error => { delete local.key; throw error; });
+  }
+  return local.key;
+}
+async function keyed(env, value) {
+  return hex(await crypto.subtle.sign('HMAC', await signingKey(env), bytes.encode(value)));
+}
+async function tokenHash(token) {
+  return hex(await crypto.subtle.digest('SHA-256', bytes.encode(token)));
+}
+
+function setting(value, fallback) {
+  if (!value) return fallback;
+  return typeof value === 'string' ? JSON.parse(value) : value;
+}
+// The private configuration contains pseudonymous membership tags, not raw IDs.
+// Only a current sheet match permits login (or a verified cache during outages).
+function configured(env) {
+  if (!env.SCHOOL_CONFIG) return env;
+  const local = cache(env);
+  if (!local.config) {
+    const c = setting(env.SCHOOL_CONFIG, null);
+    if (!/^[a-f0-9]{64}$/i.test(c?.key) || !c?.sources || !c?.profiles) fail('unavailable');
+    local.config = {...env, DB:env.DB, SALA_SECRET:c.key, SHEETS_JSON:c.sources,
+      ROSTER_AS_OF:c.reviewed, PROFILES:c.profiles};
+  }
+  return local.config;
+}
+function characterKey(group, id) {
+  if (typeof id !== 'string') return null;
+  if (group==='6B') return /^s6b-\d{2}$/.test(id)?id:null;
+  return /^[a-z0-9_-]{1,50}$/i.test(id) && !id.startsWith('s6b-') ? id : null;
+}
+// Only anonymous sprite references leave the server for offline classmates.
+function classmates(env) {
+  return (env.PROFILES?.['6B'] || []).map(a=>[characterKey('6B',a[3]),a[2]===1?1:0]).filter(a=>a[0]);
+}
+function profile(env, group, member) {
+  const ref = env.PROFILES?.[group]?.find(a => a[0] === member.slice(0,32));
+  return ref && {displayName:firstName(ref[1]), avatar:ref[2]===1?'girl':'boy',
+    characterId:characterKey(group,ref[3])};
+}
+function sheetSources(env) {
+  const config = setting(env.SHEETS_JSON, {});
+  if (Array.isArray(config)) return Object.fromEntries(config.map(g => [g.classId, g]));
+  return Object.fromEntries(Object.entries(config).map(([group, spreadsheetId]) => [group, { spreadsheetId, gid: '0' }]));
+}
+async function readLive(source, group) {
+  if (!source || !/^[\w-]+$/.test(source.spreadsheetId) || !/^\d+$/.test(String(source.gid))) throw Error('sheet');
+  const url = new URL('https://docs.google.com/spreadsheets/d/' + source.spreadsheetId + '/gviz/tq');
+  url.search = new URLSearchParams({ gid: String(source.gid), headers: '1', tqx: 'out:json', tq: group === '6B' ? 'select A,B' : 'select B' });
+  const result = await fetch(url, { signal: AbortSignal.timeout(8000) });
+  if (!result.ok) throw Error('sheet');
+  const text = await result.text();
+  const wrapped = /google\.visualization\.Query\.setResponse\(([\s\S]*)\);?\s*$/.exec(text);
+  if (!wrapped) throw Error('sheet');
+  const body = JSON.parse(wrapped[1]);
+  if (body.status !== 'ok' || body.table?.cols?.length !== (group === '6B' ? 2 : 1) || !Array.isArray(body.table.rows)) throw Error('sheet');
+  return body.table.rows.map(({ c }) => group === '6B' ? {id: c?.[1]?.v, displayName: firstName(c?.[0]?.v)} : {id: c?.[0]?.v});
+}
+function firstName(value) {
+  if (typeof value !== 'string') return '';
+  const token = value.trim().normalize('NFC').split(/\s+/u)[0];
+  if (!/^[\p{L}\p{M}]+(?:[-’'][\p{L}\p{M}]+)?$/u.test(token) || token.length > 32) return '';
+  return token === token.toUpperCase() ? token[0] + token.slice(1).toLocaleLowerCase('es') : token;
+}
+function verifiedName(row) {
+  // Only explicitly reviewed, single given names belong in the reference snapshot.
+  return typeof row?.displayName === 'string' && !/\s/u.test(row.displayName.trim()) ? firstName(row.displayName) : '';
+}
+async function roster(env, group, rows, reference) {
+  if (!Array.isArray(rows)) throw Error('roster');
+  const names = new Map((reference?.rows ?? []).map(row => [cleanId(row?.id), verifiedName(row)]));
+  const ids = new Map();
+  for (const row of rows) {
+    const rawId = typeof row === 'string' ? row : row?.id;
+    if (rawId == null || rawId === '') continue;
+    const id = cleanId(rawId);
+    if (!ID.test(id) || ids.has(id)) throw Error('roster');
+    ids.set(id, names.get(id) || verifiedName(row));
+  }
+  if (!ids.size) throw Error('empty roster');
+  const members = await Promise.all(Array.from(ids, async ([id, name]) => [await keyed(env, 'member:' + group + ':' + id), name]));
+  return { members: new Map(members) };
+}
+function storedRoster(row) {
+  if (!row?.member_hashes) return null;
+  const entries = setting(row.member_hashes, []);
+  // Legacy entries were a flat list of HMACs. The student's own reviewed
+  // reference supplies their name until the next successful membership refresh.
+  return { members: new Map(entries.map(entry => Array.isArray(entry) ? entry : [entry, ''])), updatedAt: row.good_at };
+}
+async function loadGroup(env, group, source, snapshot, snapshotAt, row, now) {
+  const saved = storedRoster(row);
+  if (source && (!row || row.checked_at <= now)) {
+    // Only one isolate fetches a given sheet at a time. A failed request keeps
+    // the last complete roster and schedules an earlier retry.
+    const owner = await env.DB.prepare(
+      'INSERT INTO sala_groups(group_id, checked_at) VALUES (?, ?) ON CONFLICT(group_id) DO UPDATE SET checked_at = excluded.checked_at WHERE sala_groups.checked_at <= ? RETURNING group_id'
+    ).bind(group, now + AGES.retry, now).first();
+    if (owner) {
+      try {
+        const data = await roster(env, group, await readLive(source, group), snapshot);
+        await env.DB.prepare('UPDATE sala_groups SET good_at = ?, checked_at = ?, member_hashes = ? WHERE group_id = ?')
+          .bind(now, now + AGES.sheets, JSON.stringify([...data.members]), group).run();
+        return { ...data, updatedAt: now };
+      } catch { /* The last complete read remains authoritative during an outage. */ }
+    }
+  }
+  if (saved) return saved;
+  if (env.PROFILES?.[group]?.length && snapshotAt) {
+    return {short:true, updatedAt:snapshotAt, members:new Map(env.PROFILES[group].map(row=>[row[0],firstName(row[1])]))};
+  }
+  if (!snapshot || !snapshotAt) return null;
+  try { return { ...await roster(env, group, snapshot.rows, snapshot), updatedAt: snapshotAt }; } catch { return null; }
+}
+async function rosters(env) {
+  const local = cache(env), now = Date.now();
+  if (local.rosters && local.until > now) return local.rosters;
+  if (!local.refreshing) {
+    local.refreshing = (async () => {
+      const sources = sheetSources(env);
+      const snapshots = setting(env.ROSTER_JSON, []);
+      const snapshotAt = Number(env.ROSTER_AS_OF) || Date.parse(env.ROSTER_AS_OF || '');
+      const { results } = await env.DB.prepare('SELECT * FROM sala_groups').all();
+      const entries = await Promise.all(GROUPS.map(async group => [
+        group, await loadGroup(env, group, sources[group], snapshots.find(item => item.classId === group), snapshotAt, results.find(row => row.group_id === group), now)
+      ]));
+      local.rosters = Object.fromEntries(entries);
+      local.until = now + AGES.retry;
+      return local.rosters;
+    })().finally(() => { delete local.refreshing; });
+  }
+  return local.refreshing;
+}
+// The membership cache and the game score ledger deliberately have independent schemas.
+function totalQuery(env) {
+  return env.DB.prepare('SELECT group_id, SUM(points) AS points, MAX(updated_at) AS updated_at FROM sala_game_scores GROUP BY group_id');
+}
+function personalQuery(env, hash) {
+  return env.DB.prepare('SELECT COALESCE(s.points, 0) AS points FROM sala_sessions a LEFT JOIN sala_game_scores s ON s.member_hash = a.member_hash WHERE a.token_hash = ?').bind(hash);
+}
+function scoreboard(rows) {
+  const totals = { '3A': 0, '6B': 0 }, updatedAt = { '3A': null, '6B': null };
+  for (const row of rows) {
+    if (!GROUPS.includes(row.group_id)) continue;
+    totals[row.group_id] = row.points;
+    updatedAt[row.group_id] = row.updated_at;
+  }
+  return { type: 'game', totals, updatedAt };
+}
+// A single school Durable Object owns presence. Only identities, sessions,
+// the ball trajectory and rewards need durable storage. Never write each step.
+function presence(env) { return cache(env).positions ??= new Map(); }
+function remember(env, player, member, expires, now) {
+  const positions = presence(env);
+  const old = positions.get(member);
+  const keep = old?.player.playerId === player.playerId ? old.player : {room:null, greetedAt:0};
+  positions.set(member, {player:{...keep,...player}, expires, seen:now});
+}
+function live(env, now) {
+  const results = [];
+  for (const [member, row] of presence(env)) {
+    if (row.expires <= now || row.seen <= now - AGES.presence) presence(env).delete(member);
+    else results.push(row.player);
+  }
+  return {results};
+}
+async function scores(env, now) {
+  const local=cache(env);
+  if (!local.board || local.board.until <= now) {
+    const rows = (await env.DB.prepare('SELECT member_hash, group_id, points, updated_at FROM sala_game_scores').all()).results;
+    const personal = new Map(), groups = new Map();
+    for (const row of rows) {
+      personal.set(row.member_hash,row.points);
+      const total = groups.get(row.group_id) || {group_id:row.group_id, points:0, updated_at:0};
+      total.points += row.points;
+      total.updated_at = Math.max(total.updated_at,row.updated_at);
+      groups.set(row.group_id,total);
+    }
+    local.board={until:now+5000, personal, group:scoreboard([...groups.values()])};
+  }
+  return local.board;
+}
+function onlineList(rows) {
+  const online = rows.map(({playerId, alias, displayName, group, room, joinedAt, characterId}) => ({playerId, alias, displayName, group, room, joinedAt, characterId}));
+  return { online, onlineCount: online.length };
+}
+function sessionResponse(env, identity, peers, groupsScore, personal) {
+  return {
+    ...identity, transport:'ws', classmates:classmates(env),
+    personalPoints: personal.results[0].points,
+    ...onlineList(peers.results),
+    ...scoreboard(groupsScore.results)
+  };
+}
+
+// A short reference in an availability error identifies the failing operation
+// without logging identifiers, tokens, names, IP addresses or source URLs.
+async function joinStage(reference, operation) {
+  try { return await operation(); }
+  catch (cause) {
+    if (cause instanceof RoomError) throw cause;
+    const error = new RoomError('unavailable');
+    error.reference = reference;
+    throw error;
+  }
+}
+async function findMember(env, id, requestedGroup, now) {
+  if (!ID.test(id) || (requestedGroup !== undefined && !GROUPS.includes(requestedGroup))) return null;
+  const groups = await joinStage('J03', () => rosters(env));
+  const candidates = requestedGroup === undefined ? GROUPS : [requestedGroup];
+  const ranked = await Promise.all(candidates.map(async group => {
+    const roster = groups[group];
+    if (!roster || !Number.isFinite(roster.updatedAt) || roster.updatedAt < now - AGES.offlineLogin) {
+      const error = new RoomError('unavailable'); error.reference = 'J04'; throw error;
+    }
+    const member = await joinStage('J05', () => keyed(env, 'member:' + group + ':' + id));
+    const ref = roster.short ? member.slice(0,32) : member;
+    return roster.members.has(ref) ? { group, member, displayName: roster.members.get(ref) } : null;
+  }));
+  const matches = ranked.filter(Boolean);
+  return matches.length === 1 ? matches[0] : null;
+}
+async function join(request, env, input) {
+  const now = Date.now(), id = cleanId(input.studentId);
+  const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+  const bucket = await joinStage('J01', () => keyed(env, 'login:' + Math.floor(now / AGES.limits) + ':' + ip));
+  const limit = await joinStage('J02', () => env.DB.prepare('SELECT failures FROM sala_login_limits WHERE bucket = ?').bind(bucket).first());
+  if (limit?.failures >= MAX_FAILURES) fail('rate_limited');
+  const match = await findMember(env, id, input.group, now);
+  if (!match) {
+    await joinStage('J06', () => env.DB.batch([
+      env.DB.prepare('DELETE FROM sala_login_limits WHERE resets_at <= ?').bind(now),
+      env.DB.prepare('INSERT INTO sala_login_limits(bucket, failures, resets_at) VALUES (?, 1, ?) ON CONFLICT(bucket) DO UPDATE SET failures = failures + 1')
+        .bind(bucket, (Math.floor(now / AGES.limits) + 1) * AGES.limits)
+    ]));
+    fail('invalid_id');
+  }
+  const { group, member } = match;
+  const reference = setting(env.ROSTER_JSON, []).find(item => item.classId === group);
+  const reviewed = profile(env, group, member) || reference?.rows?.find(row=>cleanId(row?.id)===id);
+  const characterId = characterKey(group,reviewed?.characterId);
+  const avatar = reviewed?.avatar==='girl'?'girl':'boy';
+  const displayName = verifiedName(reviewed) || match.displayName || (group === '3A' ? 'Jugador de 3.º A' : 'Jugador de 6.º B');
+  const token = randomHex(32), playerId = randomHex(12), expiresAt = now + AGES.session;
+  const animals = ['Colibrí', 'Jaguar', 'Mapache', 'Zorro', 'Conejo', 'Águila', 'Venado', 'Tortuga'];
+  const pseudonym = await keyed(env, 'alias:' + member);
+  const profileKey = await keyed(env, 'profile:' + member);
+  const hash = await tokenHash(token);
+  const alias = animals[parseInt(pseudonym.slice(0, 2), 16) % animals.length] + ' ' + pseudonym.slice(2, 6).toUpperCase();
+  // The primary key gives one presence per student, including simultaneous joins.
+  const [, , groupsScore, personal] = await joinStage('J07', () => env.DB.batch([
+    env.DB.prepare('DELETE FROM sala_sessions WHERE expires_at <= ?').bind(now),
+    env.DB.prepare('INSERT INTO sala_sessions(member_hash, token_hash, player_id, alias, display_name, group_id, expires_at, joined_at, seen_at, character_id, base_avatar) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(member_hash) DO UPDATE SET token_hash = excluded.token_hash, player_id = excluded.player_id, alias = excluded.alias, display_name = excluded.display_name, group_id = excluded.group_id, expires_at = excluded.expires_at, joined_at = excluded.joined_at, room = NULL, avatar = NULL, character_id = excluded.character_id, base_avatar = excluded.base_avatar, seen_at = excluded.seen_at, greeted_at = 0')
+      .bind(member, hash, playerId, alias, displayName, group, expiresAt, now, now, characterId, avatar),
+    totalQuery(env), personalQuery(env, hash)
+  ]));
+  const actor = {token, playerId, alias, displayName, profileKey, group, expiresAt, characterId, avatar};
+  remember(env, {playerId, alias, displayName, group, joinedAt:now, room:null, avatar, characterId}, member, expiresAt, now);
+  return sessionResponse(env,actor, live(env, now), groupsScore, personal);
+}
+
+async function sessionHash(token) {
+  if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token)) fail('expired');
+  return tokenHash(token);
+}
+async function resume(env, token) {
+  const hash = await sessionHash(token);
+  const now = Date.now();
+  // A version change is a heartbeat. Keep the original expiry, room and join time.
+  const [update, groupsScore, personal] = await env.DB.batch([
+    env.DB.prepare(`UPDATE sala_sessions SET seen_at = ?
+      WHERE token_hash = ? AND expires_at > ?
+      RETURNING member_hash, player_id, alias, display_name, group_id, expires_at, character_id, base_avatar, joined_at`)
+      .bind(now, hash, now),
+    totalQuery(env), personalQuery(env, hash)
+  ]);
+  const active = update.results[0];
+  if (!active) fail('expired');
+  const profileKey = await keyed(env, 'profile:' + active.member_hash);
+  remember(env, {playerId:active.player_id, alias:active.alias, displayName:active.display_name,
+    group:active.group_id, joinedAt:active.joined_at, avatar:active.base_avatar, characterId:active.character_id}, active.member_hash, active.expires_at, now);
+  return sessionResponse(env,{
+    characterId:active.character_id, avatar:active.base_avatar,
+    token, profileKey, playerId: active.player_id, alias: active.alias,
+    displayName: active.display_name, group: active.group_id, expiresAt: active.expires_at
+  }, live(env, now), groupsScore, personal);
+}
+async function sync(env, input, ctx) {
+  const hash = await sessionHash(input.token);
+  const { x, y, dir, room, greeting, avatar } = input;
+  const bounds = Object.hasOwn(ROOMS, room) && ROOMS[room];
+  if (!bounds || !Number.isInteger(x) || x < 0 || x > bounds[0] || !Number.isInteger(y) || y < 0 || y > bounds[1] ||
+      !DIRECTIONS.has(dir) || (avatar != null && !AVATARS.has(avatar)) || (greeting != null && greeting !== 'hola')) fail('invalid_request');
+  const now = Date.now();
+  // Check the unique token on every message, also after a new login or logout.
+  const active = await env.DB.prepare(`SELECT player_id, member_hash, group_id, display_name, alias,
+    base_avatar, character_id, joined_at, expires_at FROM sala_sessions WHERE token_hash = ? AND expires_at > ?`).bind(hash, now).first();
+  if (!active) fail('expired');
+  const playerId = active.player_id;
+  const old = presence(env).get(active.member_hash)?.player;
+  const last = old?.playerId===playerId ? old.greetedAt : 0;
+  remember(env,{playerId, alias:active.alias, displayName:active.display_name, group:active.group_id,
+    joinedAt:active.joined_at, room, x, y, dir, avatar:active.base_avatar, characterId:active.character_id,
+    greetedAt:greeting==='hola' && last<=now-AGES.greeting ? now : last}, active.member_hash,active.expires_at,now);
+  const world = await readWorld(env, {memberHash: active.member_hash, group: active.group_id, playerId}, input, now, ctx);
+  const local = cache(env);
+  if (world.lastGoal && world.lastGoal.at !== local.goalTime) {
+    local.goalTime=world.lastGoal.at;
+    local.board=null;
+  }
+  const board=await scores(env, now);
+  const peers = live(env, now);
+  const players = peers.results.filter(p => p.room === room && p.playerId !== playerId).map(p => ({
+    ...p,
+    greeting: p.greetedAt > now - AGES.greeting ? 'hola' : null,
+    greetedAt: p.greetedAt > now - AGES.greeting ? p.greetedAt : 0
+  }));
+  return { world, players, personalPoints: board.personal.get(active.member_hash) || 0, ...onlineList(peers.results), ...board.group };
+}
+
+const achievements = new Map([
+  ...['fountain', 'classroom', 'field'].flatMap(station => [0, 1].map(index => ['quiz:' + station + ':' + index, { points: 10, once: 1 }])),
+  ...['daniel', 'alexis', 'joaquin', 'dalila', 'criss', 'cesia', 'diana', 'dibujo', 'ingles', 'uniforme', 'puntualidad', 'romina']
+    .map(id => ['challenge:' + id, { points: 80, once: 1 }]),
+  ...['pacman:1', 'pacman:3', 'pacman:5', 'pacman:10', 'theater:50', 'theater:75', 'theater:90'].map(key => [key, { points: 10, once: 1 }]),
+  ['trompo-win', { points: 20, once: 0 }]
+]);
+const eventPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+async function score(env, input) {
+  const hash = await sessionHash(input.token);
+  const reward = achievements.get(input.key);
+  if (!reward || typeof input.eventId !== 'string' || !eventPattern.test(input.eventId)) fail('invalid_request');
+  const now = Date.now(), eventId = input.eventId.toLowerCase();
+  // Token validity, deduplication and scoring are decided in the same SQLite transaction.
+  // Each member may deliver a burst of queued legitimate events after reconnecting.
+  const member = '(SELECT member_hash FROM sala_sessions WHERE token_hash = ? AND expires_at > ?)';
+  const recent = '(SELECT COUNT(*) FROM sala_awards WHERE member_hash = ' + member + ' AND earned_at > ?)';
+  const [auth, duplicate, count, credit, scores, personal] = await env.DB.batch([
+    env.DB.prepare('SELECT 1 FROM sala_sessions WHERE token_hash = ? AND expires_at > ?').bind(hash, now),
+    env.DB.prepare('SELECT 1 FROM sala_awards WHERE member_hash = ' + member + ' AND (event_id = ? OR (once_only = 1 AND reward_key = ?)) LIMIT 1')
+      .bind(hash, now, eventId, input.key),
+    env.DB.prepare('SELECT ' + recent + ' AS n').bind(hash, now, now - 60000),
+    env.DB.prepare('INSERT OR IGNORE INTO sala_awards(member_hash, event_id, group_id, reward_key, once_only, points, earned_at) SELECT member_hash, ?, group_id, ?, ?, ?, ? FROM sala_sessions WHERE token_hash = ? AND expires_at > ? AND ' + recent + ' < 80 RETURNING points')
+      .bind(eventId, input.key, reward.once, reward.points, now, hash, now, hash, now, now - 60000),
+    totalQuery(env), personalQuery(env, hash)
+  ]);
+  if (!auth.results.length) fail('expired');
+  if (!duplicate.results.length && count.results[0].n >= 80) fail('rate_limited');
+  cache(env).board=null;
+  return { added: credit.results[0]?.points ?? 0, personalPoints: personal.results[0].points, ...scoreboard(scores.results) };
+}
+
+function response(request, data, status) {
+  const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', Vary: 'Origin', 'X-Content-Type-Options': 'nosniff' };
+  if (request.headers.get('Origin') === ORIGIN) {
+    headers['Access-Control-Allow-Origin'] = ORIGIN;
+    headers['Access-Control-Allow-Methods'] = 'POST, OPTIONS';
+    headers['Access-Control-Allow-Headers'] = 'Content-Type';
+    headers['Access-Control-Max-Age'] = '600';
+  }
+  return new Response(data === null ? null : JSON.stringify(data), { status, headers });
+}
+export default {
+  async fetch(request, env, ctx) {
+    try {
+      const origin = request.headers.get('Origin');
+      if (origin && origin !== ORIGIN) fail('forbidden');
+      const path = new URL(request.url).pathname;
+      if (!['/', '/api/sala'].includes(path)) fail('not_found');
+      if (request.method === 'OPTIONS') return response(request, null, 204);
+      if (request.method === 'GET' && path === '/') return response(request, { ok: true, servicio: 'Sala Los Insurgentes' }, 200);
+      if (request.method !== 'POST') fail('invalid_request');
+      if (Number(request.headers.get('Content-Length')) > 2048) fail('invalid_request');
+      const text = await request.text();
+      if (text.length > 2048) fail('invalid_request');
+      let input;
+      try { input = JSON.parse(text); } catch { fail('invalid_request'); }
+      if (!input || typeof input !== 'object') fail('invalid_request');
+      env = configured(env);
+      let result;
+      switch (input.action) {
+        case 'join': result = await join(request, env, input); break;
+        case 'resume': result = await resume(env, input.token); break;
+        case 'sync': result = await sync(env, input, ctx); break;
+        case 'score': result = await score(env, input); break;
+        case 'leave':
+          const gone = await env.DB.prepare('DELETE FROM sala_sessions WHERE token_hash = ? RETURNING member_hash').bind(await sessionHash(input.token)).first();
+          if (gone) presence(env).delete(gone.member_hash);
+          result = {}; break;
+        case 'totals': result = scoreboard((await totalQuery(env).all()).results); break;
+        default: fail('invalid_request');
+      }
+      return response(request, { ok: true, ...result }, 200);
+    } catch (error) {
+      const code = error instanceof RoomError && Object.hasOwn(errors, error.message) ? error.message : 'unavailable';
+      const [status, message] = errors[code];
+      return response(request, { ok: false, code, error: message, ...(error instanceof RoomError && error.reference ? {reference:error.reference} : {}) }, status);
+    }
+  }
+};

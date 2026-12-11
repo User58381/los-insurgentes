@@ -1,0 +1,9 @@
+.dev.vars*
+!.dev.vars.example
+.env*
+.wrangler/
+node_modules/
+servidor/privado/
+**/*.sqlite*
+**/*.log
+SCHOOL_CONFIG*

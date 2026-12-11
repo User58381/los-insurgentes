@@ -30,11 +30,24 @@
   function list(game){return [...game.STUDENTS.map(actor=>({...actor,kind:'student',group:game.classroomLabel()})),...game.TEACHERS.map(actor=>({...actor,kind:'staff',style:'girl'}))];}
   // Keep directory entries recognizable when loading older saves.
   function selectable(game){return list(game).filter(actor=>actor.selectable!==false);}
-  function find(game,id){return list(game).find(actor=>actor.id===id)||null;}
+  // A student without a matching NPC still has a save-compatible model.
+  // Its label and uniform are supplied by the session, never by a backup.
+  const roomStudent={id:'room-student',name:'Alumno',kind:'student',style:'boy',selectable:false};
+  function find(game,id){return id===roomStudent.id?{...roomStudent}:list(game).find(actor=>actor.id===id)||null;}
   function select(game,state,id){
     const actor=find(game,id);if(!actor)return false;
     const {x,y,facing,time}=state.player;
     state.player={...actor,x,y,facing,time,walking:false};return true;
+  }
+  function selectStudent(game,state,student){
+    // The NPC directory belongs to 3A. Names can repeat within and between
+    // groups, so only a server-confirmed character key may link to an NPC.
+    const match=student.group==='3A'&&game.STUDENTS.find(actor=>actor.id===student.characterId);
+    select(game,state,match?match.id:roomStudent.id);
+    if(!match&&student.avatar==='girl')state.player.style='girl';
+    state.player.name=student.displayName;
+    state.player.group=student.groupLabel;
+    state.player.groupCode=student.group;
   }
   function frame(game,actor,day,facing='down',options={}){
     const row={down:0,left:1,right:2,up:3}[facing]??0;
@@ -129,5 +142,5 @@
     if(right<sw)ctx.rect(dx+right*scale,dy+lowerY*scale,(sw-right)*scale+1,legHeight+1);
     ctx.clip();ctx.drawImage(image,sx,sy,sw,sh,dx,dy,sw*scale,sh*scale);ctx.restore();
   }
-  return {list,selectable,find,select,frame,draw};
+  return {list,selectable,find,select,selectStudent,frame,draw};
 });

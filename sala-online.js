@@ -5,6 +5,68 @@
   const rooms = {outside: 'Patio', classroom: 'Salón de 3.º A', classroom6b: 'Salón de 6.º B'};
   const directions = ['down', 'left', 'right', 'up'];
   const pollMs = 900;
+  let channel = null, nextSocket = 0, classmates = [], present = new Set();
+  // One sync in flight per player. Keep IDs and session tokens out of URLs.
+  function disconnect() {
+    const socket = channel;
+    channel = null;
+    if (socket) {
+      socket.fail?.();
+      try { socket.close(1000); } catch { /* Already closed. */ }
+    }
+  }
+  function exchange(body) {
+    if (!channel || channel.readyState > 1) {
+      const url = new URL(endpoint(), location.href);
+      if (url.protocol !== 'https:') throw Error('Se requiere una conexión segura.');
+      url.protocol = 'wss:';
+      channel = new WebSocket(url.href);
+    }
+    const socket = channel;
+    return new Promise((resolve,reject) => {
+      function finish(error, data) {
+        clearTimeout(timeout);
+        socket.onopen = socket.onmessage = socket.onclose = socket.onerror = socket.fail = null;
+        if (error) reject(error); else resolve(data);
+      }
+      socket.fail = () => finish(new Error('Conexión interrumpida.'));
+      const timeout = setTimeout(socket.fail, 5500);
+      socket.onerror = socket.onclose = socket.fail;
+      socket.onmessage = e => {
+        try {
+          const data = JSON.parse(e.data);
+          if (data?.ok && Array.isArray(data.moves)) {
+            if (Array.isArray(data.online)) socket.roster = data.online;
+            if (!socket.roster) throw Error('Falta la lista de la sala.');
+            data.online = socket.roster;
+            data.players = data.moves.map(([i,x,y,dir,avatar,greetedAt]) => ({
+              ...socket.roster[i],x,y,dir,avatar,greetedAt,greeting:greetedAt?'hola':null
+            }));
+          }
+          if (data?.ok) finish(null,data);
+          else finish(Object.assign(new Error('No se pudo sincronizar.'),{code:data?.code}));
+        } catch { socket.fail?.(); }
+      };
+      const send = () => {
+        try { socket.send(JSON.stringify(body)); } catch { socket.fail?.(); }
+      };
+      if (socket.readyState === 1) send(); else socket.onopen = send;
+    });
+  }
+  async function movement(body) {
+    const owner=session;
+    if (owner?.live && window.WebSocket && Date.now() >= nextSocket) {
+      try { return await exchange({...body,compact:1}); }
+      catch (error) {
+        if (session !== owner) throw error;
+        disconnect();
+        if (error.code) throw error;
+        // A filtered network can temporarily use slower HTTPS sync.
+        nextSocket=Date.now()+45000;
+      }
+    }
+    return post(body);
+  }
   const updateLifetime = 90000;
   let hooks, dialog, ui, session = null, peers = new Map(), totals = {'3A': null, '6B': null};
   let updatedAt = {'3A': null, '6B': null};
@@ -134,7 +196,7 @@
     const next = new Map();
     for (const item of Array.isArray(list) ? list : []) {
       if (!item || typeof item.playerId !== 'string' || !Object.hasOwn(groups, item.group)) continue;
-      next.set(item.playerId, {playerId: item.playerId, name: displayName(item), group: item.group,
+      next.set(item.playerId, {playerId: item.playerId, characterId:item.characterId, name: displayName(item), group: item.group,
         room: Object.hasOwn(rooms, item.room) ? item.room : null, joinedAt: item.joinedAt || 0});
     }
     const newcomers = [];
@@ -152,6 +214,8 @@
       if (duplicates.get(keyOf(member)) > 1) member.label += ' · ' + member.playerId.slice(-3).toUpperCase();
     }
     online = next;
+    present = new Set([...next.values()].map(p=>p.characterId).filter(Boolean));
+    if (session?.characterId) present.add(session.characterId);
     const labels = newcomers.map(id => next.get(id).label);
     if (labels.length) announce(labels.length === 1 ? labels[0] + ' se conectó.' :
       labels.slice(0, 2).join(' y ') + (labels.length > 2 ? ' y ' + (labels.length - 2) + ' más' : '') + ' se conectaron.');
@@ -192,6 +256,7 @@
     if (!pagehide) cancelUpdate();
     const signedIn = Boolean(session);
     session = null;
+    disconnect(); nextSocket=0; classmates=[]; present=new Set();
     online.clear();
     personal = null;
     rosterKey = '';
@@ -294,7 +359,11 @@
       if (!data.token || !data.playerId || !/^[a-f0-9]{64}$/i.test(data.profileKey) || !Object.hasOwn(groups, data.group)) {
         release(data.token); throw new Error();
       }
-      session = {token: data.token, playerId: data.playerId, name: displayName(data), group: data.group};
+      session = {token:data.token, playerId:data.playerId, name:displayName(data), group:data.group,
+        characterId:data.characterId, live:data.transport==='ws'};
+      classmates = (Array.isArray(data.classmates)?data.classmates:[])
+        .filter(r=>Array.isArray(r) && /^s6b-\d{2}$/.test(r[0]))
+        .map(([id,style])=>({id,name:'6.º B',style:style===1?'girl':'boy'}));
       applyOnline(data.online, false);
       ui.id.value = '';
       connectionText = '';
@@ -302,7 +371,10 @@
       lastResponse = Date.now();
       if (dialog.open) dialog.close();
       window.dispatchEvent(new CustomEvent('sala-joined', {detail: {profileKey: data.profileKey, personalPoints: personal}}));
-      hooks.onJoined(data.profileKey, restoring);
+      hooks.onJoined(data.profileKey, restoring, {
+        displayName: session.name, group: session.group, groupLabel: groups[session.group],
+        characterId: data.characterId, avatar: data.avatar
+      });
       if (data.world) window.SchoolWorld?.receive?.(data.world, session.playerId, sent);
       if (!restoring) announce('Entraste como ' + session.name + '.');
       schedule(0);
@@ -336,7 +408,7 @@
   }
 
   function positionAt(peer, time) {
-    const t = Math.min(1, Math.max(0, (time - peer.start) / 850));
+    const t = Math.min(1, Math.max(0, (time - peer.start) / (channel?.readyState === 1 ? 340 : 850)));
     return {x: peer.fromX + (peer.x - peer.fromX) * t, y: peer.fromY + (peer.y - peer.fromY) * t,
       walking: t < 1 && Math.hypot(peer.x - peer.fromX, peer.y - peer.fromY) > 2};
   }
@@ -368,7 +440,7 @@
     try {
       const worldRequest = window.SchoolWorld?.request?.() || {};
       const sent = performance.now();
-      const data = await post({action: 'sync', token: current.token, ...hooks.position(), ...worldRequest, ...(greeting ? {greeting: 'hola'} : {})});
+      const data = await movement({action: 'sync', token: current.token, ...hooks.position(), ...worldRequest, ...(greeting ? {greeting: 'hola'} : {})});
       if (session !== current) return;
       if (!Array.isArray(data.players)) throw new Error();
       if (data.world) window.SchoolWorld?.receive?.(data.world, current.playerId, sent, worldRequest);
@@ -386,11 +458,13 @@
       }
       retryDelay = Math.min(15000, retryDelay ? retryDelay * 2 : 3000);
       updateTotals({'3A': null, '6B': null}, {'3A': null, '6B': null});
-      if (Date.now() - lastResponse > 35000) { peers.clear(); online.clear(); }
+      if (Date.now() - lastResponse > 35000) { peers.clear(); online.clear(); present=new Set([session?.characterId].filter(Boolean)); }
       connectionText = 'Reconectando con la sala…';
     } finally {
       requestInFlight = false;
-      const delay = sendSoon ? 0 : (retryDelay || (peers.size ? pollMs : 2400));
+      const liveDelay = channel?.readyState === 1 ? (peers.size ? 330 : 1300)
+        : (session?.live ? 2500 : (peers.size ? pollMs : 2400));
+      const delay = sendSoon ? 0 : (retryDelay || liveDelay);
       sendSoon = false;
       if (session) schedule(delay);
       updatePanel();
@@ -437,9 +511,8 @@
       context.strokeStyle = accent;
       context.stroke();
       if (!self) {
-        const staff = peer.avatar.startsWith('staff:') && window.SchoolGame.TEACHERS.find(actor => actor.id === peer.avatar.slice(5));
-        const actor = staff ? {...staff, kind: 'staff'} : {kind: 'student', style: peer.avatar === 'girl' ? 'girl' : 'boy'};
-        sprite(context, {...actor, x, y, facing: peer.dir, time, walking}, staff ? 53 : 45);
+        sprite(context, {kind: 'student', groupCode: peer.group, style: peer.avatar === 'girl' ? 'girl' : 'boy',
+          x, y, facing: peer.dir, time, walking}, 45);
       }
     }
 
@@ -475,7 +548,7 @@
       <dialog id="sala-dialog" aria-labelledby="sala-heading">
         <header><h2 id="sala-heading">Sala de alumnos</h2><button type="button" class="close-button" data-sala="close" aria-label="Volver al juego">✕</button></header>
         <form data-sala="form" autocomplete="off">
-          <p>Con tu ID de Aula Digital QR encontraremos tu grupo. Tus compañeros verán tu nombre de pila.</p>
+          <p>Escribe tu ID de Aula Digital QR. Tu personaje y tu grupo se eligen automáticamente. Tus compañeros verán tu nombre de pila.</p>
           <label>Mi ID de alumno<input data-sala="id" type="password" maxlength="160" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
           <button data-sala="join" class="primary-button" type="submit">Entrar a la sala</button>
         </form>
@@ -517,7 +590,7 @@
     document.addEventListener('visibilitychange', () => {
       clearTimeout(timer);
       if (!document.hidden) {
-        if (Date.now() - lastResponse > 35000) { peers.clear(); online.clear(); updatePanel(); }
+        if (Date.now() - lastResponse > 35000) { peers.clear(); online.clear(); present=new Set([session?.characterId].filter(Boolean)); updatePanel(); }
         if (session) schedule(0);
 
       }
@@ -547,6 +620,7 @@
   }
 
   window.SchoolSala = {
+    classmates:()=>classmates, activeCharacters:()=>present,
     prepareUpdate, cancelUpdate, isResuming: () => resuming,
     init, draw, open, refreshSidebar, submitScore, wake: () => schedule(0), authenticated: () => Boolean(session), personalPoints: () => personal, isOpen: () => Boolean(dialog?.open), totals: () => totals, updatedAt: () => updatedAt,
     identity: () => session ? (online.get(session.playerId)?.label || session.name) + ' · ' + groups[session.group] : '',

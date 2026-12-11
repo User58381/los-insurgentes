@@ -200,7 +200,7 @@
     }
     window.SchoolAssets = {url, version: current.version, release: current.release, refresh};
     document.getElementById('game-style').href = url('style.css');
-    window.INSURGENTES_SALA_URL ??= 'https://sala-insurgentes-3a-6b.angel1232.chatgpt.site/api/sala';
+    window.INSURGENTES_SALA_URL ??= '';
     for(const name of ['weather','controls','hide-seek','sala-online'])document.getElementById(name+'-style').href=url(name+'.css');
     for(const path of ['engine.js','weather.js','characters.js','adventure-save.js','update-runtime.js','audio.js','school-settings.js','keyboard.js','controls-ui.js','character-ui.js','playground-engine.js','playground-ui.js','missions-engine.js','missions-ui.js','pacman-engine.js','pacman-ui.js','theater-song.js','theater-engine.js','theater-ui.js','hide-seek-engine.js','hide-seek-ui.js','sala-online.js','juego-puntos.js','mundo-online.js','game.js','school-editor.js'])await load(path);
     if (online) {
