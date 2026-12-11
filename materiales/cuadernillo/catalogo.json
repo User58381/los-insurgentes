@@ -1,0 +1,749 @@
+{
+  "titulo": "Aprendo a mi ritmo",
+  "paginasPDF": 116,
+  "actividades": [
+    {
+      "titulo": "Vocales viajeras",
+      "seccion": "Lectura y lenguaje",
+      "paginaPDF": 5,
+      "paginaCuadernillo": 1,
+      "id": "p005"
+    },
+    {
+      "titulo": "Completa la palabra",
+      "seccion": "Lectura y lenguaje",
+      "paginaPDF": 6,
+      "paginaCuadernillo": 2,
+      "id": "p006"
+    },
+    {
+      "titulo": "Une palabra e imagen",
+      "seccion": "Lectura y lenguaje",
+      "paginaPDF": 7,
+      "paginaCuadernillo": 3,
+      "id": "p007"
+    },
+    {
+      "titulo": "¿Qué rima?",
+      "seccion": "Lectura y lenguaje",
+      "paginaPDF": 8,
+      "paginaCuadernillo": 4,
+      "id": "p008"
+    },
+    {
+      "titulo": "Ordena la oración",
+      "seccion": "Lectura y lenguaje",
+      "paginaPDF": 9,
+      "paginaCuadernillo": 5,
+      "id": "p009"
+    },
+    {
+      "titulo": "Mi cuento en tres partes",
+      "seccion": "Lectura y lenguaje",
+      "paginaPDF": 10,
+      "paginaCuadernillo": 6,
+      "id": "p010"
+    },
+    {
+      "titulo": "Busca la letra",
+      "seccion": "Lectura y lenguaje",
+      "paginaPDF": 11,
+      "paginaCuadernillo": 7,
+      "id": "p011"
+    },
+    {
+      "titulo": "Singular y plural",
+      "seccion": "Lectura y lenguaje",
+      "paginaPDF": 12,
+      "paginaCuadernillo": 8,
+      "id": "p012"
+    },
+    {
+      "titulo": "Describe un objeto",
+      "seccion": "Lectura y lenguaje",
+      "paginaPDF": 13,
+      "paginaCuadernillo": 9,
+      "id": "p013"
+    },
+    {
+      "titulo": "Palabras amables",
+      "seccion": "Lectura y lenguaje",
+      "paginaPDF": 14,
+      "paginaCuadernillo": 10,
+      "id": "p014"
+    },
+    {
+      "titulo": "¿Quién, dónde y qué hizo?",
+      "seccion": "Lectura y lenguaje",
+      "paginaPDF": 15,
+      "paginaCuadernillo": 11,
+      "id": "p015"
+    },
+    {
+      "titulo": "Familias de palabras",
+      "seccion": "Lectura y lenguaje",
+      "paginaPDF": 16,
+      "paginaCuadernillo": 12,
+      "id": "p016"
+    },
+    {
+      "titulo": "Mayúscula y punto",
+      "seccion": "Lectura y lenguaje",
+      "paginaPDF": 17,
+      "paginaCuadernillo": 13,
+      "id": "p017"
+    },
+    {
+      "titulo": "Adivina, adivinador",
+      "seccion": "Lectura y lenguaje",
+      "paginaPDF": 18,
+      "paginaCuadernillo": 14,
+      "id": "p018"
+    },
+    {
+      "titulo": "Mi palabra favorita",
+      "seccion": "Lectura y lenguaje",
+      "paginaPDF": 19,
+      "paginaCuadernillo": 15,
+      "id": "p019"
+    },
+    {
+      "titulo": "Lee y responde",
+      "seccion": "Lectura y lenguaje",
+      "paginaPDF": 20,
+      "paginaCuadernillo": 16,
+      "id": "p020"
+    },
+    {
+      "titulo": "Completa la historia",
+      "seccion": "Lectura y lenguaje",
+      "paginaPDF": 21,
+      "paginaCuadernillo": 17,
+      "id": "p021"
+    },
+    {
+      "titulo": "Semáforo de lectura",
+      "seccion": "Lectura y lenguaje",
+      "paginaPDF": 22,
+      "paginaCuadernillo": 18,
+      "id": "p022"
+    },
+    {
+      "titulo": "Cuenta y escribe",
+      "seccion": "Matemáticas",
+      "paginaPDF": 24,
+      "paginaCuadernillo": 20,
+      "id": "p024"
+    },
+    {
+      "titulo": "Antes y después",
+      "seccion": "Matemáticas",
+      "paginaPDF": 25,
+      "paginaCuadernillo": 21,
+      "id": "p025"
+    },
+    {
+      "titulo": "Sumas con dibujos",
+      "seccion": "Matemáticas",
+      "paginaPDF": 26,
+      "paginaCuadernillo": 22,
+      "id": "p026"
+    },
+    {
+      "titulo": "Restas sencillas",
+      "seccion": "Matemáticas",
+      "paginaPDF": 27,
+      "paginaCuadernillo": 23,
+      "id": "p027"
+    },
+    {
+      "titulo": "Mayor, menor o igual",
+      "seccion": "Matemáticas",
+      "paginaPDF": 28,
+      "paginaCuadernillo": 24,
+      "id": "p028"
+    },
+    {
+      "titulo": "Series de números",
+      "seccion": "Matemáticas",
+      "paginaPDF": 29,
+      "paginaCuadernillo": 25,
+      "id": "p029"
+    },
+    {
+      "titulo": "Figuras geométricas",
+      "seccion": "Matemáticas",
+      "paginaPDF": 30,
+      "paginaCuadernillo": 26,
+      "id": "p030"
+    },
+    {
+      "titulo": "Decenas y unidades",
+      "seccion": "Matemáticas",
+      "paginaPDF": 31,
+      "paginaCuadernillo": 27,
+      "id": "p031"
+    },
+    {
+      "titulo": "Problema de lápices",
+      "seccion": "Matemáticas",
+      "paginaPDF": 32,
+      "paginaCuadernillo": 28,
+      "id": "p032"
+    },
+    {
+      "titulo": "Problema de frutas",
+      "seccion": "Matemáticas",
+      "paginaPDF": 33,
+      "paginaCuadernillo": 29,
+      "id": "p033"
+    },
+    {
+      "titulo": "Cuenta de cinco en cinco",
+      "seccion": "Matemáticas",
+      "paginaPDF": 34,
+      "paginaCuadernillo": 30,
+      "id": "p034"
+    },
+    {
+      "titulo": "El reloj",
+      "seccion": "Matemáticas",
+      "paginaPDF": 35,
+      "paginaCuadernillo": 31,
+      "id": "p035"
+    },
+    {
+      "titulo": "Monedas de juguete",
+      "seccion": "Matemáticas",
+      "paginaPDF": 36,
+      "paginaCuadernillo": 32,
+      "id": "p036"
+    },
+    {
+      "titulo": "Medidas con objetos",
+      "seccion": "Matemáticas",
+      "paginaPDF": 37,
+      "paginaCuadernillo": 33,
+      "id": "p037"
+    },
+    {
+      "titulo": "Problema de animales",
+      "seccion": "Matemáticas",
+      "paginaPDF": 38,
+      "paginaCuadernillo": 34,
+      "id": "p038"
+    },
+    {
+      "titulo": "Mitades",
+      "seccion": "Matemáticas",
+      "paginaPDF": 39,
+      "paginaCuadernillo": 35,
+      "id": "p039"
+    },
+    {
+      "titulo": "Mi reto matemático",
+      "seccion": "Matemáticas",
+      "paginaPDF": 40,
+      "paginaCuadernillo": 36,
+      "id": "p040"
+    },
+    {
+      "titulo": "Encuentra las diferencias",
+      "seccion": "Atención y pensamiento",
+      "paginaPDF": 42,
+      "paginaCuadernillo": 38,
+      "id": "p042"
+    },
+    {
+      "titulo": "Sigue la secuencia",
+      "seccion": "Atención y pensamiento",
+      "paginaPDF": 43,
+      "paginaCuadernillo": 39,
+      "id": "p043"
+    },
+    {
+      "titulo": "Observa y recuerda",
+      "seccion": "Atención y pensamiento",
+      "paginaPDF": 44,
+      "paginaCuadernillo": 40,
+      "id": "p044"
+    },
+    {
+      "titulo": "Clasifica por color",
+      "seccion": "Atención y pensamiento",
+      "paginaPDF": 45,
+      "paginaCuadernillo": 41,
+      "id": "p045"
+    },
+    {
+      "titulo": "¿Cuál no pertenece?",
+      "seccion": "Atención y pensamiento",
+      "paginaPDF": 46,
+      "paginaCuadernillo": 42,
+      "id": "p046"
+    },
+    {
+      "titulo": "Laberinto tranquilo",
+      "seccion": "Atención y pensamiento",
+      "paginaPDF": 47,
+      "paginaCuadernillo": 43,
+      "id": "p047"
+    },
+    {
+      "titulo": "Completa el dibujo",
+      "seccion": "Atención y pensamiento",
+      "paginaPDF": 48,
+      "paginaCuadernillo": 44,
+      "id": "p048"
+    },
+    {
+      "titulo": "Busca formas alrededor",
+      "seccion": "Atención y pensamiento",
+      "paginaPDF": 49,
+      "paginaCuadernillo": 45,
+      "id": "p049"
+    },
+    {
+      "titulo": "Instrucciones en pasos",
+      "seccion": "Atención y pensamiento",
+      "paginaPDF": 50,
+      "paginaCuadernillo": 46,
+      "id": "p050"
+    },
+    {
+      "titulo": "Memoria de palabras",
+      "seccion": "Atención y pensamiento",
+      "paginaPDF": 51,
+      "paginaCuadernillo": 47,
+      "id": "p051"
+    },
+    {
+      "titulo": "Ordena por tamaño",
+      "seccion": "Atención y pensamiento",
+      "paginaPDF": 52,
+      "paginaCuadernillo": 48,
+      "id": "p052"
+    },
+    {
+      "titulo": "Cuenta los símbolos",
+      "seccion": "Atención y pensamiento",
+      "paginaPDF": 53,
+      "paginaCuadernillo": 49,
+      "id": "p053"
+    },
+    {
+      "titulo": "Atención al detalle",
+      "seccion": "Atención y pensamiento",
+      "paginaPDF": 54,
+      "paginaCuadernillo": 50,
+      "id": "p054"
+    },
+    {
+      "titulo": "¿Qué cambió?",
+      "seccion": "Atención y pensamiento",
+      "paginaPDF": 55,
+      "paginaCuadernillo": 51,
+      "id": "p055"
+    },
+    {
+      "titulo": "Sigue el ritmo",
+      "seccion": "Atención y pensamiento",
+      "paginaPDF": 56,
+      "paginaCuadernillo": 52,
+      "id": "p056"
+    },
+    {
+      "titulo": "Ordena la rutina",
+      "seccion": "Atención y pensamiento",
+      "paginaPDF": 57,
+      "paginaCuadernillo": 53,
+      "id": "p057"
+    },
+    {
+      "titulo": "Encuentra cinco",
+      "seccion": "Atención y pensamiento",
+      "paginaPDF": 58,
+      "paginaCuadernillo": 54,
+      "id": "p058"
+    },
+    {
+      "titulo": "Pausa y regreso",
+      "seccion": "Atención y pensamiento",
+      "paginaPDF": 59,
+      "paginaCuadernillo": 55,
+      "id": "p059"
+    },
+    {
+      "titulo": "Dibujo con círculos",
+      "seccion": "Creatividad y motricidad",
+      "paginaPDF": 61,
+      "paginaCuadernillo": 57,
+      "id": "p061"
+    },
+    {
+      "titulo": "Caminos de líneas",
+      "seccion": "Creatividad y motricidad",
+      "paginaPDF": 62,
+      "paginaCuadernillo": 58,
+      "id": "p062"
+    },
+    {
+      "titulo": "Mi animal fantástico",
+      "seccion": "Creatividad y motricidad",
+      "paginaPDF": 63,
+      "paginaCuadernillo": 59,
+      "id": "p063"
+    },
+    {
+      "titulo": "Diseña una bandera",
+      "seccion": "Creatividad y motricidad",
+      "paginaPDF": 64,
+      "paginaCuadernillo": 60,
+      "id": "p064"
+    },
+    {
+      "titulo": "Dibujo paso a paso",
+      "seccion": "Creatividad y motricidad",
+      "paginaPDF": 65,
+      "paginaCuadernillo": 61,
+      "id": "p065"
+    },
+    {
+      "titulo": "Mi lugar favorito",
+      "seccion": "Creatividad y motricidad",
+      "paginaPDF": 66,
+      "paginaCuadernillo": 62,
+      "id": "p066"
+    },
+    {
+      "titulo": "Crea un robot",
+      "seccion": "Creatividad y motricidad",
+      "paginaPDF": 67,
+      "paginaCuadernillo": 63,
+      "id": "p067"
+    },
+    {
+      "titulo": "Trazos con caminos",
+      "seccion": "Creatividad y motricidad",
+      "paginaPDF": 68,
+      "paginaCuadernillo": 64,
+      "id": "p068"
+    },
+    {
+      "titulo": "Texturas dibujadas",
+      "seccion": "Creatividad y motricidad",
+      "paginaPDF": 69,
+      "paginaCuadernillo": 65,
+      "id": "p069"
+    },
+    {
+      "titulo": "Tarjeta de agradecimiento",
+      "seccion": "Creatividad y motricidad",
+      "paginaPDF": 70,
+      "paginaCuadernillo": 66,
+      "id": "p070"
+    },
+    {
+      "titulo": "Mi jardín",
+      "seccion": "Creatividad y motricidad",
+      "paginaPDF": 71,
+      "paginaCuadernillo": 67,
+      "id": "p071"
+    },
+    {
+      "titulo": "Historieta de cuatro cuadros",
+      "seccion": "Creatividad y motricidad",
+      "paginaPDF": 72,
+      "paginaCuadernillo": 68,
+      "id": "p072"
+    },
+    {
+      "titulo": "Patrones decorativos",
+      "seccion": "Creatividad y motricidad",
+      "paginaPDF": 73,
+      "paginaCuadernillo": 69,
+      "id": "p073"
+    },
+    {
+      "titulo": "Construye con figuras",
+      "seccion": "Creatividad y motricidad",
+      "paginaPDF": 74,
+      "paginaCuadernillo": 70,
+      "id": "p074"
+    },
+    {
+      "titulo": "Mi superpoder",
+      "seccion": "Creatividad y motricidad",
+      "paginaPDF": 75,
+      "paginaCuadernillo": 71,
+      "id": "p075"
+    },
+    {
+      "titulo": "Colores que elijo",
+      "seccion": "Creatividad y motricidad",
+      "paginaPDF": 76,
+      "paginaCuadernillo": 72,
+      "id": "p076"
+    },
+    {
+      "titulo": "Termina la imagen",
+      "seccion": "Creatividad y motricidad",
+      "paginaPDF": 77,
+      "paginaCuadernillo": 73,
+      "id": "p077"
+    },
+    {
+      "titulo": "¿Cómo me siento hoy?",
+      "seccion": "Emociones y convivencia",
+      "paginaPDF": 79,
+      "paginaCuadernillo": 75,
+      "id": "p079"
+    },
+    {
+      "titulo": "Mi cuerpo me avisa",
+      "seccion": "Emociones y convivencia",
+      "paginaPDF": 80,
+      "paginaCuadernillo": 76,
+      "id": "p080"
+    },
+    {
+      "titulo": "Lo que me ayuda",
+      "seccion": "Emociones y convivencia",
+      "paginaPDF": 81,
+      "paginaCuadernillo": 77,
+      "id": "p081"
+    },
+    {
+      "titulo": "Pedir ayuda",
+      "seccion": "Emociones y convivencia",
+      "paginaPDF": 82,
+      "paginaCuadernillo": 78,
+      "id": "p082"
+    },
+    {
+      "titulo": "Palabras respetuosas",
+      "seccion": "Emociones y convivencia",
+      "paginaPDF": 83,
+      "paginaCuadernillo": 79,
+      "id": "p083"
+    },
+    {
+      "titulo": "Mis fortalezas",
+      "seccion": "Emociones y convivencia",
+      "paginaPDF": 84,
+      "paginaCuadernillo": 80,
+      "id": "p084"
+    },
+    {
+      "titulo": "Cuando algo es difícil",
+      "seccion": "Emociones y convivencia",
+      "paginaPDF": 85,
+      "paginaCuadernillo": 81,
+      "id": "p085"
+    },
+    {
+      "titulo": "Escuchar y esperar",
+      "seccion": "Emociones y convivencia",
+      "paginaPDF": 86,
+      "paginaCuadernillo": 82,
+      "id": "p086"
+    },
+    {
+      "titulo": "Mis gustos y preferencias",
+      "seccion": "Emociones y convivencia",
+      "paginaPDF": 87,
+      "paginaCuadernillo": 83,
+      "id": "p087"
+    },
+    {
+      "titulo": "Soluciones tranquilas",
+      "seccion": "Emociones y convivencia",
+      "paginaPDF": 88,
+      "paginaCuadernillo": 84,
+      "id": "p088"
+    },
+    {
+      "titulo": "Mi espacio personal",
+      "seccion": "Emociones y convivencia",
+      "paginaPDF": 89,
+      "paginaCuadernillo": 85,
+      "id": "p089"
+    },
+    {
+      "titulo": "Agradezco",
+      "seccion": "Emociones y convivencia",
+      "paginaPDF": 90,
+      "paginaCuadernillo": 86,
+      "id": "p090"
+    },
+    {
+      "titulo": "Reconozco emociones",
+      "seccion": "Emociones y convivencia",
+      "paginaPDF": 91,
+      "paginaCuadernillo": 87,
+      "id": "p091"
+    },
+    {
+      "titulo": "Un buen compañero",
+      "seccion": "Emociones y convivencia",
+      "paginaPDF": 92,
+      "paginaCuadernillo": 88,
+      "id": "p092"
+    },
+    {
+      "titulo": "Mi caja de calma",
+      "seccion": "Emociones y convivencia",
+      "paginaPDF": 93,
+      "paginaCuadernillo": 89,
+      "id": "p093"
+    },
+    {
+      "titulo": "Si necesito una pausa",
+      "seccion": "Emociones y convivencia",
+      "paginaPDF": 94,
+      "paginaCuadernillo": 90,
+      "id": "p094"
+    },
+    {
+      "titulo": "Celebro mi esfuerzo",
+      "seccion": "Emociones y convivencia",
+      "paginaPDF": 95,
+      "paginaCuadernillo": 91,
+      "id": "p095"
+    },
+    {
+      "titulo": "Una cosa a la vez",
+      "seccion": "Emociones y convivencia",
+      "paginaPDF": 96,
+      "paginaCuadernillo": 92,
+      "id": "p096"
+    },
+    {
+      "titulo": "Mi rutina de mañana",
+      "seccion": "Habilidades para la vida",
+      "paginaPDF": 98,
+      "paginaCuadernillo": 94,
+      "id": "p098"
+    },
+    {
+      "titulo": "Cuido mis materiales",
+      "seccion": "Habilidades para la vida",
+      "paginaPDF": 99,
+      "paginaCuadernillo": 95,
+      "id": "p099"
+    },
+    {
+      "titulo": "Hábitos de higiene",
+      "seccion": "Habilidades para la vida",
+      "paginaPDF": 100,
+      "paginaCuadernillo": 96,
+      "id": "p100"
+    },
+    {
+      "titulo": "Alimentos variados",
+      "seccion": "Habilidades para la vida",
+      "paginaPDF": 101,
+      "paginaCuadernillo": 97,
+      "id": "p101"
+    },
+    {
+      "titulo": "Cruzar con cuidado",
+      "seccion": "Habilidades para la vida",
+      "paginaPDF": 102,
+      "paginaCuadernillo": 98,
+      "id": "p102"
+    },
+    {
+      "titulo": "Pido permiso",
+      "seccion": "Habilidades para la vida",
+      "paginaPDF": 103,
+      "paginaCuadernillo": 99,
+      "id": "p103"
+    },
+    {
+      "titulo": "Mi mochila",
+      "seccion": "Habilidades para la vida",
+      "paginaPDF": 104,
+      "paginaCuadernillo": 100,
+      "id": "p104"
+    },
+    {
+      "titulo": "Ordeno mi espacio",
+      "seccion": "Habilidades para la vida",
+      "paginaPDF": 105,
+      "paginaCuadernillo": 101,
+      "id": "p105"
+    },
+    {
+      "titulo": "Ayudo en casa",
+      "seccion": "Habilidades para la vida",
+      "paginaPDF": 106,
+      "paginaCuadernillo": 102,
+      "id": "p106"
+    },
+    {
+      "titulo": "Sigo una receta sencilla",
+      "seccion": "Habilidades para la vida",
+      "paginaPDF": 107,
+      "paginaCuadernillo": 103,
+      "id": "p107"
+    },
+    {
+      "titulo": "Días de la semana",
+      "seccion": "Habilidades para la vida",
+      "paginaPDF": 108,
+      "paginaCuadernillo": 104,
+      "id": "p108"
+    },
+    {
+      "titulo": "El clima",
+      "seccion": "Habilidades para la vida",
+      "paginaPDF": 109,
+      "paginaCuadernillo": 105,
+      "id": "p109"
+    },
+    {
+      "titulo": "Mi comunidad",
+      "seccion": "Habilidades para la vida",
+      "paginaPDF": 110,
+      "paginaCuadernillo": 106,
+      "id": "p110"
+    },
+    {
+      "titulo": "Cuidamos el agua",
+      "seccion": "Habilidades para la vida",
+      "paginaPDF": 111,
+      "paginaCuadernillo": 107,
+      "id": "p111"
+    },
+    {
+      "titulo": "Reciclo y reutilizo",
+      "seccion": "Habilidades para la vida",
+      "paginaPDF": 112,
+      "paginaCuadernillo": 107,
+      "id": "p112"
+    },
+    {
+      "titulo": "Plan de una tarea",
+      "seccion": "Habilidades para la vida",
+      "paginaPDF": 113,
+      "paginaCuadernillo": 108,
+      "id": "p113"
+    },
+    {
+      "titulo": "Puedo elegir",
+      "seccion": "Habilidades para la vida",
+      "paginaPDF": 114,
+      "paginaCuadernillo": 109,
+      "id": "p114"
+    },
+    {
+      "titulo": "Mi logro de hoy",
+      "seccion": "Habilidades para la vida",
+      "paginaPDF": 115,
+      "paginaCuadernillo": 110,
+      "id": "p115"
+    }
+  ],
+  "almacenamiento": "portal-privado"
+}
