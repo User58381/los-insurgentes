@@ -36,21 +36,36 @@
     } finally { clearTimeout(timer); }
   }
 
-  // Pages assigns one publication date to the files in each deployment.
-  // This also detects uploads made without regenerating the asset list.
+  // Pages replicas can stamp the same deploy several seconds apart. Use
+  // dates only as a fallback for uploads without a new manifest version.
+  const replicaSkew = 20000;
+  function sameStamp(a, b) {
+    return a === b || Boolean(a && b && Math.abs(a - b) <= replicaSkew);
+  }
+
   function publishedAt(response) {
     if (!base.hostname.endsWith('.github.io')) return 0;
     return Date.parse(response.headers?.get('Last-Modified')) || 0;
   }
 
-  async function latest(previous) {
+  async function latest(previous, target = '') {
     const response = await fetchFresh('version.json');
     const data = await response.json();
     if (!valid(data)) throw new Error('Versión no válida.');
-    const stamp = publishedAt(response);
+    let stamp = publishedAt(response);
+    const sameVersion = previous?.version === data.version;
+    // Preserve the exact release chosen before a tab's automatic navigation.
+    // The next request may land on another replica of this same deployment.
+    const prefix = data.version + '.p';
+    const requested = target?.startsWith(prefix) ? target.slice(prefix.length) : '';
+    if (stamp && /^\d{13}$/.test(requested) && sameStamp(stamp, Number(requested))) {
+      stamp = Number(requested);
+    } else if (sameVersion && sameStamp(stamp, previous.stamp)) {
+      stamp = previous.stamp;
+    }
     const release = stamp ? data.version + '.p' + stamp : data.version;
-    const direct = Boolean(stamp && previous?.version === data.version && previous.stamp &&
-      (previous.stamp < stamp || (previous.stamp === stamp && previous.direct)));
+    const direct = Boolean(stamp && (refresh === release || (sameVersion && previous.stamp &&
+      (stamp > previous.stamp + replicaSkew || (sameStamp(previous.stamp, stamp) && previous.direct)))));
     return {version: data.version, assets: data.assets, stamp, release, direct};
   }
 
@@ -58,7 +73,7 @@
     const response = await fetchFresh('index.html');
     const html = await response.text();
     const version = /<html\b[^>]*\bdata-version\s*=\s*["']([^"']+)["']/i.exec(html)?.[1];
-    return manifest.version === version && manifest.stamp === publishedAt(response);
+    return manifest.version === version && sameStamp(manifest.stamp, publishedAt(response));
   }
 
   function url(path) {
@@ -161,7 +176,7 @@
     if (online) {
       const saved = cachedManifest();
       let manifest;
-      try { manifest = await latest(saved); }
+      try { manifest = await latest(saved, page.searchParams.get('_build')); }
       catch {
         if (saved) current = {...current, ...saved};
       }

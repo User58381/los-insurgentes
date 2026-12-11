@@ -1,5 +1,5 @@
 {
-  "version": "v19-8e1987c172547943",
+  "version": "v19-057a8815947cdc33",
   "assets": {
     "Pacman_Educativo_Web.html": "50d94181dff87ea1e2e1",
     "adventure-save.js": "fc76fc7b3fa450534c0d",
@@ -34,7 +34,7 @@
     "assets/teatro-ensayo.png": "bde729194387837dc57c",
     "assets/trompos.png": "52bc9f0a00b4cd6d7fdd",
     "audio.js": "898a853a7335399f1ccb",
-    "bootstrap.js": "6b075c12798f24c293a0",
+    "bootstrap.js": "6b85d2ed90e63ead558b",
     "character-ui.js": "42ccfa8b9694ae0ba132",
     "characters.js": "3d0475b31146f72cfd88",
     "controls-ui.js": "b84f467c6c1459705719",
