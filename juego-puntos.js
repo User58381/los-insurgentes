@@ -91,5 +91,8 @@
     clearTimeout(timer);
   });
   window.addEventListener('online', () => { retryDelay = 1000; schedule(); });
-  window.SchoolGamePoints = {record};
+  window.SchoolGamePoints = {
+    record,
+    hasPending: () => Boolean(profile) && Array.from(pending.values()).some(item => item.profile === profile)
+  };
 })();

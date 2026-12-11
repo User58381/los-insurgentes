@@ -1,14 +1,14 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'../bootstrap.js'),'utf8');
-async function boot({documentVersion='v8-a',manifestVersion='v8-a',htmlVersion=manifestVersion,offline=false}={}){
+async function boot({documentVersion='v8-a',manifestVersion='v8-a',htmlVersion=manifestVersion,offline=false,published=null}={}){
  const listeners={},nodes=new Map(),loads=[],replacements=[],requests=[],intervals=[],store=new Map([['insurgentes-school-settings-v1','escuela-original'],['insurgentes-adventure-v1','partida-original'],['otro-juego','otro']]);
- const state={manifestVersion,htmlVersion,offline};
+ const state={manifestVersion,htmlVersion,offline,published,htmlPublished:published};
  const node=id=>{if(!nodes.has(id))nodes.set(id,{disabled:false,textContent:'',addEventListener(){}});return nodes.get(id);};
  const document={hidden:false,documentElement:{dataset:{version:documentVersion}},getElementById:node,createElement:()=>({}),head:{append(script){loads.push(script.src);queueMicrotask(()=>script.onload?.());}},addEventListener(name,fn){listeners[name]=fn;}};
  const location={href:'https://u.github.io/los-insurgentes/?opcion=si',origin:'https://u.github.io',protocol:'https:',replace(value){replacements.push(value);}};
- const context={document,location,console,URL,AbortController,localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)},setTimeout:()=>1,clearTimeout(){},setInterval(fn,time){intervals.push({fn,time});return 1;},addEventListener(name,fn){listeners[name]=fn;},async fetch(value,options){requests.push({url:new URL(value),options});if(state.offline)throw new Error('offline');const path=new URL(value).pathname;return {ok:true,json:async()=>({version:state.manifestVersion,assets:{'engine.js':'engine-hash','assets/mapa.png':'map-hash'}}),text:async()=>'<html lang="es" data-version="'+state.htmlVersion+'">',status:200};}};
- context.window=context;vm.runInNewContext(source,context,{filename:'bootstrap.js'});await new Promise(setImmediate);return {context,state,nodes,loads,replacements,requests,intervals,store};
+ const context={document,location,console,URL,AbortController,localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)},setTimeout:()=>1,clearTimeout(){},setInterval(fn,time){intervals.push({fn,time});return 1;},addEventListener(name,fn){listeners[name]=fn;},async fetch(value,options){requests.push({url:new URL(value),options});if(state.offline)throw new Error('offline');const path=new URL(value).pathname;return {ok:true,headers:{get:()=>path.endsWith('version.json')?state.published:state.htmlPublished},json:async()=>({version:state.manifestVersion,assets:{'engine.js':'engine-hash','assets/mapa.png':'map-hash'}}),text:async()=>'<html lang="es" data-version="'+state.htmlVersion+'">',status:200};}};
+ context.window=context;vm.runInNewContext(source,context,{filename:'bootstrap.js'});await new Promise(setImmediate);return {context,state,nodes,loads,replacements,requests,intervals,store,listeners};
 }
 test('arranque usa hashes por archivo y conserva claves de v7 y de otros juegos',async()=>{
  const r=await boot();assert.equal(r.loads.length,26);assert(r.loads.some(s=>s.includes('engine.js?v=engine-hash')));assert.equal(r.store.get('insurgentes-school-settings-v1'),'escuela-original');assert.equal(r.store.get('otro-juego'),'otro');assert(r.requests.every(r=>r.options.cache==='no-store'));assert.equal(r.replacements.length,0);
@@ -26,4 +26,63 @@ test('actualización espera al terminar el minijuego y guarda antes de recargar'
 test('si no puede guardar, no recarga; sin conexión permite usar los archivos ya disponibles',async()=>{
  const r=await boot();r.state.manifestVersion='v8-b';r.state.htmlVersion='v8-b';r.context.SchoolUpdater.configure({canReload:()=>true,save:()=>false});await r.context.SchoolUpdater.check();assert.equal(r.replacements.length,0);assert.match(r.nodes.get('update-status').textContent,/copia/);
  const offline=await boot({offline:true});assert.equal(offline.loads.length,26);assert.equal(offline.replacements.length,0);
+});
+
+test('una publicación directa de Pages cambia los recursos aunque no se haya regenerado el manifiesto', async () => {
+  const first = 'Fri, 11 Dec 2026 20:00:00 GMT';
+  const second = 'Fri, 11 Dec 2026 20:05:00 GMT';
+  const r = await boot({published:first});
+  const handoffs = [];
+  r.context.SchoolSala = {prepareUpdate(release) { handoffs.push(release); return true; }};
+  r.context.SchoolUpdater.configure({canReload:()=>true, save:()=>true});
+  const poll = r.intervals.find(entry => entry.time === 15000);
+  assert(poll);
+  r.state.published = second;
+  await r.context.SchoolUpdater.check();
+  assert.equal(r.replacements.length, 0);
+  r.state.htmlPublished = second;
+  poll.fn();
+  await new Promise(setImmediate);
+  const target = 'v8-a.p' + Date.parse(second);
+  assert.deepEqual(handoffs, [target]);
+  assert.equal(new URL(r.replacements[0]).searchParams.get('_build'), target);
+  await r.context.SchoolUpdater.check();
+  assert.equal(r.replacements.length, 1);
+});
+
+test('una pestaña oculta vuelve a comprobar al regresar y descarta una actualización retirada', async () => {
+  const r = await boot();
+  let ready = false;
+  r.context.SchoolUpdater.configure({canReload:()=>ready, save:()=>true});
+  r.state.manifestVersion = r.state.htmlVersion = 'v8-b';
+  await r.context.SchoolUpdater.check();
+  assert(r.context.SchoolUpdater.isPending());
+  r.context.document.hidden = true;
+  ready = true;
+  const requestsBefore = r.requests.length;
+  await r.context.SchoolUpdater.check();
+  assert.equal(r.requests.length, requestsBefore);
+  r.state.manifestVersion = r.state.htmlVersion = 'v8-a';
+  r.context.document.hidden = false;
+  r.listeners.visibilitychange();
+  await new Promise(setImmediate);
+  assert.equal(r.context.SchoolUpdater.isPending(), false);
+  assert.equal(r.replacements.length, 0);
+});
+
+test('aplaza la navegación si falla el traspaso, y evita retroceder ante una réplica antigua', async () => {
+  const r = await boot({published:'Fri, 11 Dec 2026 20:10:00 GMT'});
+  r.context.SchoolUpdater.configure({canReload:()=>true, save:()=>true});
+  r.context.SchoolSala = {prepareUpdate:()=>false};
+  r.state.published = r.state.htmlPublished = 'Fri, 11 Dec 2026 20:15:00 GMT';
+  await r.context.SchoolUpdater.check();
+  assert.equal(r.replacements.length, 0);
+  assert.match(r.context.SchoolUpdater.status(), /sesión/);
+  r.context.SchoolSala.prepareUpdate = () => true;
+  r.state.published = r.state.htmlPublished = 'Fri, 11 Dec 2026 20:00:00 GMT';
+  await r.context.SchoolUpdater.check();
+  assert.equal(r.replacements.length, 0);
+  r.state.published = r.state.htmlPublished = 'Fri, 11 Dec 2026 20:15:00 GMT';
+  await r.context.SchoolUpdater.check();
+  assert.equal(r.replacements.length, 1);
 });

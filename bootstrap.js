@@ -1,65 +1,214 @@
-(function(){
+(function () {
   'use strict';
-  const documentVersion=document.documentElement.dataset.version,base=new URL('.',location.href),online=['http:','https:'].includes(location.protocol);
-  const refresh=new URL(location.href).searchParams.get('_refresh');
-  const manifestKey='insurgentes-manifest:'+base.pathname;
-  let current={version:documentVersion,assets:{}},hooks=null,busy=false,pending=null,reported='';
-  function valid(value){return value&&typeof value.version==='string'&&/^[a-zA-Z0-9._-]{1,96}$/.test(value.version)&&value.assets&&typeof value.assets==='object';}
-  async function fetchFresh(path){
-    const url=new URL(path,base);url.searchParams.set('_check',String(Date.now()));
-    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),7000);
-    try{const response=await fetch(url.href,{cache:'no-store',signal:controller.signal});if(!response.ok)throw new Error('HTTP '+response.status);return response;}finally{clearTimeout(timer);}
+  const documentVersion = document.documentElement.dataset.version;
+  const base = new URL('.', location.href);
+  const online = ['http:', 'https:'].includes(location.protocol);
+  const page = new URL(location.href);
+  const refresh = page.searchParams.get('_refresh');
+  const manifestKey = 'insurgentes-manifest:' + base.pathname;
+  const checkPeriod = 15000;
+  let current = {version: documentVersion, release: documentVersion, assets: {}};
+  let hooks = null, pending = null, reported = '';
+  let busy = false, navigating = false, waitingForPlay = false;
+
+  function valid(data) {
+    return data && /^[a-zA-Z0-9._-]{1,96}$/.test(data.version) && typeof data.version === 'string'
+      && data.assets && typeof data.assets === 'object' && !Array.isArray(data.assets);
   }
-  function url(path){
-    if(!online)return path;
-    const value=new URL(path,base);if(value.origin!==location.origin)return path;
-    value.searchParams.set('v',current.assets[path]||current.version);if(refresh)value.searchParams.set('_refresh',refresh);return value.href;
+
+  function cachedManifest() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(manifestKey));
+      if (valid(saved) && saved.version === documentVersion) return saved;
+    } catch { /* A private tab can still fetch the current release. */ }
+    return null;
   }
-  function announce(message){if(message===reported)return;reported=message;const node=document.getElementById('update-status');if(node)node.textContent=message;}
-  async function applyPending(){
-    if(!pending||!hooks||document.hidden||!hooks.canReload())return false;
-    if(hooks.save()===false){announce('Actualización lista. Guarda una copia de tu partida desde el mapa para conservarla.');return false;}
-    const target=new URL(location.href);target.searchParams.delete('_refresh');target.searchParams.set('_build',pending.version);
-    announce('Partida guardada. Abriendo la nueva versión…');location.replace(target.href);return true;
+
+  async function fetchFresh(path) {
+    const target = new URL(path, base);
+    target.searchParams.set('_check', String(Date.now()));
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 9000);
+    try {
+      const response = await fetch(target.href, {cache: 'no-store', signal: controller.signal});
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      return response;
+    } finally { clearTimeout(timer); }
   }
-  async function check(manual=false){
-    if(!online){if(manual)announce('Esta copia local ya está lista. Para actualizarla, reemplaza sus archivos con el nuevo paquete.');return false;}
-    if(busy)return false;busy=true;
-    try{
-      const manifest=await (await fetchFresh('version.json')).json();if(!valid(manifest))throw new Error('Versión no válida.');
-      if(manifest.version===current.version){if(manual)announce('Ya tienes la versión más reciente. Tu partida está guardada.');return false;}
-      const html=await (await fetchFresh('index.html')).text(),version=/<html\b[^>]*\bdata-version\s*=\s*["']([^"']+)["']/i.exec(html)?.[1];
-      if(version!==manifest.version){announce('Se está publicando una actualización. Seguimos jugando y la revisaremos de nuevo.');return false;}
-      pending=manifest;announce('Nueva versión lista. Se aplicará al volver al patio; tu partida se conserva.');
-      return await applyPending();
-    }catch(_){if(manual)announce('No se pudo comprobar la actualización. Tu partida sigue disponible; lo intentaremos de nuevo.');return false;}
-    finally{busy=false;}
+
+  // Pages assigns one publication date to the files in each deployment.
+  // This also detects uploads made without regenerating the asset list.
+  function publishedAt(response) {
+    if (!base.hostname.endsWith('.github.io')) return 0;
+    return Date.parse(response.headers?.get('Last-Modified')) || 0;
   }
-  window.SchoolUpdater={check,configure(value){hooks=value;},isPending:()=>!!pending,status:()=>reported};
-  async function load(path){await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=url(path);script.async=false;script.onload=resolve;script.onerror=()=>reject(new Error('No se pudo cargar '+path));document.head.append(script);});}
-  (async()=>{
-    if(online){
-      try{
-        const manifest=await (await fetchFresh('version.json')).json();
-        if(valid(manifest)){
-          if(manifest.version!==documentVersion){
-            const html=await (await fetchFresh('index.html')).text();
-            if(/<html\b[^>]*\bdata-version\s*=\s*["']([^"']+)["']/i.exec(html)?.[1]===manifest.version){const target=new URL(location.href);target.searchParams.set('_build',manifest.version);location.replace(target.href);return;}
-          }else{current=manifest;try{localStorage.setItem(manifestKey,JSON.stringify(manifest));}catch(_){}}
-        }
-      }catch(_){try{const saved=JSON.parse(localStorage.getItem(manifestKey));if(valid(saved)&&saved.version===documentVersion)current=saved;}catch(_){}}
+
+  async function latest(previous) {
+    const response = await fetchFresh('version.json');
+    const data = await response.json();
+    if (!valid(data)) throw new Error('Versión no válida.');
+    const stamp = publishedAt(response);
+    const release = stamp ? data.version + '.p' + stamp : data.version;
+    const direct = Boolean(stamp && previous?.version === data.version && previous.stamp &&
+      (previous.stamp < stamp || (previous.stamp === stamp && previous.direct)));
+    return {version: data.version, assets: data.assets, stamp, release, direct};
+  }
+
+  async function publishedTogether(manifest) {
+    const response = await fetchFresh('index.html');
+    const html = await response.text();
+    const version = /<html\b[^>]*\bdata-version\s*=\s*["']([^"']+)["']/i.exec(html)?.[1];
+    return manifest.version === version && manifest.stamp === publishedAt(response);
+  }
+
+  function url(path) {
+    if (!online) return path;
+    const value = new URL(path, base);
+    if (value.origin !== location.origin) return path;
+    value.searchParams.set('v', current.direct ? current.release : current.assets[path] || current.version);
+    if (refresh) value.searchParams.set('_refresh', refresh);
+    return value.href;
+  }
+
+  function announce(message) {
+    if (message === reported) return;
+    reported = message;
+    const status = document.getElementById('update-status');
+    if (status) status.textContent = message;
+  }
+
+  function openRelease(release) {
+    const target = new URL(location.href);
+    if (pending?.direct) target.searchParams.set('_refresh', release);
+    else target.searchParams.delete('_refresh');
+    target.searchParams.set('_build', release);
+    navigating = true;
+    try { location.replace(target.href); }
+    catch (error) {
+      navigating = false;
+      window.SchoolSala?.cancelUpdate?.();
+      throw error;
     }
-    window.SchoolAssets={url,version:current.version,refresh};document.getElementById('game-style').href=url('style.css');
+  }
+
+  function ready() {
+    return !navigating && !document.hidden && window.navigator?.onLine !== false && hooks?.canReload();
+  }
+
+  function applyPending() {
+    waitingForPlay = !ready();
+    if (waitingForPlay) return false;
+    if (hooks.save() === false) {
+      announce('Actualización en espera. Guarda una copia de tu partida desde el mapa.');
+      return false;
+    }
+    if (window.SchoolSala?.prepareUpdate?.(pending.release) === false) {
+      announce('Tu navegador no pudo conservar la sesión. La actualización esperará a que salgas de la sala.');
+      return false;
+    }
+    announce('Partida guardada. Abriendo la nueva versión…');
+    openRelease(pending.release);
+    return true;
+  }
+
+  async function check(manual = false) {
+    if (!online) {
+      if (manual) announce('Abre el juego desde el enlace de la escuela para recibir actualizaciones.');
+      return false;
+    }
+    if (busy || navigating || (!manual && (document.hidden || window.navigator?.onLine === false))) return false;
+    busy = true;
+    waitingForPlay = false;
+    try {
+      const next = await latest(current);
+      if (next.release === current.release) {
+        if (pending || manual) announce('Ya tienes la versión más reciente.');
+        pending = null;
+        return false;
+      }
+      // A lagging CDN edge must not roll players back to the previous release.
+      if ((current.stamp && next.stamp <= current.stamp) || !(await publishedTogether(next))) {
+        pending = null;
+        announce('Se está publicando una actualización. Seguimos jugando mientras termina.');
+        return false;
+      }
+      pending = next;
+      announce('Nueva versión lista. Al volver al juego se guardará tu partida y se aplicará el cambio.');
+      return applyPending();
+    } catch {
+      if (manual) announce('Revisa tu conexión. Volveremos a comprobar la versión automáticamente.');
+      return false;
+    } finally { busy = false; }
+  }
+
+  window.SchoolUpdater = {
+    check, configure(value) { hooks = value; },
+    isPending: () => Boolean(pending), status: () => reported
+  };
+
+  async function load(path) {
+    await new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = url(path);
+      script.async = false;
+      script.onload = resolve;
+      script.onerror = () => reject(new Error('No se pudo cargar ' + path));
+      document.head.append(script);
+    });
+  }
+
+  async function start(retries = 0) {
+    if (online) {
+      const saved = cachedManifest();
+      let manifest;
+      try { manifest = await latest(saved); }
+      catch {
+        if (saved) current = {...current, ...saved};
+      }
+      if (manifest) {
+        if (manifest.version !== documentVersion || (manifest.direct && saved?.stamp < manifest.stamp)) {
+          if (!(await publishedTogether(manifest))) {
+            if (retries >= 5) throw new Error('La publicación todavía se está sincronizando.');
+            document.getElementById('load-status').textContent = 'Se está publicando una actualización. Enseguida continuamos.';
+            setTimeout(() => start(retries + 1).catch(loadFailed), 4000);
+            return;
+          }
+          if (page.searchParams.get('_build') !== manifest.release) {
+            openRelease(manifest.release);
+            return;
+          }
+          if (documentVersion !== manifest.version) throw new Error('La publicación todavía se está sincronizando.');
+        }
+        current = manifest;
+        try { localStorage.setItem(manifestKey, JSON.stringify(current)); } catch { /* Optional cache. */ }
+      }
+    }
+    window.SchoolAssets = {url, version: current.version, release: current.release, refresh};
+    document.getElementById('game-style').href = url('style.css');
     window.INSURGENTES_SALA_URL ??= 'https://sala-insurgentes-3a-6b.angel1232.chatgpt.site/api/sala';
     for(const name of ['weather','controls','hide-seek','sala-online'])document.getElementById(name+'-style').href=url(name+'.css');
     for(const path of ['engine.js','weather.js','characters.js','adventure-save.js','update-runtime.js','audio.js','school-settings.js','keyboard.js','controls-ui.js','character-ui.js','playground-engine.js','playground-ui.js','missions-engine.js','missions-ui.js','pacman-engine.js','pacman-ui.js','theater-song.js','theater-engine.js','theater-ui.js','hide-seek-engine.js','hide-seek-ui.js','sala-online.js','juego-puntos.js','mundo-online.js','game.js','school-editor.js'])await load(path);
-    if(online){
-      setInterval(()=>void check(),60000);setInterval(()=>void applyPending(),1200);
-      document.addEventListener('visibilitychange',()=>{if(!document.hidden)void check();});window.addEventListener('focus',()=>void check());window.addEventListener('online',()=>void check());
+    if (online) {
+      setInterval(() => void check(), checkPeriod);
+      // Reconfirm the latest release after a long challenge or a disconnected tab.
+      setInterval(() => { if (pending && waitingForPlay && ready()) void check(); }, 1200);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) void check(); });
+      window.addEventListener('focus', () => void check());
+      window.addEventListener('online', () => void check());
     }
-  })().catch(error=>{
-    console.error(error);document.getElementById('load-status').textContent='No se pudo cargar el paquete completo. Comprueba tu conexión o sube todos los archivos de la actualización.';
-    const button=document.getElementById('start-button');button.disabled=false;button.textContent='Volver a cargar';
-    button.addEventListener('click',()=>{const fresh=new URL(location.href);fresh.searchParams.set('_refresh',String(Date.now()));location.replace(fresh.href);},{once:true});
-  });
+  }
+
+  function loadFailed(error) {
+    console.error(error);
+    document.getElementById('load-status').textContent = 'Revisa tu conexión y vuelve a abrir el juego.';
+    const button = document.getElementById('start-button');
+    button.disabled = false;
+    button.textContent = 'Volver a cargar';
+    button.addEventListener('click', () => {
+      const fresh = new URL(location.href);
+      fresh.searchParams.set('_refresh', String(Date.now()));
+      location.replace(fresh.href);
+    }, {once: true});
+  }
+  start().catch(loadFailed);
 })();

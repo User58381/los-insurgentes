@@ -5,15 +5,61 @@
   const rooms = {outside: 'Patio', classroom: 'Salón de 3.º A', classroom6b: 'Salón de 6.º B'};
   const directions = ['down', 'left', 'right', 'up'];
   const pollMs = 900;
+  const updateLifetime = 90000;
   let hooks, dialog, ui, session = null, peers = new Map(), totals = {'3A': null, '6B': null};
   let updatedAt = {'3A': null, '6B': null};
   let timer, requestInFlight = false, sendSoon = false, greetingQueued = false, nextGreeting = 0;
   let joining = false, joinAttempt = 0, retryDelay = 0;
+  let resuming = false, updateDeadline = 0;
   let online = new Map(), rosterKey = '', personal = null, noticeUntil = 0, lastRoom = '';
   let sidebar, sidebarLabel, sidebarPeople, sidebarNotice;
   let connectionText = '', lastResponse = 0;
 
   function endpoint() { return window.INSURGENTES_SALA_URL || ''; }
+
+  // Transfer only across an updater-initiated navigation in this tab.
+  function updateKey() {
+    return 'insurgentes:sala-update:' + new URL('.', location.href).pathname;
+  }
+
+  function releaseVersion() {
+    return window.SchoolAssets?.release || document.documentElement.dataset.version;
+  }
+
+  function cancelUpdate() {
+    if (!updateDeadline) return;
+    updateDeadline = 0;
+    try { sessionStorage.removeItem(updateKey()); } catch { /* Unavailable storage. */ }
+  }
+
+  function prepareUpdate(version) {
+    if (joining || resuming) return false;
+    if (!session) return true;
+    if (!version || version === releaseVersion()) return false;
+    cancelUpdate();
+    try {
+      const until = Date.now() + updateLifetime;
+      sessionStorage.setItem(updateKey(), JSON.stringify({version, until, token: session.token}));
+      updateDeadline = until;
+      return true;
+    } catch { return false; }
+  }
+
+  function consumeUpdate() {
+    try {
+      const key = updateKey(), raw = sessionStorage.getItem(key);
+      if (!raw) return null;
+      sessionStorage.removeItem(key);
+      const {version, until, token} = JSON.parse(raw);
+      const remaining = until - Date.now();
+      if (!Number.isFinite(until) || remaining <= 0 || remaining > updateLifetime ||
+          version !== releaseVersion() ||
+          version !== new URL(location.href).searchParams.get('_build') ||
+          typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token)) return null;
+      return token;
+    } catch { return null; }
+  }
+
   async function post(body) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 12000);
@@ -143,6 +189,7 @@
   }
 
   function resetSession(message, pagehide = false) {
+    if (!pagehide) cancelUpdate();
     const signedIn = Boolean(session);
     session = null;
     online.clear();
@@ -217,26 +264,32 @@
   }
 
   function open() {
+    if (resuming) return;
     if (!dialog.open) dialog.showModal();
     hooks.onModalChange();
     updatePanel();
     (session ? ui.greet : ui.id).focus({preventScroll: true});
     if (session) schedule(0);
-
   }
 
-  async function join(event) {
+  function join(event) {
     event.preventDefault();
-    if (joining || session || !endpoint() || !ui.form.reportValidity()) return;
+    if (joining || resuming || session || !endpoint() || !ui.form.reportValidity()) return;
     const id = ui.id.value.trim();
     if (!id) { ui.id.focus(); return; }
+    return enter({action: 'join', studentId: id});
+  }
+
+  async function enter(request) {
     const attempt = ++joinAttempt;
+    const restoring = request.action === 'resume';
+    resuming = restoring;
     joining = true;
-    connectionText = 'Comprobando tu ID…';
+    connectionText = restoring ? 'Recuperando tu partida…' : 'Comprobando tu ID…';
     updatePanel();
     try {
       const sent = performance.now();
-      const data = await post({action: 'join', studentId: id});
+      const data = await post(request);
       if (attempt !== joinAttempt) { release(data.token); return; }
       if (!data.token || !data.playerId || !/^[a-f0-9]{64}$/i.test(data.profileKey) || !Object.hasOwn(groups, data.group)) {
         release(data.token); throw new Error();
@@ -247,19 +300,31 @@
       connectionText = '';
       applyScore(data);
       lastResponse = Date.now();
-      dialog.close();
+      if (dialog.open) dialog.close();
       window.dispatchEvent(new CustomEvent('sala-joined', {detail: {profileKey: data.profileKey, personalPoints: personal}}));
-      hooks.onJoined(data.profileKey);
+      hooks.onJoined(data.profileKey, restoring);
       if (data.world) window.SchoolWorld?.receive?.(data.world, session.playerId, sent);
-      announce('Entraste como ' + session.name + '.');
+      if (!restoring) announce('Entraste como ' + session.name + '.');
       schedule(0);
     } catch (error) {
       if (attempt !== joinAttempt) return;
-      if (error.status === 429 || error.code === 'rate_limited') connectionText = 'Espera un momento antes de volver a intentar.';
+      if (restoring) {
+        connectionText = error.status === 401 || error.code === 'expired'
+          ? 'Tu sesión terminó. Entra de nuevo con tu ID.'
+          : 'No pudimos recuperar la sesión. Revisa tu conexión y entra con tu ID.';
+      } else if (error.status === 429 || error.code === 'rate_limited') connectionText = 'Espera un momento antes de volver a intentar.';
       else if ([400, 401, 403].includes(error.status) || error.code === 'invalid_id') connectionText = 'Revisa tu ID de Aula Digital QR y vuelve a intentar.';
       else connectionText = 'No pudimos conectar con la sala. Revisa tu conexión y vuelve a intentar.';
     } finally {
-      if (attempt === joinAttempt) { joining = false; updatePanel(); }
+      if (attempt === joinAttempt) {
+        joining = false;
+        resuming = false;
+        updatePanel();
+        if (restoring && !session) {
+          hooks.onResumeFailed?.();
+          open();
+        }
+      }
     }
   }
 
@@ -468,14 +533,21 @@
       connectionText = 'Reconectando con la sala…'; updatePanel();
     });
     window.addEventListener('pagehide', () => {
-      if (session) release(session.token);
+      ++joinAttempt;
+      joining = resuming = false;
+      if (session && Date.now() >= updateDeadline) {
+        cancelUpdate();
+        release(session.token);
+      }
       resetSession('', true);
     });
     updatePanel();
-
+    const token = consumeUpdate();
+    if (token && endpoint()) void enter({action: 'resume', token});
   }
 
   window.SchoolSala = {
+    prepareUpdate, cancelUpdate, isResuming: () => resuming,
     init, draw, open, refreshSidebar, submitScore, wake: () => schedule(0), authenticated: () => Boolean(session), personalPoints: () => personal, isOpen: () => Boolean(dialog?.open), totals: () => totals, updatedAt: () => updatedAt,
     identity: () => session ? (online.get(session.playerId)?.label || session.name) + ' · ' + groups[session.group] : '',
     pad(x, y, confirm, back, timestamp, menu) {

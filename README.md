@@ -1,4 +1,4 @@
-# Los Insurgentes · La aventura del saber — v18
+# Los Insurgentes · La aventura del saber — v19
 
 ## Sala en línea de 3.º A y 6.º B
 
@@ -36,18 +36,13 @@ La puerta entre 1.º B y 5.º A lleva al salón de Emilio. El menú de clima per
   correr/volver y pausa, correr siempre y tres tamaños táctiles. Se mantienen
   flechas/WASD, teclado, móvil y mandos Xbox ya soportados.
 
-## Instalación y actualización
+## Publicar una actualización
 
-Sigue `ACTUALIZAR.txt`. El ZIP completo contiene todos los recursos.
-Sube el contenido descomprimido de `Los_Insurgentes_GitHub` a la raíz de tu
-repositorio normal, junto a index.html. Incluye version.json y los nuevos JS/CSS.
-No es necesario borrar los datos del navegador.
+Ejecuta `python3 preparar_version.py` desde la raíz del juego. Publica los cambios junto con `index.html` y `version.json` en la rama `main` de GitHub Pages. El enlace para las familias es siempre [el mismo](https://user58381.github.io/los-insurgentes/).
 
-Se conservan editor, etiquetas personalizadas, 27 alumnos, 17 personajes del
-personal, intro, todos los minijuegos, música, estrellas, puntos y guardados.
-Las copias completas ahora incluyen también configuración de controles y clima.
-Las partidas interrumpidas de escondidas regresan al patio al recargar; el logro
-conseguido sí permanece. La temperatura de demostración no se guarda.
+El juego abierto consulta la publicación cada 15 segundos y cuando recupera el foco o la conexión. Comprueba que el HTML y el manifiesto pertenecen a la misma publicación. En GitHub Pages también comprueba la fecha de publicación para detectar cambios directos. Durante un reto, una pregunta, un menú o un envío de puntos, espera a que termine la actividad. Después guarda la aventura y recupera la sesión en la misma pestaña. Si el navegador impide el guardado, la actualización queda en espera.
+
+La sala utiliza Cloudflare Workers y D1 para las sesiones, los puntos por alumno y grupo, y el balón compartido. El progreso de la aventura y los cambios hechos en el editor de escuela se guardan en el dispositivo. Al abrir una pestaña nueva o recargar manualmente, se requiere el ID del alumno.
 
 ## Controles de escondidas
 
@@ -83,5 +78,4 @@ Respeta silencio global, pausas y regreso a la música del patio.
 
 `node --test tests/*.cjs` ejecuta pruebas de lógica, integración, guardados,
 controles, clima, audio y escondidas. `python3 preparar_version.py` regenera los
-hashes de recursos y el identificador v18 después de cualquier edición.
-Consulta `VERIFICACION_V16.txt` para el alcance de la revisión de esta entrega.
+hashes de recursos y el identificador v19 después de cualquier edición.

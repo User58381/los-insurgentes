@@ -957,7 +957,10 @@
     $('start-button').textContent='ENTRAR CON MI ID';$('load-status').textContent='3.º A y 6.º B · Turno matutino';
     for(const [id,key] of [['title-school','introBg'],['welcome-school','introBg'],['director-portrait','directorPortrait'],['uniform-director-portrait','directorPortrait'],['uniform-poster','uniformGuide'],['overview-image','map']])$(id).src=images[key].src;
     if(window.SchoolSala?.authenticated?.()&&state.phase==='title'&&window.SchoolSala?.identity?.())startGame();
-    else if(!schoolEditorOpen&&!settingsOpen())keyboard.focus($('start-button'),false);resize();
+    else if(window.SchoolSala?.isResuming?.()){
+      $('load-status').textContent='Juego actualizado. Recuperando tu partida…';
+    }else if(!schoolEditorOpen&&!settingsOpen())keyboard.focus($('start-button'),false);
+    resize();
     if(window.INSURGENTES_ASSETS){$('overview-image').src=window.INSURGENTES_ASSETS.map;document.querySelector('.download-link').hidden=true;}
   }).catch(error=>{
     console.error(error);$('start-button').textContent='Intentar de nuevo';$('start-button').disabled=false;$('load-status').textContent='No se pudo cargar el terreno. Revisa tu conexión y vuelve a intentarlo.';
@@ -992,7 +995,14 @@
     }catch(error){$('adventure-save-status').textContent=error.message;$('adventure-save-status').classList.add('save-error');}
     finally{event.target.value='';}
   });
-  window.SchoolUpdater?.configure({canReload:()=>loaded&&!settingsOpen()&&!schoolEditorOpen&&!window.RominaHideSeek.isOpen()&&!window.CharacterSelect.isOpen()&&!window.MissionActivities.isOpen()&&!mapOpen&&!state.quiz&&['title','play'].includes(state.phase),save:saveProgress});
+  function canUpdateGame() {
+    if (!loaded || settingsOpen() || schoolEditorOpen || mapOpen || state.quiz) return false;
+    if (!['title', 'play'].includes(state.phase)) return false;
+    if (window.CharacterSelect.isOpen() || window.RominaHideSeek.isOpen() || window.MissionActivities.isOpen()) return false;
+    if (window.SchoolSala?.isResuming?.() || window.SchoolGamePoints?.hasPending?.()) return false;
+    return !window.SchoolWorld?.request?.().ballKick && !window.SchoolWorld?.moving?.();
+  }
+  window.SchoolUpdater?.configure({canReload: canUpdateGame, save: saveProgress});
   function installAgentTools(){
     const model=document.modelContext;if(!model?.registerTool)return;
     const lifecycle=new AbortController();
@@ -1019,10 +1029,11 @@
     position:()=>({room:state.scene,x:Math.round(state.player.x),y:Math.round(state.player.y),dir:state.player.facing,avatar:state.player.kind==='staff'?'staff:'+state.player.id:state.player.style==='girl'?'girl':'boy'}),
     onModalChange:settingsVisibility,
     isPlaying:()=>state.phase==='play'&&!mapOpen&&!schoolEditorOpen&&!state.quiz,
-    onJoined(profileKey){
+    onResumeFailed(){ $('load-status').textContent='Ingresa con tu ID para continuar tu partida.'; },
+    onJoined(profileKey, restored){
       loadStudentProfile(profileKey);
       if(loaded)startGame();
-      showToast('Entraste a la sala como '+window.SchoolSala.identity()+'.');
+      showToast(restored ? '¡Juego actualizado! Continúa tu aventura.' : 'Entraste a la sala como '+window.SchoolSala.identity()+'.');
     },
     onLeft(pagehide){
       // Finish activity-specific cleanup while the outgoing profile still owns its record store.
