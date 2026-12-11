@@ -11,7 +11,7 @@ async function boot({documentVersion='v8-a',manifestVersion='v8-a',htmlVersion=m
  context.window=context;vm.runInNewContext(source,context,{filename:'bootstrap.js'});await new Promise(setImmediate);return {context,state,nodes,loads,replacements,requests,intervals,store,listeners};
 }
 test('arranque usa hashes por archivo y conserva claves de v7 y de otros juegos',async()=>{
- const r=await boot();assert.equal(r.loads.length,26);assert(r.loads.some(s=>s.includes('engine.js?v=engine-hash')));assert.equal(r.store.get('insurgentes-school-settings-v1'),'escuela-original');assert.equal(r.store.get('otro-juego'),'otro');assert(r.requests.every(r=>r.options.cache==='no-store'));assert.equal(r.replacements.length,0);
+ const r=await boot();assert.equal(r.loads.length,27);assert(r.loads.some(s=>s.includes('engine.js?v=engine-hash')));assert.equal(r.store.get('insurgentes-school-settings-v1'),'escuela-original');assert.equal(r.store.get('otro-juego'),'otro');assert(r.requests.every(r=>r.options.cache==='no-store'));assert.equal(r.replacements.length,0);
 });
 test('una página HTML anterior se actualiza antes de mezclar scripts de versiones distintas',async()=>{
  const r=await boot({manifestVersion:'v8-b'});assert.equal(r.loads.length,0);assert.equal(r.replacements.length,1);const url=new URL(r.replacements[0]);assert.equal(url.pathname,'/los-insurgentes/');assert.equal(url.searchParams.get('_build'),'v8-b');assert.equal(url.searchParams.get('opcion'),'si');assert.equal(r.store.get('insurgentes-adventure-v1'),'partida-original');
@@ -25,7 +25,7 @@ test('actualización espera al terminar el minijuego y guarda antes de recargar'
 });
 test('si no puede guardar, no recarga; sin conexión permite usar los archivos ya disponibles',async()=>{
  const r=await boot();r.state.manifestVersion='v8-b';r.state.htmlVersion='v8-b';r.context.SchoolUpdater.configure({canReload:()=>true,save:()=>false});await r.context.SchoolUpdater.check();assert.equal(r.replacements.length,0);assert.match(r.nodes.get('update-status').textContent,/copia/);
- const offline=await boot({offline:true});assert.equal(offline.loads.length,26);assert.equal(offline.replacements.length,0);
+ const offline=await boot({offline:true});assert.equal(offline.loads.length,27);assert.equal(offline.replacements.length,0);
 });
 
 test('una publicación directa de Pages cambia los recursos aunque no se haya regenerado el manifiesto', async () => {
@@ -104,4 +104,33 @@ test('las réplicas de Pages con siete segundos de diferencia no repiten la reca
   after.context.SchoolUpdater.configure({canReload:()=>true, save:()=>true});
   await after.context.SchoolUpdater.check();
   assert.equal(after.replacements.length, 0);
+});
+
+test('Pages comprueba solo cabeceras si nada cambió y descarga el manifiesto ante cambios o en la revisión manual',async()=>{
+  const r=await boot({published:'Fri, 11 Dec 2026 20:00:00 GMT'});
+  const {SchoolUpdater}=r.context;
+  const methods=()=>r.requests.map(req=>req.options.method);
+  await SchoolUpdater.check();
+  assert.deepEqual(methods(),['GET','HEAD']);
+  await SchoolUpdater.check(true);
+  assert.equal(methods().at(-1),'GET');
+  r.state.published=r.state.htmlPublished='Fri, 11 Dec 2026 20:03:00 GMT';
+  r.state.manifestVersion=r.state.htmlVersion='v8-b';
+  await SchoolUpdater.check();
+  assert.deepEqual(methods().slice(-3),['HEAD','GET','GET']);
+  assert(SchoolUpdater.isPending());
+});
+test('si un intermediario rechaza HEAD, la misma revisión continúa con GET',async()=>{
+  const r=await boot({published:'Fri, 11 Dec 2026 20:00:00 GMT'});
+  const original=r.context.fetch;
+  let attempts=0;
+  r.context.fetch=(url,opts)=>{
+    if(opts.method==='HEAD'){attempts++;throw new Error('405');}
+    return original(url,opts);
+  };
+  await r.context.SchoolUpdater.check();
+  await r.context.SchoolUpdater.check();
+  assert.equal(attempts,1);
+  assert.equal(r.requests.length,3);
+  assert(!r.replacements.length);
 });

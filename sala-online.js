@@ -162,13 +162,13 @@
     } catch { return null; }
   }
 
-  async function post(body) {
+  async function post(body, keepalive = false) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 12000);
     try {
       const response = await fetch(endpoint(), {
         method: 'POST', headers: {'Content-Type': 'text/plain;charset=UTF-8'},
-        body: JSON.stringify(body), signal: controller.signal, credentials: 'omit',
+        body: JSON.stringify(body), signal: controller.signal, credentials: 'omit', keepalive,
         referrerPolicy: 'no-referrer', cache: 'no-store'
       });
       const data = await response.json().catch(() => null);
@@ -295,17 +295,34 @@
     if (show && lastRoom !== hooks.position().room) updatePanel();
   }
 
-  function release(token) {
+  async function flushCloud(keepalive=false) {
+    const owner=session;
+    if(!owner)return;
+    const save=window.SchoolCloud?.packet(true,hooks.position());
+    if(!save)return;
+    if(owner.flushing===save)return;
+    owner.flushing=save;
+    try{
+      const result=await post({action:'save',token:owner.token,save},keepalive);
+      if(owner===session)window.SchoolCloud.acknowledge(save,result.saved);
+    }catch(error){
+      if(owner!==session)return;
+      window.SchoolCloud.acknowledge(save,null);
+      if(error.code==='expired')expire();
+    }finally{if(owner.flushing===save)owner.flushing=null;}
+  }
+
+  function release(token,save=null,updating=false) {
     if (!token || !endpoint()) return;
     // A small keepalive request can complete even while a mobile browser closes the page.
-    void fetch(endpoint(), {method: 'POST', body: JSON.stringify({action: 'leave', token}),
+    void fetch(endpoint(), {method: 'POST', body: JSON.stringify({action: updating?'save':'leave', token, ...(save?{save}:{})}),
       headers: {'Content-Type': 'text/plain;charset=UTF-8'}, keepalive: true,
       referrerPolicy: 'no-referrer', credentials: 'omit'}).catch(() => {});
   }
 
-  function resetSession(message, pagehide = false) {
+  function resetSession(message, pagehide = false, leaving = false) {
     if (!pagehide) cancelUpdate();
-    const signedIn = Boolean(session);
+    const signedIn = session;
     session = null;
     disconnect(); nextSocket=socketRetry=wsDue=httpDue=0; inActivity=false; classmates=[]; present=new Set();
     clearOnline();
@@ -316,6 +333,11 @@
       window.dispatchEvent(new CustomEvent('sala-left'));
       window.SchoolWorld?.reset?.();
       hooks.onLeft(pagehide);
+      // onLeft closes activities and captures their last records before departure.
+      const finalSave=window.SchoolCloud?.packet(true);
+      if(leaving || (pagehide && finalSave))release(signedIn.token,finalSave,!leaving);
+      window.SchoolCloud?.end();
+
     }
     updateTotals({'3A': null, '6B': null}, {'3A': null, '6B': null});
     peers.clear();
@@ -425,13 +447,14 @@
       applyScore(data);
       lastResponse = Date.now();
       if (dialog.open) dialog.close();
+      window.SchoolCloud?.begin(data.profileKey,data.cloud,personal);
       window.dispatchEvent(new CustomEvent('sala-joined', {detail: {profileKey: data.profileKey, group: data.group, personalPoints: personal}}));
       hooks.onJoined(data.profileKey, restoring, {
         displayName: session.name, group: session.group, groupLabel: groups[session.group],
         characterId: data.characterId, avatar: data.avatar
       });
       if (data.world) window.SchoolWorld?.receive?.(data.world, session.playerId, sent);
-      if (!restoring) announce('Entraste como ' + session.name + '.');
+      if (!restoring) announce(data.cloud?.data?'Recuperaste tu partida de la nube.':'Entraste como ' + session.name + '.');
       schedule(0);
     } catch (error) {
       if (attempt !== joinAttempt) return;
@@ -497,12 +520,14 @@
     if (requestInFlight || !session || document.hidden) return;
     requestInFlight = true;
     const current = session, greeting = greetingQueued;
+    const save=window.SchoolCloud?.packet();
     greetingQueued = false;
     try {
       const worldRequest = window.SchoolWorld?.request?.() || {};
       const sent = performance.now();
-      const data = await movement({action: 'sync', token: current.token, ...hooks.position(), ...worldRequest, ...(greeting ? {greeting: 'hola'} : {})});
+      const data = await movement({action: 'sync', token: current.token, ...hooks.position(), ...worldRequest, ...(save?{save}:{}), ...(greeting ? {greeting: 'hola'} : {})});
       if (session !== current) return;
+      if(save)window.SchoolCloud.acknowledge(save,data.saved);
       if (!Array.isArray(data.players)) throw new Error();
       if (data.world) window.SchoolWorld?.receive?.(data.world, current.playerId, sent, worldRequest);
       updatePeers(data.players, current.playerId);
@@ -513,6 +538,7 @@
       connectionText = greeting ? 'Saludaste a tus compañeros.' : '';
     } catch (error) {
       if (session !== current) return;
+      if(save)window.SchoolCloud.acknowledge(save,null);
       if (error.status === 401 || error.code === 'expired') {
         expire();
         return;
@@ -632,10 +658,10 @@
     ui.form.addEventListener('submit', join);
     ui.close.addEventListener('click', () => dialog.close());
     ui.greet.addEventListener('click', greet);
+    document.getElementById('cloud-save-now')?.addEventListener('click',()=>void flushCloud());
     ui.leave.addEventListener('click', () => {
-      if (session) release(session.token);
       dialog.close();
-      resetSession('Saliste de la sala.');
+      resetSession('Saliste de la sala.',false,true);
       hooks.notify('Sesión cerrada. Ingresa con tu ID para jugar.');
     });
     dialog.addEventListener('close', () => {
@@ -648,6 +674,7 @@
     });
     document.addEventListener('visibilitychange', () => {
       clearTimeout(timer);
+      if(document.hidden && session)void flushCloud(true);
       if (!document.hidden) {
         if (Date.now() - lastResponse > 35000) { peers.clear(); clearOnline(); present=new Set([session?.characterId].filter(Boolean)); updatePanel(); }
         if (session) schedule(0);
@@ -667,11 +694,9 @@
     window.addEventListener('pagehide', () => {
       ++joinAttempt;
       joining = resuming = false;
-      if (session && Date.now() >= updateDeadline) {
-        cancelUpdate();
-        release(session.token);
-      }
-      resetSession('', true);
+      const leaving=Date.now()>=updateDeadline;
+      if(leaving)cancelUpdate();
+      resetSession('', true, leaving);
     });
     updatePanel();
     const token = consumeUpdate();

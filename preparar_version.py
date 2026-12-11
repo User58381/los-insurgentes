@@ -3,9 +3,14 @@
 Ejecutar después de editar los archivos y antes de subir el paquete completo.
 """
 from pathlib import Path
+import argparse
 import hashlib
 import json
 import re
+
+parser=argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--check', action='store_true', help='Validar la publicación sin escribir archivos')
+args=parser.parse_args()
 
 ROOT=Path(__file__).resolve().parent
 index=ROOT/'index.html'
@@ -21,9 +26,16 @@ for path in sorted(ROOT.rglob('*')):
     if path.suffix.lower() not in ('.js','.css','.png','.jpg','.webp','.svg','.mp3','.ogg','.wav','.m4a','.html'):continue
     assets[relative]=hashlib.sha256(path.read_bytes()).hexdigest()[:20]
 source=json.dumps(assets,sort_keys=True)+normalized
-version='v22-'+hashlib.sha256(source.encode()).hexdigest()[:16]
+version='v23-'+hashlib.sha256(source.encode()).hexdigest()[:16]
 html=re.sub(r'data-version="[^"]+"','data-version="'+version+'"',html)
 html=re.sub(r'\?v=[A-Za-z0-9._-]+','?v='+version,html)
-index.write_text(html,encoding='utf-8')
-(ROOT/'version.json').write_text(json.dumps({'version':version,'assets':assets},ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
-print('Versión preparada:',version,'·',len(assets),'recursos. No se modificaron guardados.')
+manifest=ROOT/'version.json'
+data=json.dumps({'version':version,'assets':assets},ensure_ascii=False,indent=2)+'\n'
+if args.check:
+    if html!=index.read_text(encoding='utf-8') or not manifest.is_file() or manifest.read_text(encoding='utf-8')!=data:
+        raise SystemExit('Faltan cambios en la publicación. Ejecuta python3 preparar_version.py y revisa el resultado.')
+    print('Publicación verificada',version,'·',len(assets),'recursos.')
+else:
+    index.write_text(html,encoding='utf-8')
+    manifest.write_text(data,encoding='utf-8')
+    print('Versión preparada',version,'·',len(assets),'recursos. No se modificaron guardados.')

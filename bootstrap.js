@@ -24,13 +24,13 @@
     return null;
   }
 
-  async function fetchFresh(path) {
+  async function fetchFresh(path, method = 'GET') {
     const target = new URL(path, base);
     target.searchParams.set('_check', String(Date.now()));
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 9000);
     try {
-      const response = await fetch(target.href, {cache: 'no-store', signal: controller.signal});
+      const response = await fetch(target.href, {method, cache: 'no-store', signal: controller.signal});
       if (!response.ok) throw new Error('HTTP ' + response.status);
       return response;
     } finally { clearTimeout(timer); }
@@ -126,6 +126,19 @@
     return true;
   }
 
+  // Pages publishes a Last-Modified header. Check just that header when
+  // possible, with full rechecks for edits, unsupported proxies and clock skew.
+  let nextFullCheck = Date.now() + 300000, useHead = true;
+  async function unchanged() {
+    if (!useHead || !current.stamp || Date.now() >= nextFullCheck) return false;
+    try {
+      const stamp = publishedAt(await fetchFresh('version.json', 'HEAD'));
+      if (stamp) return stamp === current.stamp;
+    } catch { /* A proxy may refuse HEAD even when GET works. */ }
+    useHead = false;
+    return false;
+  }
+
   async function check(manual = false) {
     if (!online) {
       if (manual) announce('Abre el juego desde el enlace de la escuela para recibir actualizaciones.');
@@ -135,7 +148,9 @@
     busy = true;
     waitingForPlay = false;
     try {
+      if (!manual && !pending && await unchanged()) return false;
       const next = await latest(current);
+      nextFullCheck = Date.now() + 300000;
       if (next.release === current.release) {
         if (pending || manual) announce('Ya tienes la versión más reciente.');
         pending = null;
@@ -202,7 +217,18 @@
     document.getElementById('game-style').href = url('style.css');
     window.INSURGENTES_SALA_URL ??= 'https://sala-los-insurgentes.mariposasamarillasmauriciobab1.workers.dev/api/sala';
     for(const name of ['weather','controls','hide-seek','sala-online'])document.getElementById(name+'-style').href=url(name+'.css');
-    for(const path of ['engine.js','weather.js','characters.js','adventure-save.js','update-runtime.js','audio.js','school-settings.js','keyboard.js','controls-ui.js','character-ui.js','playground-engine.js','playground-ui.js','missions-engine.js','missions-ui.js','pacman-engine.js','pacman-ui.js','theater-song.js','theater-engine.js','theater-ui.js','hide-seek-engine.js','hide-seek-ui.js','sala-online.js','juego-puntos.js','mundo-online.js','game.js','school-editor.js'])await load(path);
+    const scripts = ['engine.js','weather.js','characters.js','adventure-save.js','cloud-save.js','update-runtime.js','audio.js','school-settings.js','keyboard.js','controls-ui.js','character-ui.js','playground-engine.js','playground-ui.js','missions-engine.js','missions-ui.js','pacman-engine.js','pacman-ui.js','theater-song.js','theater-engine.js','theater-ui.js','hide-seek-engine.js','hide-seek-ui.js','sala-online.js','juego-puntos.js','mundo-online.js','game.js','school-editor.js'];
+    // Discover downloads together, execute strictly in dependency order.
+    if (online && document.createElement('link').relList?.supports?.('preload')) {
+      for (const path of scripts) {
+        const link = document.createElement('link');
+        link.rel = 'preload';
+        link.as = 'script';
+        link.href = url(path);
+        document.head.append(link);
+      }
+    }
+    for (const path of scripts) await load(path);
     if (online) {
       setInterval(() => void check(), checkPeriod);
       // Reconfirm the latest release after a long challenge or a disconnected tab.

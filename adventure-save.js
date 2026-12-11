@@ -36,25 +36,56 @@
     if(profileKey!==null&&(typeof profileKey!=='string'||!/^[a-f0-9]{64}$/.test(profileKey)))throw new Error('Perfil de alumno no válido.');
     const prefix=profileKey?'insurgentes-profile:'+profileKey+':':'';
     const recordKeys=profileKey?GAME_RECORDS:RECORD_KEYS;
-    function readRecord(key){return storage.getItem(prefix+key);}
-    function writeRecord(key,value){storage.setItem(prefix+key,value);}
+    const cloud=profileKey&&typeof window!=='undefined'?window.SchoolCloud:null;
+    const restoredRecords=new Map();
+    let importing=false;
+    function readRecord(key){
+      return restoredRecords.has(key)?restoredRecords.get(key):storage.getItem(prefix+key);
+    }
+    function writeRecord(key,value){
+      if(cloud && GAME_RECORDS.includes(key) && !importing){
+        restoredRecords.set(key,value);
+        cloud.record(profileKey,key,value);
+      }
+      storage.setItem(prefix+key,value);
+    }
 
     let last='',message='',available=true;
-    function load(){
+    function loadLocal(){
       let raw=null;try{raw=readRecord(KEY);if(raw){const result=validate(game,characters,JSON.parse(raw));last=raw;return result;}}
       catch(_){message='Se recuperará la copia anterior de tu partida.';}
       if(raw){try{const backup=readRecord(BACKUP);if(backup){const result=validate(game,characters,JSON.parse(backup));return result;}}catch(_){}
         available=false;message='No se pudo leer la partida. Conservamos el archivo original; puedes importar una copia.';}
       return null;
     }
+    function load(){
+      const local=loadLocal();
+      if(!cloud)return local;
+      const records={};
+      for(const k of GAME_RECORDS){try{records[k]=readRecord(k);}catch{/* Local storage disabled. */}}
+      const result=cloud.hydrate(profileKey,local,records,value=>validate(game,characters,value));
+      if(!result)return local;
+      for(const [key,value] of Object.entries(result.records)){
+        if(!GAME_RECORDS.includes(key))continue;
+        restoredRecords.set(key,value);
+        if(records[key]!==value){
+          try{storage.setItem(prefix+key,value);}catch{/* Remain available in this tab. */}
+        }
+      }
+      return result.progress;
+    }
     function save(state,force=false){
-      if(!available)return false;
-      try{const next=JSON.stringify(validate(game,characters,capture(state)));if(next===last&&!force)return true;
+      try{
+        const validated=validate(game,characters,capture(state));
+        const next=JSON.stringify(validated);
+        if(cloud && !importing && (next!==last||force))cloud.stage(profileKey,validated);
+        if(!available)return false;
+        if(next===last&&!force)return true;
         const old=readRecord(KEY);
         // Only a valid previous save can become the recovery copy.
         if(old&&old!==next){try{validate(game,characters,JSON.parse(old));writeRecord(BACKUP,old);}catch(_){}}
-        writeRecord(KEY,next);last=next;message='Partida guardada automáticamente.';return true;
-      }catch(_){message='No se pudo guardar. Exporta una copia desde el mapa antes de cerrar.';return false;}
+        writeRecord(KEY,next);last=next;message=cloud?'Copia guardada en este dispositivo.':'Partida guardada automáticamente.';return true;
+      }catch(_){message=cloud?'No se pudo guardar en este dispositivo. Verifica la nube o descarga una copia.':'No se pudo guardar. Exporta una copia desde el mapa antes de cerrar.';return false;}
     }
     function bundle(state,settings){
       const records={};for(const key of recordKeys){try{const value=readRecord(key);if(value!==null)records[key]=value;}catch(_){}}
@@ -88,6 +119,9 @@
       const keys=[...recordKeys,BACKUP,KEY];
       const before=new Map(keys.map(key=>[key,readRecord(key)]));
       const oldLast=last,oldAvailable=available;
+      const oldRecords=new Map(restoredRecords);
+      importing=true;
+      restoredRecords.clear();
       try{
         restoreRecords(records);
         available=true;
@@ -101,7 +135,12 @@
           if(value===null)storage.removeItem(prefix+key);
           else writeRecord(key,value);
         }
+        for(const [k,v] of oldRecords)restoredRecords.set(k,v);
         throw error;
+      }finally{importing=false;}
+      if(cloud){
+        for(const k of GAME_RECORDS)cloud.record(profileKey,k,records[k]||null);
+        cloud.stage(profileKey,JSON.parse(last));
       }
     }
     return {load,save,bundle,parseBundle,readRecord,writeRecord,restoreRecords,importProgress,status:()=>message,allowSaving(){available=true;}};

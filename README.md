@@ -1,10 +1,10 @@
-# Los Insurgentes · La aventura del saber — v22
+# Los Insurgentes · La aventura del saber — v23
 
 ## Sala en línea de 3.º A y 6.º B
 
 Para jugar, escribe tu ID de Aula Digital QR. La sala te asigna tu grupo y tu personaje. Al conectarte, tomas el lugar de tu personaje automático y al salir este vuelve a caminar. Los retos de un compañero conectado siguen disponibles mediante los iconos de actividad. El panel lateral indica quién está conectado y en qué lugar de la escuela está. En el patio y los salones, los jugadores en línea caminan con su nombre de pila y un distintivo de color. Pueden saludarse y encontrarse en el mismo lugar. Los maestros y alumnos que forman parte de la aventura siguen ofreciendo sus actividades.
 
-El cartel de la explanada y el pizarrón de Emilio muestran los puntos que los alumnos han ganado **jugando**. Todos ven los mismos totales por grupo. El servicio guarda las recompensas en la base compartida y reconoce los reintentos. Las hojas de reportes se utilizan para validar la identidad. Cada alumno tiene su propio guardado de aventura en el dispositivo.
+El cartel de la explanada y el pizarrón de Emilio muestran los puntos que los alumnos han ganado **jugando**. Todos ven los mismos totales por grupo. El servicio guarda las recompensas en la base compartida y reconoce los reintentos. Las hojas de reportes se utilizan para validar la identidad. La partida de cada alumno se sincroniza con su perfil. Conviene mantener el ID en privado y cerrar la sesión en dispositivos compartidos.
 
 La puerta entre 1.º B y 5.º A lleva al salón de Emilio. El menú de clima permite probar la lluvia, la tormenta y la neblina del patio.
 
@@ -13,7 +13,9 @@ En **Mapa → Clima y uniforme de invierno**, el martes de 3.º A y el jueves de
 ## Cómo se conserva la partida
 
 - El servidor guarda los puntos confirmados y qué premios recibió cada alumno. Al volver con el mismo ID, incluso desde otro celular, se recuperan el puntaje personal y el marcador de los grupos. Los premios de una sola ocasión se acreditan una vez por perfil. Las victorias del trompo y los goles pueden repetirse.
-- El navegador separa la aventura por perfil. Guarda la ubicación, las estrellas, las preguntas de las estaciones, los retos y los récords. Para cambiar de equipo, en **Mapa → Tu partida** usa **Guardar copia completa**. En el destino, entra con el mismo ID y usa **Restaurar copia**. Conserva la copia en privado. Restaurar no suma premios otra vez.
+- Al entrar con el mismo ID en otro celular, tablet o computadora se recupera la última partida confirmada. Incluye la ubicación, estrellas, preguntas de las estaciones, retos completados, desbloqueos, goles y récords del teatro y del laberinto. Una ronda de minijuego a medias se vuelve a empezar. Solo puede estar activa una sesión por ID.
+- Antes de cambiar de dispositivo, abre **Mapa → Tu partida**. Si hay cambios pendientes, pulsa **Guardar en la nube ahora** y espera el mensaje **Partida guardada en la nube**. Si el avance es de una versión anterior a v23, haz este paso primero en el equipo y navegador donde jugabas. Si ese navegador ya perdió la copia anterior, solo se podrá recuperar lo que llegó al servidor.
+- En una interrupción de red, el navegador conserva los cambios pendientes si tiene almacenamiento disponible. Vuelve a entrar desde ese mismo navegador para sincronizar. **Guardar copia completa** y **Restaurar copia** siguen disponibles como respaldo personal del mismo perfil.
 - Si falla el envío de un premio, se reintenta con el mismo identificador. Cuando se permite el almacenamiento local, la cola persiste en IndexedDB. Antes de borrar los datos o cambiar de navegador conviene recuperar la conexión en el equipo original y comprobar los puntos. La copia de la aventura no incluye los envíos pendientes.
 - La pestaña recuerda qué hitos de una sola ocasión confirmó durante la sesión de cada alumno. Si se repiten, evita nuevas solicitudes. El servidor sigue comprobando la identidad y las reglas de los premios.
 
@@ -49,15 +51,15 @@ Ejecuta `python3 preparar_version.py` desde la raíz del juego. Publica los camb
 
 El juego abierto consulta la publicación cada 15 segundos y cuando recupera el foco o la conexión. Comprueba que el HTML y el manifiesto pertenecen a la misma publicación. En GitHub Pages también comprueba la fecha de publicación para detectar cambios directos. Durante un reto, una pregunta, un menú o un envío de puntos, espera a que termine la actividad. Después guarda la aventura y recupera la sesión en la misma pestaña. Si el navegador impide el guardado, la actualización queda en espera.
 
-La sala usa WebSockets y un Durable Object de Cloudflare Workers con SQLite para guardar las sesiones, los puntos por alumno y grupo y el balón compartido. Consulta [la configuración del servidor](servidor/README.md) antes de activar una instalación nueva. El progreso de la aventura y los cambios hechos en el editor de escuela se guardan en el dispositivo. Al abrir una pestaña nueva o recargar manualmente, se requiere el ID del alumno.
+La sala usa WebSockets y un Durable Object de Cloudflare Workers con SQLite para guardar las sesiones, los puntos por alumno y grupo y el balón compartido. Consulta [la configuración del servidor](servidor/README.md) antes de activar una instalación nueva. La aventura se sincroniza con el servidor y conserva una copia local. Los cambios hechos en el editor de escuela solo afectan a ese dispositivo. Al abrir una pestaña nueva o recargar manualmente, se requiere el ID del alumno.
 
-### Actividades nuevas para el mismo enlace
+### Actualizaciones desde el chat
 
-1. Añadir la actividad al juego y conservar los identificadores de los retos anteriores. Si se guarda su progreso, revisar también la validación en `adventure-save.js`. El editor de un dispositivo solo cambia su copia.
-2. Si hay una recompensa nueva, definir su clave, sus puntos y si se gana una o varias veces en `servidor/src/sala.mjs`. Probar y publicar en Cloudflare primero. Los cambios de texto o ilustraciones sin recompensas nuevas solo necesitan la publicación web.
-3. Ejecutar `python3 preparar_version.py` y `node --test tests/*.cjs servidor/test/*.test.mjs`. Publicar en GitHub Pages el paquete web actualizado, con su manifiesto y la portada. Verificar en una pestaña abierta y otra nueva. Mantener las listas y la configuración privada fuera de GitHub.
-
-La recarga automática intenta retomar la sesión en la misma pestaña durante 90 segundos. Una recarga manual o una sesión caducada pueden pedir el ID. Los puntos confirmados se recuperan desde el servidor. Para cambiar de navegador o celular, la copia de la aventura se puede exportar desde el mapa.
+1. Para una nueva actividad, precisar el grupo, la ubicación, las instrucciones, las reglas de victoria y el premio. Mantener los identificadores de actividades existentes. Los textos, imágenes y cambios visuales se publican en GitHub Pages. Los archivos se descargan por versión y se ejecutan en orden de dependencia.
+2. Para agregar retos con progreso, revisar `TASK_IDS` en `adventure-save.js` y `CHALLENGE_IDS` en `servidor/src/progress.mjs`. Si cambia el formato, actualizar `cloud-save.js` y admitir partidas ya guardadas. El número de publicación y el formato de partida son independientes.
+3. Si hay recompensas nuevas, definir su clave, valor y repetición en `servidor/src/sala.mjs`. Mantener las listas y la configuración privada fuera de GitHub. Publicar primero el Worker compatible con los clientes anteriores y conservar la misma base.
+4. Ejecutar `python3 preparar_version.py`, luego `python3 preparar_version.py --check` y `node --test tests/*.cjs servidor/test/*.test.mjs`. Comprobar el cambio de versión con una sesión abierta y el ingreso desde un segundo navegador de prueba. Publicar en la rama principal los recursos junto con la portada y el manifiesto.
+5. Verificar que la portada y los archivos publicados coincidan con la versión probada. La actualización automática intenta retomar la sesión durante 90 segundos. Al recargar manualmente o caducar la sesión puede pedirse el ID. Para volver a una publicación anterior, conservar la base y los formatos de avance compatibles.
 
 ## Controles de escondidas
 
@@ -93,4 +95,4 @@ Respeta silencio global, pausas y regreso a la música del patio.
 
 `node --test tests/*.cjs` ejecuta pruebas de lógica, integración, guardados,
 controles, clima, audio y escondidas. `python3 preparar_version.py` regenera los
-hashes de recursos y el identificador v19 después de cualquier edición.
+hashes de recursos y el identificador de publicación después de cualquier edición. La opción `--check` detecta archivos desactualizados sin escribir cambios.

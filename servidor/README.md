@@ -1,8 +1,16 @@
 # La sala de Los Insurgentes
 
-El navegador carga el juego desde GitHub Pages. El Worker recibe el ID en un POST y comprueba en el servidor si aparece en exactamente uno de los dos grupos. Un único Durable Object con SQLite gestiona la escuela. Las posiciones se actualizan en memoria. Las recompensas y los saldos se guardan en SQLite. La lista de conectados requiere una sesión válida. De los alumnos desconectados de 6.º B se envían únicamente códigos de personaje y modelos de uniforme.
+El navegador carga el juego desde GitHub Pages. El Worker recibe el ID en un POST y comprueba en el servidor si aparece en exactamente uno de los dos grupos. Un único Durable Object con SQLite gestiona la escuela. Las posiciones se actualizan en memoria. Las partidas, recompensas y saldos se guardan en SQLite. La lista de conectados requiere una sesión válida. De los alumnos desconectados de 6.º B se envían únicamente códigos de personaje y modelos de uniforme.
 
 Las hojas se consultan para comprobar la pertenencia al grupo. Se vuelve a consultar como máximo cada cinco minutos por grupo al iniciar sesión. Si una consulta falla, se admite una copia verificada durante un máximo de 72 horas. Una sesión dura hasta ocho horas. La presencia caduca tras 35 segundos de inactividad. Al volver a entrar con el mismo ID se reemplaza la sesión anterior.
+
+## Recuperación de la aventura
+
+Al entrar o reanudar una sesión, el servidor devuelve la última copia del perfil con su revisión y secuencia. La tabla `sala_progress` mantiene una fila por alumno, identificada con una clave HMAC. Las credenciales, los nombres y los puntos se mantienen fuera de la copia. Solo la sesión vigente puede modificarla. El registro de premios determina el saldo personal y los totales por grupo.
+
+Los envíos ordinarios de la sala llevan la partida únicamente si hay cambios pendientes. Se agrupan los avances importantes desde los 4 segundos, los récords desde los 30 y el movimiento desde los 90. El envío efectivo depende de la siguiente sincronización y de la conexión. Al ocultar la pestaña o pulsar guardar se intenta enviar el cambio de inmediato. Al salir se adjunta la última copia pendiente. El cierre abrupto de un navegador puede interrumpir ese envío.
+
+Cada cambio lleva una secuencia por sesión. La misma secuencia y el mismo contenido se confirman sin otra escritura. La comprobación de la sesión y la escritura se hacen dentro de la misma transacción. Si dos dispositivos tienen cambios pendientes para el mismo alumno, se conserva el lugar de la revisión del servidor más reciente y se combinan logros y mejores marcas compatibles.
 
 ## Configuración privada
 
@@ -26,6 +34,10 @@ Con 58 alumnos activos, sin latencia ni reconexiones, se proyectan 58 × 3,600 �
 
 En el ensayo local, 464 sincronizaciones normales de 58 jugadores ficticios leyeron 928 filas y escribieron cero. Las lecturas del tablero, del clima y de los premios se suman aparte. El límite de filas es independiente del de solicitudes. Los controles de versión van a GitHub Pages. Las cuotas de Cloudflare se comparten con el resto de la cuenta y se reinician a las 00:00 UTC.
 
+En la simulación local de v23, una ronda de 58 jugadores con cambios en su partida agregó 58 lecturas y 58 escrituras. Repetir los mismos paquetes agregó 58 lecturas y cero escrituras. Para cinco horas de movimiento continuo se estiman hasta 11,600 guardados periódicos de posición en total. Los logros, cambios de sala, partidas nuevas, guardados manuales y salidas se cuentan aparte. El marcador se actualiza al recibir puntos o goles y comprueba la caché cada minuto si sigue sin cambios.
+
+El navegador comprueba la cabecera de versión de GitHub Pages cada 15 segundos mientras está visible y conectado, si el servidor proporciona la fecha. Descarga el manifiesto al detectar otra fecha, en la comprobación manual, como respaldo cada cinco minutos o si el servidor no admite la consulta de cabeceras.
+
 ## Pruebas
 
-Con Node 22 o superior, ejecutar `node --test servidor/test/*.test.mjs` y `node --test tests/*.cjs`. Los casos de prueba usan datos ficticios. La comprobación opcional `node tools/verificar-pantallas.cjs` usa Playwright con Chromium y acepta `CHROMIUM_PATH`.
+Con Node 22 o superior y Python 3, ejecutar `node --test servidor/test/*.test.mjs` y `node --test tests/*.cjs`. Los casos de prueba usan datos ficticios. La comprobación opcional `node tools/verificar-pantallas.cjs` usa Playwright con Chromium y acepta `CHROMIUM_PATH`.

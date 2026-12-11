@@ -144,3 +144,25 @@ test('paquetes móviles conservan el avatar y solo envían la lista cuando cambi
   const third=await frame();
   assert.equal(third.online.length,1); assert.equal(third.moves.length,0);
 });
+
+test('el canal compacto confirma el avance y el mismo perfil lo recupera después de hibernar', async t => {
+  const {room,wake,http}=school(t);
+  const a = await http({action:'join',studentId:'ID00000001'});
+  const ws=fakeSocket(), data={
+    v:1,scene:'outside',x:985,y:1080,facing:'left',started:true,
+    completed:{fountain:true,classroom:false,field:false},won:false,goals:1,
+    day:'auto',cleanup:true,quiz:null,challenges:{criss:[true,8,1]},
+    pac:[1000,9],theater:[0,0,'easy',0]
+  };
+  const message=JSON.stringify({...move,compact:1,token:a.token,save:{seq:1,data}});
+  await room.webSocketMessage(ws,message);
+  assert.deepEqual(ws.messages.at(-1).saved,{seq:1,rev:1});
+  assert.doesNotMatch(JSON.stringify(ws.attachment),/challenges|completed|theater/);
+  const fresh=wake();
+  await fresh.webSocketMessage(ws,message);
+  assert.deepEqual(ws.messages.at(-1).saved,{seq:1,rev:1});
+  const response=await fresh.fetch(new Request(endpoint,{
+    method:'POST',headers,body:JSON.stringify({action:'resume',token:a.token})
+  }));
+  assert.deepEqual((await response.json()).cloud,{seq:1,rev:1,data});
+});

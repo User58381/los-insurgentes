@@ -15,6 +15,10 @@ const schema = [
    )`,
   'CREATE INDEX IF NOT EXISTS sala_room_presence ON sala_sessions(room, seen_at)',
   'CREATE INDEX IF NOT EXISTS sala_global_presence ON sala_sessions(seen_at)',
+  `CREATE TABLE IF NOT EXISTS sala_progress (
+     member_hash TEXT PRIMARY KEY, player_id TEXT NOT NULL, seq INTEGER NOT NULL,
+     rev INTEGER NOT NULL, payload TEXT NOT NULL
+   ) WITHOUT ROWID`,
   `CREATE TABLE IF NOT EXISTS sala_login_limits (
      bucket TEXT PRIMARY KEY, failures INTEGER NOT NULL, resets_at INTEGER NOT NULL
    )`,
@@ -68,6 +72,7 @@ export function openDatabase(storage) {
   }
   return {
     prepare,
+    transaction: callback => storage.transactionSync(callback),
     batch: commands => storage.transactionSync(() => commands.map(command => command.run()))
   };
 }

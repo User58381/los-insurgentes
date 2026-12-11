@@ -209,3 +209,9 @@
   #interaction { bottom: max(12px,var(--bottom)); padding: 7px 11px; font-size: 14px; max-width: 42vw; }
   #dpad { grid-template-rows: repeat(3,40px); grid-template-columns: repeat(3,40px); }
 }
+
+.cloud-save{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:10px;margin:8px 0 12px;padding:12px;border:1px solid #8bb7af;border-radius:10px;background:#ecf8f1;color:#163d38}
+.cloud-save #cloud-status{flex:1 1 170px;margin:0;font-weight:bold;line-height:1.35}
+.cloud-save #cloud-status[data-state="pending"],.cloud-save #cloud-status[data-state="locked"]{color:#834113}
+#cloud-save-now{font-size:14px;min-height:44px;white-space:normal;max-width:100%;color:white;background:#136056;border-color:#12433e}
+#cloud-save-now:disabled{background:#dcece4;color:#31544a;border-color:transparent;opacity:1;cursor:default}

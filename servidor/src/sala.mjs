@@ -1,3 +1,4 @@
+import { CHALLENGE_IDS, STATIONS, profileQuery, cloudFrom, writeProgress } from './progress.mjs';
 import { readWorld } from './world.mjs';
 
 // Entry point for the shared school rooms. All sheet access is server-side.
@@ -198,7 +199,7 @@ function scoreboard(rows) {
   return { type: 'game', totals, updatedAt };
 }
 // A single school Durable Object owns presence. Only identities, sessions,
-// the ball trajectory and rewards need durable storage. Never write each step.
+// checked-in adventures, the ball and rewards need durable storage. Never write each step.
 function presence(env) { return cache(env).positions ??= new Map(); }
 function remember(env, player, member, expires, now) {
   const positions = presence(env);
@@ -217,7 +218,9 @@ function live(env, now) {
 async function scores(env, now) {
   const local=cache(env);
   if (!local.board || local.board.until <= now) {
-    const rows = (await env.DB.prepare('SELECT member_hash, group_id, points, updated_at FROM sala_game_scores').all()).results;
+    // One Durable Object owns the board. Awards and goals invalidate it
+    // immediately. The periodic refresh is just a fallback when nothing changes.
+    const rows = env.DB.prepare('SELECT member_hash, group_id, points, updated_at FROM sala_game_scores').all().results;
     const personal = new Map(), groups = new Map();
     for (const row of rows) {
       personal.set(row.member_hash,row.points);
@@ -226,7 +229,7 @@ async function scores(env, now) {
       total.updated_at = Math.max(total.updated_at,row.updated_at);
       groups.set(row.group_id,total);
     }
-    local.board={until:now+5000, personal, group:scoreboard([...groups.values()])};
+    local.board={until:now+60000, personal, group:scoreboard([...groups.values()])};
   }
   return local.board;
 }
@@ -237,7 +240,7 @@ function onlineList(rows) {
 function sessionResponse(env, identity, peers, groupsScore, personal) {
   return {
     ...identity, transport:'ws', classmates:classmates(env),
-    personalPoints: personal.results[0].points,
+    personalPoints: personal.results[0].points, cloud:cloudFrom(personal.results[0]),
     ...onlineList(peers.results),
     ...scoreboard(groupsScore.results)
   };
@@ -302,7 +305,7 @@ async function join(request, env, input) {
     env.DB.prepare('DELETE FROM sala_sessions WHERE expires_at <= ?').bind(now),
     env.DB.prepare('INSERT INTO sala_sessions(member_hash, token_hash, player_id, alias, display_name, group_id, expires_at, joined_at, seen_at, character_id, base_avatar) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(member_hash) DO UPDATE SET token_hash = excluded.token_hash, player_id = excluded.player_id, alias = excluded.alias, display_name = excluded.display_name, group_id = excluded.group_id, expires_at = excluded.expires_at, joined_at = excluded.joined_at, room = NULL, avatar = NULL, character_id = excluded.character_id, base_avatar = excluded.base_avatar, seen_at = excluded.seen_at, greeted_at = 0')
       .bind(member, hash, playerId, alias, displayName, group, expiresAt, now, now, characterId, avatar),
-    totalQuery(env), personalQuery(env, hash)
+    totalQuery(env), profileQuery(env.DB, hash)
   ]));
   const actor = {token, playerId, alias, displayName, profileKey, group, expiresAt, characterId, avatar};
   remember(env, {playerId, alias, displayName, group, joinedAt:now, room:null, avatar, characterId}, member, expiresAt, now);
@@ -322,7 +325,7 @@ async function resume(env, token) {
       WHERE token_hash = ? AND expires_at > ?
       RETURNING member_hash, player_id, alias, display_name, group_id, expires_at, character_id, base_avatar, joined_at`)
       .bind(now, hash, now),
-    totalQuery(env), personalQuery(env, hash)
+    totalQuery(env), profileQuery(env.DB, hash)
   ]);
   const active = update.results[0];
   if (!active) fail('expired');
@@ -335,6 +338,34 @@ async function resume(env, token) {
     displayName: active.display_name, group: active.group_id, expiresAt: active.expires_at
   }, live(env, now), groupsScore, personal);
 }
+// Never await between checking the current token and committing a save or
+// closing the session. A replacement login must revoke the old device's writes.
+function authenticated(db, hash, now, save, close = false) {
+  const read = db.prepare(`SELECT player_id, member_hash, group_id, display_name, alias,
+    base_avatar, character_id, joined_at, expires_at FROM sala_sessions WHERE token_hash = ? AND expires_at > ?`).bind(hash, now);
+  const run = () => {
+    const active = read.first();
+    if (!active) fail('expired');
+    const saved = save === undefined ? undefined : writeProgress(db, active, save, ROOMS, DIRECTIONS);
+    if (close) db.prepare('DELETE FROM sala_sessions WHERE token_hash = ?').bind(hash).run();
+    return {active, saved};
+  };
+  // The usual sync does one indexed authentication and never reads progress.
+  return save === undefined && !close ? run() : db.transaction(run);
+}
+
+async function leave(env, input) {
+  const hash = await sessionHash(input.token);
+  if (input.save !== undefined) {
+    const {active, saved} = authenticated(env.DB, hash, Date.now(), input.save, true);
+    presence(env).delete(active.member_hash);
+    return {saved};
+  }
+  const gone = env.DB.prepare('DELETE FROM sala_sessions WHERE token_hash = ? RETURNING member_hash').bind(hash).first();
+  if (gone) presence(env).delete(gone.member_hash);
+  return {};
+}
+
 async function sync(env, input, ctx) {
   const hash = await sessionHash(input.token);
   const { x, y, dir, room, greeting, avatar } = input;
@@ -342,10 +373,7 @@ async function sync(env, input, ctx) {
   if (!bounds || !Number.isInteger(x) || x < 0 || x > bounds[0] || !Number.isInteger(y) || y < 0 || y > bounds[1] ||
       !DIRECTIONS.has(dir) || (avatar != null && !AVATARS.has(avatar)) || (greeting != null && greeting !== 'hola')) fail('invalid_request');
   const now = Date.now();
-  // Check the unique token on every message, also after a new login or logout.
-  const active = await env.DB.prepare(`SELECT player_id, member_hash, group_id, display_name, alias,
-    base_avatar, character_id, joined_at, expires_at FROM sala_sessions WHERE token_hash = ? AND expires_at > ?`).bind(hash, now).first();
-  if (!active) fail('expired');
+  const {active, saved} = authenticated(env.DB, hash, now, input.save);
   const playerId = active.player_id;
   const old = presence(env).get(active.member_hash)?.player;
   const last = old?.playerId===playerId ? old.greetedAt : 0;
@@ -365,12 +393,12 @@ async function sync(env, input, ctx) {
     greeting: p.greetedAt > now - AGES.greeting ? 'hola' : null,
     greetedAt: p.greetedAt > now - AGES.greeting ? p.greetedAt : 0
   }));
-  return { world, players, personalPoints: board.personal.get(active.member_hash) || 0, ...onlineList(peers.results), ...board.group };
+  return { world, players, saved, personalPoints: board.personal.get(active.member_hash) || 0, ...onlineList(peers.results), ...board.group };
 }
 
 const achievements = new Map([
-  ...['fountain', 'classroom', 'field'].flatMap(station => [0, 1].map(index => ['quiz:' + station + ':' + index, { points: 10, once: 1 }])),
-  ...['daniel', 'alexis', 'joaquin', 'dalila', 'criss', 'cesia', 'diana', 'dibujo', 'ingles', 'uniforme', 'puntualidad', 'romina']
+  ...STATIONS.flatMap(station => [0, 1].map(index => ['quiz:' + station + ':' + index, { points: 10, once: 1 }])),
+  ...CHALLENGE_IDS
     .map(id => ['challenge:' + id, { points: 80, once: 1 }]),
   ...['pacman:1', 'pacman:3', 'pacman:5', 'pacman:10', 'theater:50', 'theater:75', 'theater:90'].map(key => [key, { points: 10, once: 1 }]),
   ['trompo-win', { points: 20, once: 0 }]
@@ -436,10 +464,12 @@ export default {
         case 'resume': result = await resume(env, input.token); break;
         case 'sync': result = await sync(env, input, ctx); break;
         case 'score': result = await score(env, input); break;
-        case 'leave':
-          const gone = await env.DB.prepare('DELETE FROM sala_sessions WHERE token_hash = ? RETURNING member_hash').bind(await sessionHash(input.token)).first();
-          if (gone) presence(env).delete(gone.member_hash);
-          result = {}; break;
+        case 'save': {
+          const hash = await sessionHash(input.token);
+          result = { saved:authenticated(env.DB, hash, Date.now(), input.save ?? null).saved };
+          break;
+        }
+        case 'leave': result = await leave(env, input); break;
         case 'totals': result = scoreboard((await totalQuery(env).all()).results); break;
         default: fail('invalid_request');
       }
