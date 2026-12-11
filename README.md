@@ -1,6 +1,10 @@
-# Los Insurgentes · La aventura del saber — v16
+# Los Insurgentes · La aventura del saber — v17
 
-Juego completo actualizado desde v15 el 10 de noviembre de 2026.
+## Sala de 3.º A y 6.º B · Diciembre de 2026
+
+Cada alumno puede elegir su grupo y entrar a la sala con el ID que usa para consultar sus reportes. Los compañeros que comparten el patio o el mismo salón se ven con un alias y pueden saludarse. La partida individual y sus logros se guardan en el dispositivo.
+
+El marcador de la explanada muestra los puntos escolares acumulados de 3.º A y 6.º B. El servicio consulta las pestañas Puntos de las dos hojas de reportes. La puerta de 6.º B conduce al salón del maestro Emilio. En el menú de clima se pueden probar los bancos de neblina y la lluvia con salpicaduras.
 
 ## Novedades de v16
 
@@ -77,5 +81,5 @@ Respeta silencio global, pausas y regreso a la música del patio.
 
 `node --test tests/*.cjs` ejecuta pruebas de lógica, integración, guardados,
 controles, clima, audio y escondidas. `python3 preparar_version.py` regenera los
-hashes de recursos y el identificador v16 después de cualquier edición.
+hashes de recursos y el identificador v17 después de cualquier edición.
 Consulta `VERIFICACION_V16.txt` para el alcance de la revisión de esta entrega.

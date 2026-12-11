@@ -73,7 +73,7 @@ async function runtime(seed=[],options={}){
  Object.assign(window,{document,console,Image,Audio,innerWidth:1100,innerHeight:800,devicePixelRatio:1,matchMedia:()=>({matches:false}),performance:{now:()=>1000},navigator:{getGamepads:()=>pads},localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,String(v))},setTimeout:()=>1,clearTimeout(){},setInterval:()=>1,clearInterval(){},requestAnimationFrame:()=>1,cancelAnimationFrame(){},getComputedStyle:n=>({display:n.hidden?'none':'block',visibility:'visible',gridTemplateColumns:'1fr 1fr 1fr 1fr 1fr'}),CustomEvent:class{constructor(type,options){this.type=type;this.detail=options?.detail;}},Event:class{constructor(type,options){this.type=type;Object.assign(this,options);}},KeyboardEvent:class{constructor(type,options){this.type=type;Object.assign(this,options);}},fetch:async()=>{throw new Error('offline test');},AbortController,URL,Blob,SchoolAudio:{Player:Music,AUDIO_PATHS:{}},SchoolAssets:{url:p=>p},SchoolUpdater:{configure(value){this.hooks=value;},check:async()=>false,status:()=>'',isPending:()=>false}});
  window.window=window;document.modelContext={registerTool(item){tools.set(item.name,item);}};
  const ctx=vm.createContext(window);
- for(const file of ['engine.js','weather.js','characters.js','adventure-save.js','school-settings.js','keyboard.js','controls-ui.js','character-ui.js','playground-engine.js','playground-ui.js','missions-engine.js','missions-ui.js','pacman-engine.js','pacman-ui.js','theater-song.js','theater-engine.js','theater-ui.js','hide-seek-engine.js','hide-seek-ui.js','game.js','school-editor.js']){
+ for(const file of ['engine.js','weather.js','characters.js','adventure-save.js','school-settings.js','keyboard.js','controls-ui.js','character-ui.js','playground-engine.js','playground-ui.js','missions-engine.js','missions-ui.js','pacman-engine.js','pacman-ui.js','theater-song.js','theater-engine.js','theater-ui.js','hide-seek-engine.js','hide-seek-ui.js',...(options.room ? ['sala-online.js'] : []),'game.js','school-editor.js']){
   if(file==='game.js'&&options.realAudio)vm.runInContext(fs.readFileSync(path.join(ROOT,'audio.js'),'utf8'),ctx,{filename:'audio.js'});
   let source=fs.readFileSync(path.join(ROOT,file),'utf8');if(file==='game.js')source=source.replace(/\}\)\(\);\s*$/,"window.__test={getState:()=>state,getMusic:()=>music,startGame,finishWelcome,openMap,closeMap,openPlayground,openCharacters,interact,controllerInput,frame,saveProgress,openPacman,openTheater,closeTrompo,openMission};})();");
   if(file==='missions-ui.js')source=source.replace(/\}\)\(\);\s*$/,'window.__missionTest={getState:()=>state};})();');
@@ -362,4 +362,49 @@ test('uniformes: las tarjetas de Angélica muestran el día evaluado aunque haga
  T.openMission('uniforme','angelica');tap(r,'Enter');
  const cards=calls.filter(args=>args[3].kind==='student'&&!args[3].id);assert(cards.length>=2);
  assert(cards.every(args=>args[9]?.ignoreWeather===true));
+});
+test('marcador en el patio y 6.º B: distingue cero, suma conocida y ausencia de datos',async()=>{
+ const {window:w,document:d}=await runtime(),T=w.__test;
+ T.startGame();d.getElementById('character-confirm').click();T.finishWelcome();
+ const s=T.getState(),G=w.SchoolGame;
+ Object.assign(s.player,{x:G.SCOREBOARD.x,y:G.SCOREBOARD.y+8});
+ w.SchoolSala={totals:()=>({'3A':0,'6B':null})};
+ T.interact();assert.match(d.getElementById('toast').textContent,/Ángel: 0.*Emilio: Sin datos/);
+ Object.assign(s.player,G.EMILIO_DOOR);T.interact();T.frame(11000);assert.equal(s.scene,'classroom6b');
+ assert.match(d.getElementById('location-tag').textContent,/6.º B/);
+ w.SchoolSala.totals=()=>({'3A':135,'6B':58});T.openMap();
+ assert.match(d.getElementById('map-group-scores').textContent,/Ángel: 135.*Emilio: 58/);
+ assert.equal(parseFloat(d.getElementById('map-player').style.left),G.EMILIO_DOOR.x/G.WORLD.outside.width*100);
+ w.SchoolSala.updatedAt=()=>({'3A':Date.parse('2026-12-11T04:00:00Z'),'6B':Date.parse('2026-12-12T15:05:00Z')});
+ w.dispatchEvent({type:'sala-totals'});
+ const scoreText=d.getElementById('map-group-scores').textContent;
+ assert.match(scoreText,/Puntos escolares/);
+ assert.match(scoreText,/lectura de 3.º A: 10.*de 6.º B: 12/);
+});
+
+
+test('sala: un alumno remoto se dibuja con el contexto del juego y solo en su ubicación',async()=>{
+ const {window:w,document:d}=await runtime([],{room:true}),T=w.__test;
+ T.startGame();d.getElementById('character-confirm').click();T.finishWelcome();
+ w.INSURGENTES_SALA_URL='/sala-fixture';
+ let sync;
+ w.setTimeout=(fn,delay)=>{if(fn.name==='sync'&&delay===0)sync=fn;return 1;};
+ w.fetch=async(url,options)=>{
+   const body=JSON.parse(options.body);
+   const data=body.action==='join'
+     ? {playerId:'self',group:'6B',alias:'Cometa',token:'fixture'}
+     : {players:[{playerId:'peer',group:'3A',alias:'Estrella',x:900,y:748,dir:'up',room:'outside',avatar:'girl'}]};
+   return {ok:true,json:async()=>data};
+ };
+ d.getElementById('sala-hud-button').click();
+ const form=d.querySelector('[data-sala="form"]');form.reportValidity=()=>true;
+ d.querySelector('[data-sala="id"]').value='fixture';
+ form.dispatchEvent({type:'submit'});
+ await new Promise(setImmediate);await sync();
+ const calls=[],draw=w.SchoolCharacters.draw;
+ w.SchoolCharacters.draw=(...args)=>{if(args[3].x===900&&args[3].y===748)calls.push(args);return draw(...args);};
+ T.frame(11000);assert.equal(calls.length,1);
+ assert.equal(calls[0][0],d.getElementById('world').getContext('2d'));assert.equal(calls[0][3].style,'girl');
+ assert.equal(d.getElementById('sala-hud-button').textContent,'Sala · 2');
+ T.getState().scene='classroom';T.frame(11040);assert.equal(calls.length,1);
 });

@@ -17,8 +17,113 @@ function createController({fetch:fetcher,storage,now=()=>Date.now(),timeout=1000
  function emit(){for(const fn of listeners)fn(snapshot());}
  async function refresh(){if(busy||!fetcher)return false;busy=true;lastAttempt=now();emit();const abort=new AbortController(),timer=setTimer(()=>abort.abort(),timeout);try{const response=await fetcher(URL,{signal:abort.signal,cache:'no-store'});if(!response.ok)throw Error('HTTP '+response.status);current=normalize(await response.json(),now());failed=false;try{storage?.setItem(KEY,JSON.stringify(current));}catch(_){}return true;}catch(_){failed=true;return false;}finally{clearTimer(timer);busy=false;emit();}}
  function setSettings(value){preferences=settings({...preferences,...value});try{storage?.setItem(SETTINGS,JSON.stringify(preferences));}catch(_){}emit();}
- function setDemo(id){const codes={clear:[24,0,0,5],cloudy:[16,3,0,100],rain:[14,63,2,100],fog:[10,45,0,100],snow:[0,73,.3,100]};const v=codes[id];demo=v?{temperature:v[0],feelsLike:v[0],code:v[1],precipitation:v[2],cloud:v[3],isDay:true,observation:'',receivedAt:now()}:null;emit();}
+ function setDemo(id){const codes={clear:[24,0,0,5],cloudy:[16,3,0,100],rain:[14,63,2,100],storm:[13,95,7,100],fog:[10,45,0,100],snow:[0,73,.3,100]};const v=codes[id];demo=v?{temperature:v[0],feelsLike:v[0],code:v[1],precipitation:v[2],cloud:v[3],isDay:true,observation:'',receivedAt:now()}:null;emit();}
  return {snapshot,refresh,setSettings,setDemo,isWinter:()=>snapshot().winter,subscribe(fn){listeners.add(fn);return()=>listeners.delete(fn);},uniformColumn(actor,day,fallback){return preferences.peDay===day?6+(actor.style==='girl'?1:0):fallback;}};
+}
+// A single small tile repeats without a seam. Its gradients are never rebuilt per frame.
+function mistTile(doc){
+ const tile=doc.createElement('canvas');
+ tile.width=256;
+ tile.height=96;
+ const brush=tile.getContext('2d');
+ const puffs=[
+  [9,54,54,18], [53,40,42,23], [92,51,61,21], [125,36,39,18],
+  [157,48,60,26], [187,61,53,18], [219,42,54,19], [251,50,38,22]
+ ];
+ for(const [x,y,rx,ry] of puffs){
+  for(const wrap of [-tile.width,0,tile.width]){
+   if(x+wrap+rx<0||x+wrap-rx>tile.width)continue;
+   brush.save();
+   brush.translate(x+wrap,y);
+   brush.scale(rx,ry);
+   const fade=brush.createRadialGradient(0,0,0,0,0,1);
+   fade.addColorStop(0,'rgba(226,239,242,.77)');
+   fade.addColorStop(.52,'rgba(219,233,240,.42)');
+   fade.addColorStop(1,'rgba(213,231,237,0)');
+   brush.fillStyle=fade;
+   brush.fillRect(-1,-1,2,2);
+   brush.restore();
+  }
+ }
+ return tile;
+}
+
+function drawMist(ctx,tile,width,height,t,opacity){
+ const tileWidth=Math.round(Math.min(800,Math.max(340,width*.77)));
+ const tileHeight=Math.round(Math.min(260,Math.max(125,height*.35)));
+ ctx.save();
+ ctx.imageSmoothingEnabled=true;
+ for(let bank=0;bank<3;bank++){
+  const speed=bank===1?-7:10+bank*3;
+  const drift=(tileWidth+(t*speed+bank*tileWidth*.33)%tileWidth)%tileWidth;
+  const y=height*(.14+bank*.35)-tileHeight*.5+Math.sin(t*.13+bank)*7;
+  ctx.globalAlpha=opacity*(bank===1?.64:1);
+  for(let x=Math.floor(drift)-tileWidth;x<width;x+=tileWidth){
+   ctx.drawImage(tile,x,y,tileWidth,tileHeight);
+  }
+ }
+ ctx.restore();
+}
+
+const MAX_RAIN=168;
+// Fixed seeds keep the rain continuous at any refresh rate, including after a resize.
+let rainSeed=90317;
+function sampleRain(){
+ rainSeed=(Math.imul(rainSeed,1664525)+1013904223)>>>0;
+ return rainSeed/4294967296;
+}
+const drops=Array.from({length:MAX_RAIN},()=>({
+ x:sampleRain(),y:sampleRain(),phase:sampleRain(),speed:.8+.45*sampleRain(),size:.67+.62*sampleRain()
+}));
+function rainStrength(data,storm){
+ if(storm||[65,67,82].includes(data.code)||data.precipitation>=5)return 1;
+ if([55,63,81].includes(data.code)||data.precipitation>=1)return .68;
+ return .35;
+}
+
+function drawRain(ctx,width,height,t,strength,reducedMotion){
+ const density=reducedMotion?.38:1;
+ const count=Math.max(14,Math.min(MAX_RAIN,Math.round((25+width*height/4200)*(.6+strength*.4)*density)));
+ ctx.lineCap='round';
+ for(let layer=0;layer<2;layer++){
+  const travel=(layer===0?85:135)+strength*70;
+  const slant=.17+strength*.17;
+  const tail=(layer===0?6:10)+strength*8;
+  ctx.lineWidth=layer===0?1:1.65;
+  ctx.strokeStyle=layer===0?'rgba(163,209,232,.55)':'rgba(223,244,255,.83)';
+  ctx.beginPath();
+  for(let i=layer;i<count;i+=2){
+   const drop=drops[i];
+   const phase=(t*drop.speed*(1.65+strength*.55)+drop.phase)%1;
+   if(phase>=.78)continue;
+   const distance=(1-phase/.78)*travel;
+   const x=drop.x*(width+20)-10+distance*slant;
+   const y=drop.y*(height+travel)-distance;
+   ctx.moveTo(x+tail*drop.size*slant,y-tail*drop.size);
+   ctx.lineTo(x,y);
+  }
+  ctx.stroke();
+ }
+ // The ring opens exactly where its drop landed during the last part of its cycle.
+ ctx.lineWidth=1.2;
+ ctx.strokeStyle='rgba(201,235,252,.7)';
+ ctx.beginPath();
+ for(let i=1;i<count;i+=2){
+  const drop=drops[i],phase=(t*drop.speed*(1.65+strength*.55)+drop.phase)%1;
+  if(phase<.78)continue;
+  const spread=(phase-.78)/.22;
+  const x=drop.x*(width+20)-10,y=drop.y*(height+135+strength*70);
+  const rx=(1.1+spread*5)*drop.size,ry=rx*.34;
+  ctx.moveTo(x+rx,y);
+  ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);
+  if(spread<.55){
+   ctx.moveTo(x-2,y-1);
+   ctx.lineTo(x-3.5,y-3);
+   ctx.moveTo(x+1,y-1);
+   ctx.lineTo(x+2.5,y-4);
+  }
+ }
+ ctx.stroke();
 }
 function createBrowser(root){let storage;try{storage=root.localStorage;}catch(_){}const controller=createController({fetch:root.fetch?.bind(root),storage}),doc=root.document;
  let initialized=false,dialog,badge,options={},lastFocus=null,padDirection=0,padTime=0;
@@ -33,7 +138,7 @@ function createBrowser(root){let storage;try{storage=root.localStorage;}catch(_)
  }
  function init(config={}){options=config;if(initialized)return;initialized=true;
  badge=doc.createElement('button');badge.type='button';badge.id='weather-badge';badge.className='weather-badge';badge.addEventListener('click',open);(doc.getElementById('game-shell')||doc.body).append(badge);
- dialog=doc.createElement('dialog');dialog.id='weather-dialog';dialog.setAttribute('aria-labelledby','weather-title');dialog.innerHTML=`<div class="dialog-top"><div><p class="eyebrow">NUEVO LAREDO · TAMAULIPAS</p><h2 id="weather-title">Clima y uniforme</h2></div><button id="weather-close" class="uniform-button" type="button" aria-label="Cerrar clima">✕ Volver</button></div><div class="weather-current"><strong id="weather-temperature">— °C</strong><span id="weather-condition"></span></div><p id="weather-details" role="status"></p><button id="weather-refresh" class="uniform-button" type="button">Actualizar clima real</button><hr><label class="weather-field">Uniforme<select id="weather-uniform-mode"><option value="auto">Automático por temperatura</option><option value="winter">Siempre de invierno</option><option value="daily">Uniforme del día</option></select></label><label class="weather-field">Usar invierno a esta temperatura o menos<div><input id="weather-threshold" type="number" min="0" max="30" step="1" inputmode="numeric" aria-label="Umbral de invierno en grados Celsius"><span> °C</span></div></label><p class="fine-print">18 °C es el umbral inicial del juego. Puedes ajustarlo a tu criterio.</p><label class="weather-field">Educación Física del grupo<select id="weather-pe-day"><option value="0">Sin día fijo / usar horario general</option><option value="1">Lunes</option><option value="2">Martes</option><option value="3">Miércoles</option><option value="4">Jueves</option><option value="5">Viernes</option></select></label><p id="weather-uniform-status" class="weather-uniform-status"></p><details><summary>Probar efectos del clima</summary><p class="fine-print">La demostración es temporal y está identificada en pantalla.</p><label class="weather-field">Vista del clima<select id="weather-demo-mode"><option value="live">Clima real</option><option value="clear">Demo · Soleado, 24 °C</option><option value="cloudy">Demo · Nublado, 16 °C</option><option value="rain">Demo · Lluvia, 14 °C</option><option value="fog">Demo · Niebla, 10 °C</option><option value="snow">Demo · Nieve, 0 °C</option></select></label></details><p class="fine-print">Actualización cada 15 minutos. Datos meteorológicos: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. Los efectos se muestran en exteriores; el uniforme también se conserva dentro del salón.</p>`;doc.body.append(dialog);
+ dialog=doc.createElement('dialog');dialog.id='weather-dialog';dialog.setAttribute('aria-labelledby','weather-title');dialog.innerHTML=`<div class="dialog-top"><div><p class="eyebrow">NUEVO LAREDO · TAMAULIPAS</p><h2 id="weather-title">Clima y uniforme</h2></div><button id="weather-close" class="uniform-button" type="button" aria-label="Cerrar clima">✕ Volver</button></div><div class="weather-current"><strong id="weather-temperature">— °C</strong><span id="weather-condition"></span></div><p id="weather-details" role="status"></p><button id="weather-refresh" class="uniform-button" type="button">Actualizar clima real</button><hr><label class="weather-field">Uniforme<select id="weather-uniform-mode"><option value="auto">Automático por temperatura</option><option value="winter">Siempre de invierno</option><option value="daily">Uniforme del día</option></select></label><label class="weather-field">Usar invierno a esta temperatura o menos<div><input id="weather-threshold" type="number" min="0" max="30" step="1" inputmode="numeric" aria-label="Umbral de invierno en grados Celsius"><span> °C</span></div></label><p class="fine-print">18 °C es el umbral inicial del juego. Puedes ajustarlo a tu criterio.</p><label class="weather-field">Educación Física del grupo<select id="weather-pe-day"><option value="0">Sin día fijo / usar horario general</option><option value="1">Lunes</option><option value="2">Martes</option><option value="3">Miércoles</option><option value="4">Jueves</option><option value="5">Viernes</option></select></label><p id="weather-uniform-status" class="weather-uniform-status"></p><details><summary>Probar efectos del clima</summary><p class="fine-print">La demostración es temporal y está identificada en pantalla.</p><label class="weather-field">Vista del clima<select id="weather-demo-mode"><option value="live">Clima real</option><option value="clear">Demo · Soleado, 24 °C</option><option value="cloudy">Demo · Nublado, 16 °C</option><option value="rain">Demo · Lluvia, 14 °C</option><option value="storm">Demo · Tormenta, 13 °C</option><option value="fog">Demo · Neblina, 10 °C</option><option value="snow">Demo · Nieve, 0 °C</option></select></label></details><p class="fine-print">Actualización cada 15 minutos. Datos meteorológicos: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. Los efectos se muestran en exteriores; el uniforme también se conserva dentro del salón.</p>`;doc.body.append(dialog);
  $('weather-close').addEventListener('click',close);dialog.addEventListener('cancel',e=>{e.preventDefault();close();});$('weather-refresh').addEventListener('click',()=>{controller.setDemo(null);$('weather-demo-mode').value='live';void controller.refresh();});
  $('weather-uniform-mode').addEventListener('change',e=>controller.setSettings({uniform:e.target.value}));$('weather-threshold').addEventListener('change',e=>{if(e.target.value.trim()!==''&&Number.isFinite(e.target.valueAsNumber))controller.setSettings({threshold:e.target.valueAsNumber});else update();});$('weather-pe-day').addEventListener('change',e=>controller.setSettings({peDay:Number(e.target.value)}));$('weather-demo-mode').addEventListener('change',e=>controller.setDemo(e.target.value));
  controller.subscribe(update);update();void controller.refresh();root.setInterval(()=>{if(!doc.hidden)void controller.refresh();},REFRESH);root.addEventListener('online',()=>void controller.refresh());doc.addEventListener('visibilitychange',()=>{if(!doc.hidden&&Date.now()-controller.snapshot().lastAttempt>=REFRESH)void controller.refresh();});
@@ -42,12 +147,43 @@ function createBrowser(root){let storage;try{storage=root.localStorage;}catch(_)
  function close(){if(!dialog?.open)return;dialog.close();options.onModalChange?.(false);lastFocus?.focus?.({preventScroll:true});}
  function key(event){if(!dialog?.open)return false;const k=event.key?.toLowerCase();if(k==='escape'||((k===' '||k==='e')&&!/INPUT|SELECT/.test(doc.activeElement?.tagName))){if(!event.repeat)close();return true;}return root.SchoolKeyboard?.key(event,dialog,{defaultTarget:$('weather-close')})||false;}
  function pad({x,y,confirm,back,pause,timestamp=0}){if(back||pause){close();return;}const direction=Math.abs(x)>Math.abs(y)?(x<-.5?'ArrowLeft':x>.5?'ArrowRight':''):(y<-.5?'ArrowUp':y>.5?'ArrowDown':'');if(direction&&(direction!==padDirection||timestamp>=padTime)){key({key:direction,preventDefault(){}});padTime=timestamp+(direction===padDirection?160:320);}padDirection=direction;if(confirm)key({key:'Enter',preventDefault(){}});}
- function draw(ctx,width,height,time,{scene='outside',reducedMotion=false}={}){const s=controller.snapshot(),data=s.data,c=s.condition;if(scene!=='outside'||!data||!c||!(width>0&&height>0))return;const t=reducedMotion?0:(Number(time)||0);ctx.save();
- const cloudy=['cloudy','rain','storm','snow','fog'].includes(c.id),dim=c.id==='storm'?.24:cloudy?.13:c.id==='partly'?.045:0;if(dim){ctx.fillStyle='rgba(40,57,84,'+dim+')';ctx.fillRect(0,0,width,height);}
- if(cloudy||c.id==='partly'){const count=c.id==='partly'?3:5;for(let i=0;i<count;i++){const x=((i*width/count+t*8)%(width+300))-150,y=height*(.15+(i%3)*.22);ctx.fillStyle=c.id==='fog'?'rgba(225,233,239,.17)':'rgba(221,230,240,.075)';ctx.beginPath();ctx.ellipse(x,y,180,55,0,0,Math.PI*2);ctx.fill();}}
- if(c.id==='rain'||c.id==='storm'){const count=reducedMotion?25:Math.min(180,Math.round(width*height/6500));ctx.strokeStyle='rgba(198,225,247,.6)';ctx.lineWidth=1.4;ctx.beginPath();for(let i=0;i<count;i++){const x=((i*107+t*100)%(width+40))-20,y=(i*83+t*420)%(height+30)-15;ctx.moveTo(x,y);ctx.lineTo(x-5,y+14);}ctx.stroke();}
- if(c.id==='snow'){ctx.fillStyle='#ffffffbd';for(let i=0;i<(reducedMotion?20:65);i++){const x=(i*117+Math.sin(t+i)*12)%(width+20),y=(i*71+t*35)%(height+20);ctx.fillRect(x,y,3,3);}}
- if(c.id==='fog'){ctx.fillStyle='rgba(224,233,238,.13)';ctx.fillRect(0,0,width,height);}ctx.restore();}
+ let mistArtwork;
+ function draw(ctx,width,height,time,{scene='outside',reducedMotion=false}={}){
+  if(scene!=='outside'||!(width>0&&height>0))return;
+  const {data,condition:current}=controller.snapshot();
+  if(!data||current.id==='clear')return;
+  const id=current.id,t=reducedMotion?0:(Number(time)||0);
+  const wet=id==='rain'||id==='storm';
+  const dim=id==='storm'?.24:id==='partly'?.045:.13;
+  ctx.save();
+  ctx.fillStyle='rgba(40,57,84,'+dim+')';
+  ctx.fillRect(0,0,width,height);
+  if(id==='fog'||wet){
+   const strength=wet?rainStrength(data,id==='storm'):0;
+   ctx.fillStyle=id==='fog'?'rgba(214,232,237,.18)':'rgba(56,103,130,.09)';
+   ctx.fillRect(0,0,width,height);
+   if(!mistArtwork)mistArtwork=mistTile(doc);
+   drawMist(ctx,mistArtwork,width,height,t,id==='fog'?.52:.12+strength*.13);
+   if(wet)drawRain(ctx,width,height,t,strength,reducedMotion);
+  }else{
+   const count=id==='partly'?3:5;
+   for(let i=0;i<count;i++){
+    const x=((i*width/count+t*8)%(width+300))-150,y=height*(.15+(i%3)*.22);
+    ctx.fillStyle='rgba(221,230,240,.075)';
+    ctx.beginPath();
+    ctx.ellipse(x,y,180,55,0,0,Math.PI*2);
+    ctx.fill();
+   }
+   if(id==='snow'){
+    ctx.fillStyle='#ffffffbd';
+    for(let i=0;i<(reducedMotion?20:65);i++){
+     const x=(i*117+Math.sin(t+i)*12)%(width+20),y=(i*71+t*35)%(height+20);
+     ctx.fillRect(x,y,3,3);
+    }
+   }
+  }
+  ctx.restore();
+ }
  return {...controller,init,open,close,key,pad,isOpen:()=>!!dialog?.open,draw,utils:{condition,normalize,settings,winter,validateCache,formatTemperature}};
 }
 return {URL,REFRESH,STALE,DEFAULTS,condition,normalize,settings,winter,validateCache,formatTemperature,createController,createBrowser};

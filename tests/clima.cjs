@@ -15,3 +15,34 @@ test('EF configurable y persistente sin fijar martes para todos',()=>{const stor
 test('todas las direcciones de alumnos admiten invierno, profesores conservan su atlas; guía ignora el clima',()=>{const old=global.SchoolWeather;try{global.SchoolWeather={isWinter:()=>true,uniformColumn:(a,d,c)=>c};for(const actor of C.selectable(G))for(const direction of ['down','left','right','up']){const f=C.frame(G,actor,1,direction);assert(f.rect.every(Number.isFinite));if(actor.kind==='student'){assert(f.winter);assert.equal(f.column,actor.style==='girl'?5:4);assert(!C.frame(G,actor,1,direction,{ignoreWeather:true}).winter);}else assert(!f.winter);}}finally{global.SchoolWeather=old;}});
 
 test('la temperatura visible conserva el decimal para entender el umbral de invierno',()=>{assert.equal(W.formatTemperature(18.1),'18.1 °C');assert.equal(W.formatTemperature(18),'18.0 °C');assert.equal(W.formatTemperature(null),'— °C');assert(!W.winter({temperature:18.1},W.DEFAULTS));});
+
+test('neblina y lluvia sólo en exteriores, intensidad y movimiento reducido',()=>{
+ const calls=[];
+ const ctx=new Proxy({}, {get:(_obj,method)=> (...args)=>calls.push([method,...args])});
+ // The mist tile is pre-rendered once. The main canvas then only blits it.
+ const tileBrush=new Proxy({createRadialGradient:()=>({addColorStop(){}})},{
+  get:(obj,method)=>obj[method]||(()=>{})
+ });
+ let tiles=0;
+ const document={createElement:()=>{tiles++;return {getContext:()=>tileBrush};}};
+ const weather=W.createBrowser({document});
+ function frame(mode,scene='outside',time=2,reducedMotion=false){
+  weather.setDemo(mode);
+  calls.length=0;
+  weather.draw(ctx,390,844,time,{scene,reducedMotion});
+  return calls.slice();
+ }
+ const fog=frame('fog');
+ assert(fog.some(([op])=>op==='drawImage'));
+ assert(!fog.some(([op])=>op==='lineTo'));
+ assert.deepEqual(frame('fog','classroom'),[]);
+ assert.deepEqual(frame('rain','emilio'),[]);
+ assert.deepEqual(frame('clear'),[]);
+ const rain=frame('rain');
+ assert(rain.some(([op])=>op==='ellipse'),'salpicaduras al caer');
+ const streaks=trace=>trace.filter(([op])=>op==='lineTo').length;
+ assert(streaks(frame('storm'))>streaks(rain));
+ assert.notDeepEqual(frame('rain','outside',4),rain);
+ assert.deepEqual(frame('rain','outside',4,true),frame('rain','outside',17,true));
+ assert.equal(tiles,1);
+});

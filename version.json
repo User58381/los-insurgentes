@@ -1,8 +1,8 @@
 {
-  "version": "v16-5cb8d84badb06101",
+  "version": "v17-3fc466fa99a6011d",
   "assets": {
     "Pacman_Educativo_Web.html": "50d94181dff87ea1e2e1",
-    "adventure-save.js": "3684e73c94a033ce0a43",
+    "adventure-save.js": "d4e986d30ca5845fc7e7",
     "assets/alumnos-uniformes.png": "9d14f79748eb6429cc11",
     "assets/angel-guitarra.png": "ab38395863d3f0aa2ece",
     "assets/audio/balon-130.wav": "e6f973bd862cc0e26b40",
@@ -34,13 +34,13 @@
     "assets/teatro-ensayo.png": "bde729194387837dc57c",
     "assets/trompos.png": "52bc9f0a00b4cd6d7fdd",
     "audio.js": "898a853a7335399f1ccb",
-    "bootstrap.js": "8017a7434eabaa73e6a4",
+    "bootstrap.js": "3e97e12137a4fecb91b1",
     "character-ui.js": "42ccfa8b9694ae0ba132",
     "characters.js": "3d0475b31146f72cfd88",
     "controls-ui.js": "b84f467c6c1459705719",
     "controls.css": "09dd293f2c7589816027",
-    "engine.js": "044596b8b0f3d03b4613",
-    "game.js": "773aba9063e711d65c8a",
+    "engine.js": "33895198dd608cbb0ca3",
+    "game.js": "6bbf2fe4178c33c66d38",
     "hide-seek-engine.js": "d220688a109c373ce15e",
     "hide-seek-ui.js": "f62128b3ec397fb168ed",
     "hide-seek.css": "02c03470980d4527eb02",
@@ -51,14 +51,16 @@
     "pacman-ui.js": "e03322f24be24a6d993c",
     "playground-engine.js": "b385c9fbf2c1936365bb",
     "playground-ui.js": "d7e85302375ce1ed7b8c",
+    "sala-online.css": "de7169ec74afc7f697bd",
+    "sala-online.js": "b40c293accfdea5744b9",
     "school-editor.js": "905bd8d5f80fdea6f16a",
-    "school-settings.js": "40d9524434269e2b8f01",
+    "school-settings.js": "78cd2631ac1094ff3ed3",
     "style.css": "1740991ba1cda9318f33",
     "theater-engine.js": "6e3853742e4f2104f80b",
     "theater-song.js": "82f93c80ceb9d058486f",
     "theater-ui.js": "609498c1efa47897a03b",
     "update-runtime.js": "8bbe5f98167b661b575d",
     "weather.css": "e7967937380a58414477",
-    "weather.js": "e72fa45d33d8fd538911"
+    "weather.js": "9a5671af7953f5a9ea75"
   }
 }

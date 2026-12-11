@@ -44,3 +44,34 @@ test('salones: si falla el guardado, la distribución se aplica sin anunciar per
  const raw=JSON.stringify(legacy()),store=S.createStore(freshGame(),{getItem:()=>raw,setItem(){throw new Error('quota');}});
  assert.deepEqual(store.getConfig().labels,supplied.labels);assert.equal(store.getStatus().persisted,false);assert.match(store.getStatus().message,/Exporta una copia/);
 });
+test('6.º B: puerta, exploración, marcador, guardado y regreso al mismo edificio',()=>{
+ const G=freshGame(),C=require('../characters.js'),Save=require('../adventure-save.js');
+ S.createStore(G,memory());
+ const s=G.createState(),door=G.buildingEntrance(2);G.start(s);G.finishWelcome(s);
+ assert.equal(G.MAP_LABELS[1].text,'1.º B');assert.equal(G.MAP_LABELS[3].text,'5.º A');
+ Object.assign(s.player,door);assert.equal(G.interact(s),'emilio-door');assert.equal(s.scene,'classroom6b');
+ assert.equal(G.teachersInScene(s).map(teacher=>teacher.id).join(','),'emilio');
+ assert.equal(G.classmatesInScene(s).length,0);
+ const spawn={x:s.player.x,y:s.player.y};
+ const destinations=[{x:616,y:216},{x:186,y:322},{x:G.ARCADE.x,y:G.ARCADE.y}];
+ const points=[spawn],seen=new Set();let visited=0;
+ while(visited<points.length){
+   const {x,y}=points[visited++];
+   for(const [dx,dy] of [[8,0],[-8,0],[0,8],[0,-8]]){
+     const nx=x+dx,ny=y+dy,key=nx+','+ny;
+     if(seen.has(key)||!G.canStand(s.scene,nx,ny))continue;
+     seen.add(key);points.push({x:nx,y:ny});
+   }
+ }
+ for(const point of destinations)assert(points.some(p=>Math.hypot(p.x-point.x,p.y-point.y)<12));
+ assert.equal(G.canStand(s.scene,600,325),false);
+ assert.equal(G.canStand('classroom',G.ARCADE.x,G.ARCADE.y),false);
+ Object.assign(s.player,destinations[2]);assert.equal(G.nearby(s),null);
+ Object.assign(s.player,destinations[0]);assert.equal(G.interact(s),'scoreboard');
+ const restored=G.createState();Save.restore(G,C,restored,Save.capture(s));
+ assert.equal(restored.scene,s.scene);assert.equal(restored.player.x,s.player.x);
+ Object.assign(s.player,spawn);assert.equal(G.interact(s),'exit');assert.equal(s.scene,'outside');
+ assert.equal(s.player.x,door.x);assert.equal(s.player.y,door.y+6);
+ Object.assign(s.player,{x:G.SCOREBOARD.x,y:G.SCOREBOARD.y+8});
+ assert(G.canStand(s.scene,s.player.x,s.player.y));assert.equal(G.interact(s),'scoreboard');
+});

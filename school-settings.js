@@ -80,6 +80,14 @@
       }
       const angel=game.TEACHERS.find(teacher=>teacher.id==='angel'),matches=matchingBuildings(game,angel?.group||'');
       if(matches.length===1)game.setClassroomBuilding(matches[0]);
+      const emilio=game.TEACHERS.find(teacher=>teacher.id==='emilio');
+      const rooms=matchingBuildings(game,emilio?.group||'');
+      const door=game.buildingEntrance(rooms.length===1?rooms[0]:2);
+      if(door && game.EMILIO_DOOR){
+        // A custom plan may assign both teachers to the same building.
+        if(door.x===game.CLASSROOM_DOOR.x&&door.y===game.CLASSROOM_DOOR.y) door.x-=26;
+        Object.assign(game.EMILIO_DOOR,door);
+      }
     }
     game.STATIONS.classroom.name=roomName(game);
   }

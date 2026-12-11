@@ -1,0 +1,36 @@
+#sala-dialog {
+  width: min(420px, calc(100% - 24px));
+  max-height: 88dvh;
+  overflow-y: auto;
+  touch-action: pan-y;
+  color: #193e36;
+  background: #fff8e6;
+  border: 3px solid #b18a3e;
+  border-radius: 14px;
+  padding: 22px;
+  box-shadow: 0 14px 50px #082e35a8;
+  font-family: "Trebuchet MS", sans-serif;
+}
+#sala-dialog::backdrop { background: #072e36b8; }
+#sala-dialog header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#sala-dialog h2, #sala-dialog h3, #sala-dialog h4 { margin: 0; color: #17473e; }
+#sala-dialog h3 { margin-top: 15px; }
+#sala-dialog h4 { margin-top: 20px; }
+#sala-dialog p { line-height: 1.45; margin: 10px 0 15px; }
+#sala-dialog label { display: grid; margin-bottom: 12px; font-weight: bold; gap: 5px; }
+#sala-dialog select, #sala-dialog input {
+  width: 100%; min-height: 44px; padding: 8px; border-radius: 6px; border: 1px solid #627c6d;
+  background: #fffdf8; font: inherit; font-size: 16px; color: #163a34;
+}
+#sala-dialog .primary-button { width: 100%; margin: 3px 0; }
+#sala-dialog [data-sala="status"] { font-weight: bold; margin-bottom: 0; }
+#sala-dialog [data-sala="status"]:empty { display: none; }
+#sala-dialog ul { padding: 0; list-style: none; margin: 4px 0 16px; }
+#sala-dialog li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid #c4ccb9; }
+#sala-dialog li small { text-align: right; }
+#sala-hud-button { color: #e0fff1; border-color: #82c9b8; }
+#sala-map-button { display: block; margin-top: 10px; }
+@media (max-width: 480px) {
+  #sala-hud-button { min-width: 37px; padding: 0 6px; font-size: 12px; white-space: nowrap; }
+  .hud-actions { flex-shrink: 0; }
+}

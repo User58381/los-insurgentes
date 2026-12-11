@@ -4,7 +4,8 @@
   else root.SchoolGame = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
-  const WORLD = { outside: { width: 1215, height: 1295 }, classroom: { width: 1280, height: 800 } };
+  const roomSize = { width: 1280, height: 800 };
+  const WORLD = { outside: { width: 1215, height: 1295 }, classroom: roomSize, classroom6b: roomSize };
   const GAME_TITLE = 'Los Insurgentes: La aventura del saber';
   const WELCOME_TEXT = '¡Bienvenido a la Escuela Primaria Los Insurgentes! Soy el director José Guadalupe. Pasa, resuelve retos matemáticos y diviértete aprendiendo. ¿Quieres conocer tu uniforme de cada día y el de invierno para cuando hace frío?';
   const ASSET_PATHS = {map:'assets/mapa.png',player:'assets/personaje.png',room:'assets/salon-3a-real.png',arcade:'assets/maquinita-pacman.png',students:'assets/alumnos-uniformes.png',introBg:'assets/escuela-intro.png',directorPortrait:'assets/director-bienvenida.png',tops:'assets/trompos.png',uniformGuide:'assets/guia-uniformes-invierno.jpg',guitarAngel:'assets/angel-guitarra.png',theaterBackdrop:'assets/teatro-ensayo.png',cleanupSprites:'assets/limpieza-sprites.png'};
@@ -32,6 +33,11 @@
     field: { name: 'La cancha', subject: 'Números', icon: '✦', x: 643, y: 413, reach: 76, scene: 'outside' }
   };
   const CLASSROOM_DOOR = { x: 1090, y: 702 };
+  const EMILIO_DOOR = { x: 446, y: 702 };
+  const SCOREBOARD = { x: 650, y: 1042 };
+  function roomEntrance(scene){
+    return scene==='classroom6b'?EMILIO_DOOR:CLASSROOM_DOOR;
+  }
   let classroomLabelIndex = 9;
   const MAP_LABELS = [
     {text:'4.º A',x:245,y:602}, {text:'1.º B',x:338,y:602},
@@ -82,7 +88,7 @@
   const THEATER={name:'Teatro · Ensayo con el maestro Ángel',scene:'outside',x:335,y:820,reach:70};
   const ROOM_RECTS = [[113,60,116,218],[188,198,168,92],[263,108,64,91],[1048,74,113,168]];
   for (const x of [226,537,845]) for (const y of [267,390,514]) ROOM_RECTS.push([x, y, 200, 95]);
-  ROOM_RECTS.push(ARCADE.bounds);
+  const ANGEL_ROOM_RECTS = [...ROOM_RECTS, ARCADE.bounds];
   const OUTSIDE_CIRCLES = [[998, 1016, 29], [237, 714, 6], [507, 714, 6], [665, 714, 6], [958, 714, 6]];
   const FRAME_BOUNDS = [
     [[129,80,266,351], [108,86,249,360], [98,86,239,361]],
@@ -129,7 +135,7 @@
     {id:'emilia',name:'Maestra Emilia',group:'4.º A',assetKey:'staffBatch2',assetPath:'assets/personal-escuela-tanda-2.png',frames:[[91,13,181,315,91,311],[110,328,157,294,67,292],[88,622,162,284,94,281],[103,906,154,215,76,207]],positions:{outside:{x:245,y:697,facing:'down'}}},
     {id:'angelica',name:'Maestra Angélica',group:'5.º B',assetKey:'staffBatch2',assetPath:'assets/personal-escuela-tanda-2.png',frames:[[354,9,171,321,86,315],[363,330,166,294,71,293],[349,624,173,282,96.5,279],[366,906,147,215,73.5,207]],positions:{outside:{x:372,y:735,facing:'down'}}},
     {id:'criss',name:'Criss',group:'Intendente',assetKey:'staffBatch2',assetPath:'assets/personal-escuela-tanda-2.png',frames:[[616,19,172,311,86,305],[620,330,163,295,73.5,290],[616,625,162,281,86.5,278],[628,906,152,215,73.5,208]],positions:{outside:{x:910,y:855,facing:'down'}}},
-    {id:'emilio',name:'Maestro Emilio',group:'6.º B',assetKey:'staffBatch2',assetPath:'assets/personal-escuela-tanda-2.png',frames:[[865,4,178,323,90,320],[883,327,155,295,70,293],[879,622,154,284,79.5,281],[882,906,148,215,74.5,207]],positions:{outside:{x:525,y:790,facing:'down'}}},
+    {id:'emilio',name:'Maestro Emilio',group:'6.º B',assetKey:'staffBatch2',assetPath:'assets/personal-escuela-tanda-2.png',frames:[[865,4,178,323,90,320],[883,327,155,295,70,293],[879,622,154,284,79.5,281],[882,906,148,215,74.5,207]],positions:{outside:{x:525,y:790,facing:'down'},classroom6b:{x:184,y:318,facing:'down'}}},
     {id:'cesia',name:'Maestra Cesia',group:'4.º B',assetKey:'staffBatch2',assetPath:'assets/personal-escuela-tanda-2.png',frames:[[1114,19,223,313,113.5,305],[1138,332,190,294,81.5,290],[1128,626,194,280,107,277],[1144,906,167,215,83.5,207]],positions:{outside:{x:810,y:705,facing:'down'}}},
     {id:'blanca',name:'Maestra Blanca',group:'1.º A',assetKey:'staffBatch3',assetPath:'assets/personal-escuela-tanda-3.png',frames:[[109,11,172,306,89.5,299],[124,317,156,294,66.5,290],[110,611,156,278,86,275],[119,889,150,233,74.5,223]],positions:{outside:{x:580,y:1040,facing:'down'}}},
     {id:'diana',name:'Maestra Diana',group:'1.º B',assetKey:'staffBatch3',assetPath:'assets/personal-escuela-tanda-3.png',frames:[[361,17,176,302,88,294],[378,319,156,294,62.5,288],[362,613,157,276,94,272],[368,889,161,233,80.5,226]],positions:{outside:{x:386,y:805,facing:'down'}}},
@@ -223,6 +229,7 @@ const STUDENT_FRAMES = [[[65,27,117,213,57,213],[279,25,138,215,57,215],[501,27,
     });
   }
   function classmatesInScene(state) {
+    if(state.scene==='classroom6b') return [];
     return state.classmates.map((actor,index)=>{
       const student=STUDENTS[index];
       if(state.scene==='outside')return {...actor,name:student.name,style:student.style};
@@ -270,9 +277,10 @@ const STUDENT_FRAMES = [[[65,27,117,213,57,213],[279,25,138,215,57,215],[501,27,
   }
   function canStand(scene, x, y, radius = 7) {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
-    if (scene === 'classroom') {
+    if (scene === 'classroom' || scene === 'classroom6b') {
       if (x < 112 + radius || x > 1167 - radius || y < 201 + radius || y > 731 - radius) return false;
-      return !ROOM_RECTS.some(r => rectBlocked(x, y, radius, r));
+      const furniture = scene === 'classroom' ? ANGEL_ROOM_RECTS : ROOM_RECTS;
+      return !furniture.some(r => rectBlocked(x, y, radius, r));
     }
     const courtyard = x >= 89 + radius && x <= 1157 - radius && y >= 62 + radius && y <= 1137 - radius;
     const sidewalk = x >= 42 + radius && x <= 1172 - radius && y >= 1163 + radius && y <= 1206 - radius;
@@ -325,15 +333,24 @@ const STUDENT_FRAMES = [[[65,27,117,213,57,213],[279,25,138,215,57,215],[501,27,
   }
   function nearby(state) {
     const p = state.player;
-    if (state.scene === 'classroom') {
-      const mission=nearbyTeacherMission(state);if(mission)return {...mission,id:'teacher-'+mission.hostId};
+    if (state.scene === 'classroom' || state.scene === 'classroom6b') {
       if (distance(p, {x:640,y:721}) < 75) return { id:'exit', label:'Salir al patio', x:640, y:722 };
+      if(state.scene==='classroom6b'){
+        const emilio=TEACHERS.find(teacher=>teacher.id==='emilio').positions.classroom6b;
+        if(distance(p,emilio)<62) return {id:'emilio',label:'Saludar al maestro Emilio',...emilio};
+        if(distance(p,{x:618,y:205})<95) return {id:'scoreboard',label:'Leer el marcador de grupos',x:618,y:205};
+        return null;
+      }
+      const mission=nearbyTeacherMission(state);if(mission)return {...mission,id:'teacher-'+mission.hostId};
       if(distance(p,ARCADE)<ARCADE.reach)return {id:'arcade',label:'Jugar Pac-Man educativo',x:ARCADE.x,y:ARCADE.y};
       if (distance(p, STATIONS.classroom) < STATIONS.classroom.reach) return { id:'classroom', label:state.completed.classroom ? 'Leer de nuevo' : 'Reto de lectura', x:640, y:145 };
       return null;
     }
     if (p.y > 1150 && distance(p, {x:1034,y:1174}) < 78) return {id:'gate',label:'Entrar a la escuela',x:1034,y:1139};
     if (p.y < 1140 && distance(p, {x:1104,y:1090}) < 63) return {id:'leave',label:'Salir por la entrada',x:1104,y:1090};
+    if (distance(p,EMILIO_DOOR) < 50 && distance(p,EMILIO_DOOR)<distance(p,CLASSROOM_DOOR))
+      return {id:'emilio-door',label:'Entrar al salón del maestro Emilio',x:EMILIO_DOOR.x,y:EMILIO_DOOR.y-11};
+    if (distance(p,SCOREBOARD)<61) return {id:'scoreboard',label:'Leer el marcador de grupos',...SCOREBOARD};
     if (distance(p,CLASSROOM_DOOR) < 65) return {id:'door',label:'Entrar a '+STATIONS.classroom.name,x:CLASSROOM_DOOR.x,y:CLASSROOM_DOOR.y-11};
     for (const id of ['fountain','field']) {
       const s = STATIONS[id];
@@ -368,8 +385,15 @@ const STUDENT_FRAMES = [[[65,27,117,213,57,213],[279,25,138,215,57,215],[501,27,
     switch (target.id) {
       case 'gate': p.x=1104; p.y=1033; p.facing='up'; emit(state,'transition'); break;
       case 'leave': p.x=1034; p.y=1174; p.facing='down'; emit(state,'transition'); break;
-      case 'door': state.scene='classroom'; p.x=640; p.y=705; p.facing='up'; emit(state,'transition'); break;
-      case 'exit': state.scene='outside'; p.x=CLASSROOM_DOOR.x; p.y=CLASSROOM_DOOR.y+6; p.facing='down'; emit(state,'transition'); break;
+      case 'door': case 'emilio-door':
+        state.scene=target.id==='door'?'classroom':'classroom6b';
+        p.x=640; p.y=705; p.facing='up'; emit(state,'transition'); break;
+      case 'exit': {
+        const door=roomEntrance(state.scene);
+        state.scene='outside'; p.x=door.x; p.y=door.y+6; p.facing='down'; emit(state,'transition'); break;
+      }
+      case 'emilio': emit(state,'toast',{text:'Maestro Emilio: ¡Bienvenidos! En el pizarrón pueden consultar los puntos de ambos grupos.'}); break;
+      case 'scoreboard': emit(state,'scoreboard'); break;
       case 'arcade': p.walking=false;emit(state,'arcade',{name:ARCADE.name});break;
       case 'theater': state.phase='theater';p.walking=false;emit(state,'theater-open');break;
       case 'fountain': case 'classroom': case 'field':
@@ -492,6 +516,7 @@ const STUDENT_FRAMES = [[[65,27,117,213,57,213],[279,25,138,215,57,215],[501,27,
     if(state.phase==='criss-dialogue')return 'La invitación de Criss';
     if(state.phase==='mission')return 'Aprende con las comisiones de tu escuela';
     if(state.scene==='outside'&&state.player.y>1150) return 'Entra por el portón azul';
+    if(state.scene==='classroom6b') return 'Consulta el marcador en el pizarrón';
     if(!state.completed.fountain) return 'Busca la estrella de la fuente';
     if(!state.completed.classroom) return state.scene==='classroom'?'Acércate al pizarrón':'Visita '+STATIONS.classroom.name;
     if(!state.completed.field) return 'Sube a la cancha para el último reto';
@@ -500,5 +525,5 @@ const STUDENT_FRAMES = [[[65,27,117,213,57,213],[279,25,138,215,57,215],[501,27,
   function snapshot(state) {
     return {phase:state.phase,scene:state.scene,player:{id:state.player.id,name:state.player.name,style:state.player.style},position:{x:Math.round(state.player.x),y:Math.round(state.player.y)},stars:Object.values(state.completed).filter(Boolean).length,points:state.points,goals:state.goals,completed:{...state.completed},objective:objective(state),nearby:nearby(state)?.label||null,question:state.quiz?{station:state.quiz.station,index:state.quiz.index,correct:state.quiz.correct,feedback:state.quiz.feedback}:null,trompo:state.trompo?{round:state.trompo.round,stage:state.trompo.stage,power:Math.round(state.trompo.power*100),wins:state.trompo.wins,oliverWins:state.trompo.oliverWins}:null,classmates:STUDENTS.length,schoolDay:UNIFORM_DAYS[state.schoolDay].name,uniform:UNIFORM_DAYS[state.schoolDay].uniform,automaticDay:state.dayMode==='auto',teachers:teachersInScene(state).map(teacher=>({name:teacher.name,group:teacher.group}))};
   }
-  return {GAME_TITLE,WELCOME_TEXT,ASSET_PATHS,TOP_FRAMES,WORLD,QUESTIONS,STATIONS,CLASSROOM_DOOR,MAP_LABELS,buildingEntrance,setClassroomBuilding,classroomLabel,LAYOUT_REVISION,ORGANIZATION_REVISION,FRAME_BOUNDS,OUTSIDE_RECTS,OUTSIDE_CIRCLES,FENCE_SEGMENTS,MURAL,ROOM_RECTS,ARCADE,THEATER,CHALLENGE_ACTORS,challengeActors,TEACHER_MISSIONS,nearbyTeacherMission,STUDENTS,TEACHERS,teachersInScene,UNIFORM_DAYS,STUDENT_FRAMES,schoolDay,setSchoolDay,refreshSchoolDay,studentUniformColumn,classmatesInScene,updateClassmates,createState,start,finishWelcome,openUniformGuide,closeUniformGuide,move,canStand,nearby,interact,answer,nextQuestion,cancelQuiz,trompoAction,leaveTrompo,tick,objective,snapshot};
+  return {GAME_TITLE,WELCOME_TEXT,ASSET_PATHS,TOP_FRAMES,WORLD,QUESTIONS,STATIONS,CLASSROOM_DOOR,EMILIO_DOOR,SCOREBOARD,roomEntrance,MAP_LABELS,buildingEntrance,setClassroomBuilding,classroomLabel,LAYOUT_REVISION,ORGANIZATION_REVISION,FRAME_BOUNDS,OUTSIDE_RECTS,OUTSIDE_CIRCLES,FENCE_SEGMENTS,MURAL,ROOM_RECTS:ANGEL_ROOM_RECTS,ARCADE,THEATER,CHALLENGE_ACTORS,challengeActors,TEACHER_MISSIONS,nearbyTeacherMission,STUDENTS,TEACHERS,teachersInScene,UNIFORM_DAYS,STUDENT_FRAMES,schoolDay,setSchoolDay,refreshSchoolDay,studentUniformColumn,classmatesInScene,updateClassmates,createState,start,finishWelcome,openUniformGuide,closeUniformGuide,move,canStand,nearby,interact,answer,nextQuestion,cancelQuiz,trompoAction,leaveTrompo,tick,objective,snapshot};
 });

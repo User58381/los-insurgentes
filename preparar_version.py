@@ -16,11 +16,12 @@ assets={}
 for path in sorted(ROOT.rglob('*')):
     relative=path.relative_to(ROOT).as_posix()
     if not path.is_file() or relative.startswith(('.', 'tests/', 'tools/')):continue
+    if '/' in relative and not relative.startswith('assets/'):continue
     if relative in ('index.html','version.json','preparar_version.py'):continue
     if path.suffix.lower() not in ('.js','.css','.png','.jpg','.webp','.svg','.mp3','.ogg','.wav','.m4a','.html'):continue
     assets[relative]=hashlib.sha256(path.read_bytes()).hexdigest()[:20]
 source=json.dumps(assets,sort_keys=True)+normalized
-version='v16-'+hashlib.sha256(source.encode()).hexdigest()[:16]
+version='v17-'+hashlib.sha256(source.encode()).hexdigest()[:16]
 html=re.sub(r'data-version="[^"]+"','data-version="'+version+'"',html)
 html=re.sub(r'\?v=[A-Za-z0-9._-]+','?v='+version,html)
 index.write_text(html,encoding='utf-8')

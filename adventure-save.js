@@ -9,7 +9,7 @@
   function validate(game,characters,value){
     if(!value||value.format!==FORMAT||value.version!==1)throw new Error('El archivo no es una partida compatible.');
     if(!characters.find(game,value.playerId))throw new Error('El personaje de la partida no existe.');
-    const out={format:FORMAT,version:1,playerId:value.playerId,started:value.started===true,scene:value.scene==='classroom'?'classroom':'outside',
+    const out={format:FORMAT,version:1,playerId:value.playerId,started:value.started===true,scene:Object.hasOwn(game.WORLD,value.scene)?value.scene:'outside',
       position:{x:number(value.position?.x,'posición X',2000),y:number(value.position?.y,'posición Y',2000),facing:['up','down','left','right'].includes(value.position?.facing)?value.position.facing:'down'},
       points:Math.floor(number(value.points,'puntos')),goals:Math.floor(number(value.goals,'goles')),completed:{},won:value.won===true,
       day:value.day==='auto'?'auto':Number.isInteger(value.day)&&value.day>=1&&value.day<=5?value.day:'auto',challenges:{},quiz:null,
@@ -27,7 +27,7 @@
     const data=validate(game,characters,value);characters.select(game,state,data.playerId);
     state.scene=data.scene;
     if(game.canStand(data.scene,data.position.x,data.position.y)){Object.assign(state.player,data.position);}
-    else {state.player.x=data.scene==='classroom'?640:1034;state.player.y=data.scene==='classroom'?705:1174;}
+    else {state.player.x=data.scene==='outside'?1034:640;state.player.y=data.scene==='outside'?1174:705;}
     Object.assign(state,{points:data.points,goals:data.goals,completed:data.completed,won:data.won,started:data.started,challenges:data.challenges,quiz:data.quiz,unlocks:data.unlocks});
     game.setSchoolDay(state,data.day);return state;
   }
