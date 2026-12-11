@@ -13,7 +13,7 @@ const student = {
 };
 const settle = () => new Promise(setImmediate);
 
-function visit(tab, {version = 'v19', release, build = release || version, resume = async () => student, blocked = false} = {}) {
+function visit(tab, {version = 'v19', release, build = release || version, resume = async () => student, blocked = false, runtime = {}} = {}) {
   const events = {}, requests = [], joined = [];
   function element() {
     return {
@@ -52,6 +52,7 @@ function visit(tab, {version = 'v19', release, build = release || version, resum
       return {ok: !data.code, status: data.code ? 401 : 200, json: async () => data};
     }
   };
+  Object.assign(window, runtime);
   window.window = window;
   vm.runInNewContext(source, window);
   const room = window.SchoolSala;
@@ -154,4 +155,75 @@ test('sala: al cancelar, salir o bloquear el almacenamiento no queda un token re
   normal.ui.leave.events.click();
   assert.equal(tab.size, 0);
   assert(!normal.room.authenticated());
+});
+
+test('sala: mientras abre el WebSocket se ve al compañero por HTTPS y después se aplican movimientos compactos', async () => {
+  const online = [
+    {playerId: 'yo', displayName: 'Nube', characterId: 'prueba', group: '3A', room: 'outside'},
+    {playerId: 'otro', displayName: 'Sol', characterId: 's6b-01', group: '6B', room: 'outside'}
+  ];
+  const timers = new Map(), http = [], frames = [];
+  let socket, timerId = 0;
+  class DelayedSocket {
+    constructor(url) {
+      assert.equal(url, 'wss://game.test/fixture');
+      assert(!socket);
+      socket = this;
+      this.readyState = 0;
+    }
+    open() { this.readyState = 1; this.onopen(); }
+    send(message) { frames.push(JSON.parse(message)); }
+    reply(data) { this.onmessage({data: JSON.stringify({ok: true, ...data})}); }
+    close() { this.readyState = 3; }
+  }
+  const {room, ui, signIn} = visit(new Map(), {runtime: {
+    WebSocket: DelayedSocket,
+    setTimeout(fn, delay) { timers.set(++timerId, {fn, delay}); return timerId; },
+    clearTimeout(id) { timers.delete(id); },
+    async fetch(url, {body}) {
+      const {action} = JSON.parse(body);
+      http.push(action);
+      const result = action === 'join' ? {...student, transport: 'ws', online: online.slice(0,1)}
+        : {online, players: [{...online[1], x: 30, y: 100, dir: 'up', avatar: 'boy'}]};
+      return {ok: true, json: async () => result};
+    }
+  }});
+  function nextSync() {
+    const next = [...timers].find(([,timer]) => timer.delay === 0);
+    assert(next, 'se programa la sincronización sin esperar el canal');
+    timers.delete(next[0]);
+    return next[1].fn();
+  }
+  function positions() {
+    const players = [];
+    const ctx = {save(){}, restore(){}, beginPath(){}, ellipse(){}, fill(){}, stroke(){},
+      fillText(){}, roundRect(){}, measureText(){return {width: 30};}};
+    room.draw(ctx, 'outside', 0, true, (_, actor)=>players.push([actor.x, actor.y, actor.groupCode]));
+    return players;
+  }
+  await signIn();
+  await nextSync();
+  assert.equal(socket.readyState, 0);
+  assert.deepEqual(http, ['join','sync']);
+  assert.deepEqual(positions(), [[30,100,'6B']]);
+  assert.match(ui.location.textContent, /2 aquí de 2 en línea/);
+  socket.open();
+  const sync = nextSync();
+  assert.equal(frames[0].compact, 1);
+  socket.reply({online, moves: [[1,45,110,'right','boy',0]]});
+  await sync;
+  assert.deepEqual(positions(), [[45,110,'6B']]);
+  room.wake();
+  const delta = nextSync();
+  socket.reply({moves: [[1,60,110,'right','boy',0]]});
+  await delta;
+  assert.deepEqual(positions(), [[60,110,'6B']]);
+  assert(room.activeCharacters().has('s6b-01'));
+  assert.match(ui.location.textContent, /2 aquí de 2 en línea/);
+  ui.leave.events.click();
+  assert.equal(socket.readyState, 3);
+  assert.equal(timers.size, 0);
+  assert.deepEqual(http, ['join','sync','leave']);
+  assert.equal(room.activeCharacters().size, 0);
+  assert.deepEqual(positions(), []);
 });

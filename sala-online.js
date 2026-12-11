@@ -11,17 +11,31 @@
     const socket = channel;
     channel = null;
     if (socket) {
+      clearTimeout(socket.openTimer);
       socket.fail?.();
+      socket.onopen = socket.onclose = socket.onerror = null;
       try { socket.close(1000); } catch { /* Already closed. */ }
     }
   }
+  function openChannel(owner) {
+    const url = new URL(endpoint(), location.href);
+    if (url.protocol !== 'https:') throw Error('Se requiere una conexión segura.');
+    url.protocol = 'wss:';
+    const socket = channel = new WebSocket(url.href);
+    // HTTPS keeps the player visible throughout a slow WebSocket handshake.
+    const failed = () => {
+      if (channel !== socket) return;
+      disconnect();
+      nextSocket=Date.now()+45000;
+    };
+    socket.openTimer = setTimeout(failed,25000);
+    socket.onerror = socket.onclose = failed;
+    socket.onopen = () => {
+      clearTimeout(socket.openTimer);
+      if (channel===socket && session===owner) schedule(0);
+    };
+  }
   function exchange(body) {
-    if (!channel || channel.readyState > 1) {
-      const url = new URL(endpoint(), location.href);
-      if (url.protocol !== 'https:') throw Error('Se requiere una conexión segura.');
-      url.protocol = 'wss:';
-      channel = new WebSocket(url.href);
-    }
     const socket = channel;
     return new Promise((resolve,reject) => {
       function finish(error, data) {
@@ -47,16 +61,16 @@
           else finish(Object.assign(new Error('No se pudo sincronizar.'),{code:data?.code}));
         } catch { socket.fail?.(); }
       };
-      const send = () => {
-        try { socket.send(JSON.stringify(body)); } catch { socket.fail?.(); }
-      };
-      if (socket.readyState === 1) send(); else socket.onopen = send;
+      try { socket.send(JSON.stringify(body)); } catch { socket.fail?.(); }
     });
   }
   async function movement(body) {
     const owner=session;
     if (owner?.live && window.WebSocket && Date.now() >= nextSocket) {
-      try { return await exchange({...body,compact:1}); }
+      try {
+        if (!channel || channel.readyState > 1) openChannel(owner);
+        if (channel.readyState === 1) return await exchange({...body,compact:1});
+      }
       catch (error) {
         if (session !== owner) throw error;
         disconnect();
@@ -81,7 +95,7 @@
 
   // Transfer only across an updater-initiated navigation in this tab.
   function updateKey() {
-    return 'insurgentes:sala-update:' + new URL('.', location.href).pathname;
+    return 'insurgentes:sala-update:' + new URL('.', location.href).pathname + ':' + endpoint();
   }
 
   function releaseVersion() {
@@ -109,6 +123,9 @@
 
   function consumeUpdate() {
     try {
+      // Before v20 this key was shared by all servers on the same game path.
+      // A change of provider always requires a new login.
+      sessionStorage.removeItem('insurgentes:sala-update:' + new URL('.', location.href).pathname);
       const key = updateKey(), raw = sessionStorage.getItem(key);
       if (!raw) return null;
       sessionStorage.removeItem(key);
@@ -314,7 +331,8 @@
       sidebarPeople.replaceChildren(); ui.roster.replaceChildren();
       ui.identity.textContent = ''; ui.location.textContent = ''; return;
     }
-    ui.identity.textContent = (online.get(session.playerId)?.label || session.name) + ' · ' + groups[session.group];
+    const mode = session.live && fresh && channel?.readyState === 1 ? ' · En vivo' : '';
+    ui.identity.textContent = (online.get(session.playerId)?.label || session.name) + ' · ' + groups[session.group] + mode;
     sidebarLabel.textContent = fresh ? 'En línea · ' + online.size : 'Reconectando…';
     ui.location.textContent = fresh ? (rooms[here] || 'Escuela') + ' · ' + hereCount + ' aquí de ' + online.size + ' en línea' : 'Buscando conexión…';
     ui.greet.disabled = !fresh || nextGreeting > Date.now();
