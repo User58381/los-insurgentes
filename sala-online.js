@@ -110,6 +110,7 @@
   let joining = false, joinAttempt = 0, retryDelay = 0;
   let resuming = false, updateDeadline = 0;
   let online = new Map(), rosterKey = '', personal = null, noticeUntil = 0, lastRoom = '';
+  let lastRoster = null, lastPanel = null;
   let sidebar, sidebarLabel, sidebarPeople, sidebarNotice;
   let connectionText = '', lastResponse = 0;
 
@@ -231,7 +232,16 @@
     noticeUntil = Date.now() + 6000;
   }
 
+  function clearOnline() {
+    online.clear();
+    lastRoster = lastPanel = null;
+  }
+
   function applyOnline(list, announceChanges) {
+    // Compact WebSocket frames reuse the roster object until a member changes.
+    // Movement still goes through updatePeers on every frame.
+    if (list && list === lastRoster) return;
+    lastRoster = list;
     const next = new Map();
     for (const item of Array.isArray(list) ? list : []) {
       if (!item || typeof item.playerId !== 'string' || !Object.hasOwn(groups, item.group)) continue;
@@ -298,7 +308,7 @@
     const signedIn = Boolean(session);
     session = null;
     disconnect(); nextSocket=socketRetry=wsDue=httpDue=0; inActivity=false; classmates=[]; present=new Set();
-    online.clear();
+    clearOnline();
     personal = null;
     rosterKey = '';
     if (sidebarNotice) sidebarNotice.textContent = '';
@@ -346,9 +356,6 @@
     lastRoom = here;
     sidebar.hidden = !joined || !hooks.isPlaying();
     const fresh = joined && !retryDelay;
-    const rows = Array.from(online.values()).map(member => member.playerId === session.playerId ? {...member, room: here} : member);
-    rows.sort((a, b) => Number(b.room === here) - Number(a.room === here) || a.name.localeCompare(b.name, 'es'));
-    const hereCount = rows.filter(item => item.room === here).length;
     ui.hudButton.textContent = joined ? (fresh ? 'Sala · ' + online.size : 'Sala · …') : 'Sala';
     ui.hudButton.setAttribute('aria-label', 'Abrir sala de alumnos');
     if (!joined) {
@@ -359,8 +366,13 @@
       ' · Conexión lenta · cada ' + Math.ceil(httpPeriod() / 1000) + ' s';
     ui.identity.textContent = (online.get(session.playerId)?.label || session.name) + ' · ' + groups[session.group] + mode;
     sidebarLabel.textContent = fresh ? 'En línea · ' + online.size : 'Reconectando…';
-    ui.location.textContent = fresh ? (rooms[here] || 'Escuela') + ' · ' + hereCount + ' aquí de ' + online.size + ' en línea' : 'Buscando conexión…';
     ui.greet.disabled = !fresh || nextGreeting > Date.now();
+    if (lastPanel?.members === online && lastPanel.here === here && lastPanel.fresh === fresh) return;
+    lastPanel = {members:online, here, fresh};
+    const rows = Array.from(online.values()).map(member => member.playerId === session.playerId ? {...member, room: here} : member);
+    rows.sort((a, b) => Number(b.room === here) - Number(a.room === here) || a.name.localeCompare(b.name, 'es'));
+    const hereCount = rows.filter(item => item.room === here).length;
+    ui.location.textContent = fresh ? (rooms[here] || 'Escuela') + ' · ' + hereCount + ' aquí de ' + online.size + ' en línea' : 'Buscando conexión…';
     const key = JSON.stringify([fresh, here, rows]);
     if (key !== rosterKey) {
       rosterKey = key;
@@ -507,7 +519,7 @@
       }
       retryDelay = Math.min(15000, retryDelay ? retryDelay * 2 : 3000);
       updateTotals({'3A': null, '6B': null}, {'3A': null, '6B': null});
-      if (Date.now() - lastResponse > 35000) { peers.clear(); online.clear(); present=new Set([session?.characterId].filter(Boolean)); }
+      if (Date.now() - lastResponse > 35000) { peers.clear(); clearOnline(); present=new Set([session?.characterId].filter(Boolean)); }
       connectionText = 'Reconectando con la sala…';
     } finally {
       requestInFlight = false;
@@ -637,7 +649,7 @@
     document.addEventListener('visibilitychange', () => {
       clearTimeout(timer);
       if (!document.hidden) {
-        if (Date.now() - lastResponse > 35000) { peers.clear(); online.clear(); present=new Set([session?.characterId].filter(Boolean)); updatePanel(); }
+        if (Date.now() - lastResponse > 35000) { peers.clear(); clearOnline(); present=new Set([session?.characterId].filter(Boolean)); updatePanel(); }
         if (session) schedule(0);
 
       }
@@ -648,7 +660,7 @@
     });
     window.addEventListener('offline', () => {
       if (!session) return;
-      retryDelay = 3000; peers.clear(); online.clear();
+      retryDelay = 3000; peers.clear(); clearOnline();
       updateTotals({'3A': null, '6B': null}, {'3A': null, '6B': null});
       connectionText = 'Reconectando con la sala…'; updatePanel();
     });

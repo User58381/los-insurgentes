@@ -1,5 +1,5 @@
 {
-  "version": "v21-b4b07b6e9162b258",
+  "version": "v22-bc933cc389fcc1d4",
   "assets": {
     "Pacman_Educativo_Web.html": "50d94181dff87ea1e2e1",
     "adventure-save.js": "fc76fc7b3fa450534c0d",
@@ -45,9 +45,9 @@
     "hide-seek-engine.js": "d220688a109c373ce15e",
     "hide-seek-ui.js": "f62128b3ec397fb168ed",
     "hide-seek.css": "02c03470980d4527eb02",
-    "juego-puntos.js": "22b65e635d563f239668",
+    "juego-puntos.js": "7aafaabf1f6462d2c749",
     "keyboard.js": "82d437e74ec233067767",
-    "missions-engine.js": "ecd903cb5ce2f9bdb930",
+    "missions-engine.js": "02ab2adc60fa399f8169",
     "missions-ui.js": "7c0583b0211412ef7bf6",
     "mundo-online.js": "978a12171ae6758904a8",
     "pacman-engine.js": "33cf59db54996cf900fb",
@@ -55,7 +55,7 @@
     "playground-engine.js": "b385c9fbf2c1936365bb",
     "playground-ui.js": "d7e85302375ce1ed7b8c",
     "sala-online.css": "dcb06cafc65974b3bbcb",
-    "sala-online.js": "99ce386a9ea1d7045dc6",
+    "sala-online.js": "e94d854203a67d6ba5b3",
     "school-editor.js": "905bd8d5f80fdea6f16a",
     "school-settings.js": "78cd2631ac1094ff3ed3",
     "style.css": "1740991ba1cda9318f33",
@@ -64,6 +64,6 @@
     "theater-ui.js": "d9f610abf5eb7b86bb43",
     "update-runtime.js": "8bbe5f98167b661b575d",
     "weather.css": "e7967937380a58414477",
-    "weather.js": "13222d3ee89b6078e0b2"
+    "weather.js": "aec5e2c2da21180e7f65"
   }
 }

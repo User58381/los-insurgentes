@@ -4,6 +4,17 @@
   // Only gameplay completion callbacks enqueue award keys. The server decides the
   // amount and whether a student's milestone has already been credited.
   const pending = new Map();
+  // Only these award families are one-time milestones under the current rules.
+  // Acknowledgements live in this tab only. Every spin win remains independent.
+  const milestones = /^(?:quiz:|challenge:|pacman:|theater:)/;
+  const confirmed = new Map();
+  function alreadyQueued(owner, key) {
+    if (confirmed.get(owner)?.has(key)) return true;
+    for (const item of pending.values()) {
+      if (item.profile === owner && item.key === key) return true;
+    }
+    return false;
+  }
   let profile, timer, sending = false, retryDelay = 1000, database;
   const table = 'pending';
   function openDatabase() {
@@ -46,6 +57,11 @@
         if (!item || !profile) break;
         try {
           await window.SchoolSala.submitScore(item.key, item.eventId);
+          // The active profile may have changed while the request was in flight.
+          if (milestones.test(item.key)) {
+            if (!confirmed.has(item.profile)) confirmed.set(item.profile, new Set());
+            confirmed.get(item.profile).add(item.key);
+          }
         } catch (error) {
           if (error.code !== 'invalid_request') {
             delay = retryDelay;
@@ -66,6 +82,8 @@
 
   async function record(key) {
     if (!profile) return;
+    // Leave an existing pending event intact, including its UUID and retry timer.
+    if (milestones.test(key) && alreadyQueued(profile, key)) return;
     const item = {profile, key, eventId: crypto.randomUUID()};
     const current = {...item, ready: false};
     pending.set(item.eventId, current);

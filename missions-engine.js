@@ -41,7 +41,7 @@
   const clone=value=>JSON.parse(JSON.stringify(value)),clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
   function uniformCards(game){
     const pairs=[[1,1],[2,2],[2,4],[3,1],[4,4],[5,2],[1,3],[5,5]];
-    if(game.UNIFORM_DAYS[4].alternate)pairs[7]=[4,2];
+    if(game.UNIFORM_DAYS[2].alternate||game.UNIFORM_DAYS[4].alternate)pairs[7]=[4,2];
     return pairs.map(([day,shownDay])=>{
       const expected=game.UNIFORM_DAYS[day],shown=game.UNIFORM_DAYS[shownDay];
       const valid=shown.column===expected.column||shown.column===expected.alternate?.column;

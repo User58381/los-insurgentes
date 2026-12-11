@@ -38,8 +38,8 @@ test('dibujo: movimiento analógico normalizado, límites y entrada de tiempo in
  const a=drawing(),b=drawing();M.tick(a,.05,{x:1});M.tick(b,.05,{x:1,y:1});assert(Math.abs(Math.hypot(b.cursor.x-360,b.cursor.y-185)-(a.cursor.x-360))<.00001);
  for(let i=0;i<200;i++)M.tick(a,.05,{x:1,y:-1});assert(a.cursor.x<=710&&a.cursor.y>=10);const old=a.remaining;M.tick(a,-1,{x:1});assert.equal(a.remaining,old);
 });
-test('uniforme: martes y jueves usan blanco y cuadros según la guía actualizada',()=>{
- assert.equal(G.UNIFORM_DAYS[2].column,2);assert.equal(G.UNIFORM_DAYS[4].column,2);
+test('uniforme: blanco y cuadros sigue permitido el martes deportivo y el jueves de 3.º A',()=>{
+ assert.equal(G.UNIFORM_DAYS[2].column,6);assert.equal(G.UNIFORM_DAYS[2].alternate.column,2);assert.equal(G.UNIFORM_DAYS[4].column,2);
  const cards=M.uniformCards(G);assert.equal(new Set(cards.map(c=>c.day)).size,5);assert(cards.some(c=>c.answer===0));assert(cards.some(c=>c.answer===1));
  assert.equal(cards.find(c=>c.day===2&&c.shownDay===2).answer,0);assert.equal(cards.find(c=>c.day===2&&c.shownDay===4).answer,0);assert.equal(cards.find(c=>c.day===1&&c.shownDay===3).answer,1);assert.equal(cards.find(c=>c.day===5&&c.shownDay===2).answer,1);
  for(const card of cards)assert.deepEqual(card.options,['Verdadero','Falso']);
@@ -79,4 +79,13 @@ test('Angélica acepta ambas opciones del jueves de 6.º B y distingue el martes
  assert.equal(cards.find(c=>c.day===4&&c.shownDay===2).answer,0);
  assert.equal(cards.find(c=>c.day===2&&c.shownDay===4).answer,1);
  assert.equal(cards.length,M.uniformCards(G).length);
+});
+
+test('el martes de 3.º A acepta ambos uniformes y el jueves sigue siendo de blanco y cuadros',()=>{
+ const cards=M.uniformCards(G);
+ const answer=(day,shownDay)=>cards.find(c=>c.day===day&&c.shownDay===shownDay).answer;
+ assert.equal(answer(2,2),0);
+ assert.equal(answer(2,4),0);
+ assert.equal(answer(4,2),1);
+ assert.equal(answer(4,4),0);
 });

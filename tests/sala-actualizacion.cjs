@@ -214,10 +214,12 @@ test('sala: mientras abre el WebSocket se ve al compañero por HTTPS y después 
   await sync;
   assert.deepEqual(positions(), [[45,110,'6B']]);
   room.wake();
+  const currentRoster = room.activeCharacters();
   const delta = nextSync();
   socket.reply({moves: [[1,60,110,'right','boy',0]]});
   await delta;
   assert.deepEqual(positions(), [[60,110,'6B']]);
+  assert.equal(room.activeCharacters(), currentRoster, 'los movimientos reutilizan la lista confirmada');
   assert(room.activeCharacters().has('s6b-01'));
   assert.match(ui.location.textContent, /2 aquí de 2 en línea/);
   ui.leave.events.click();
@@ -239,7 +241,11 @@ test('58 en línea: la cadencia usa el total, limita ráfagas y descansa en acti
     constructor() { socket = this; this.readyState = 0; }
     send() {
       messages.push(now);
-      this.onmessage({data:JSON.stringify({ok:true,online,players})});
+      const changed = messages.length === 3;
+      this.onmessage({data:JSON.stringify({ok:true,
+        ...(messages.length === 1 ? {online} : changed ? {online:online.map(p=>p.playerId==='p1'?{...p,room:'outside'}:p)} : {}),
+        moves:[[1,70+messages.length,10,'up','boy',0]]
+      })});
     }
     close() { this.readyState = 3; }
   }
@@ -269,9 +275,14 @@ test('58 en línea: la cadencia usa el total, limita ráfagas y descansa en acti
   socket.readyState = 1;
   socket.onopen();
   await advance(0);
+  const roster=room.activeCharacters();
+  assert.match(ui.location.textContent,/58 en línea/);
   await advance(800);
+  assert.equal(room.activeCharacters(),roster);
   room.wake();
   await advance(0);
+  assert.notEqual(room.activeCharacters(),roster);
+  assert.match(ui.location.textContent,/3 aquí de 58 en línea/);
   for (let i=0; i<8; i++) room.wake();
   await advance(800);
   playing = false;

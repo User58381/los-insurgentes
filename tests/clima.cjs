@@ -12,7 +12,30 @@ test('consulta correcta, caída de red, caché y recuperación conservan etiquet
 test('respuesta HTTP inválida no elimina último dato válido',async()=>{const store=memory();let valid=true;const c=W.createController({storage:store,fetch:async()=>({ok:valid,status:500,json:async()=>data(10)}),now:()=>10000});await c.refresh();valid=false;await c.refresh();assert.equal(c.snapshot().data.temperature,10);assert.equal(c.snapshot().source,'cached');});
 test('timeout aborta y permite reintentar sin consulta duplicada',async()=>{let release;const c=W.createController({fetch:(_u,{signal})=>new Promise((resolve,reject)=>{release=resolve;signal.addEventListener('abort',()=>reject(Error('timeout')));}),timeout:5});const first=c.refresh();assert.equal(await c.refresh(),false);assert.equal(await first,false);assert(!c.snapshot().busy);assert(c.snapshot().failed);});
 test('demostración no contamina caché real y se puede volver a la consulta real',async()=>{const store=memory(),c=W.createController({storage:store,fetch:async()=>({ok:true,json:async()=>data(25,0)}),now:()=>1000});await c.refresh();c.setDemo('snow');assert.equal(c.snapshot().source,'demo');assert.equal(c.snapshot().data.temperature,0);assert(c.isWinter());c.setDemo(null);assert.equal(c.snapshot().data.temperature,25);assert(!c.isWinter());const restored=W.createController({storage:store,now:()=>1000});assert.equal(restored.snapshot().data.temperature,25);});
-test('EF configurable y persistente sin fijar martes para todos',()=>{const store=memory(),c=W.createController({storage:store});assert.equal(c.snapshot().settings.peDay,0);assert.equal(c.uniformColumn({style:'girl'},2,3),3);c.setSettings({peDay:3});assert.equal(c.uniformColumn({style:'girl'},3,5),7);assert.equal(c.uniformColumn({style:'boy'},3,4),6);assert.equal(c.uniformColumn({style:'boy'},2,2),2);assert.equal(W.createController({storage:store}).snapshot().settings.peDay,3);});
+test('el martes de 3.º A y el jueves de 6.º B tienen opciones independientes y conservan los ajustes previos del clima',()=>{
+ const store=memory();
+ store.setItem('insurgentes-weather-settings-v15',JSON.stringify({peDay:4,regular6B:true,threshold:16}));
+ const c=W.createController({storage:store});
+ assert.deepEqual(c.snapshot().settings,{regular3A:false,regular6B:true,threshold:16,uniform:'auto'});
+ const previous=global.SchoolWeather;
+ try{
+  global.SchoolWeather=c;
+  const columns=(groupCode,day)=>['boy','girl'].map(style=>C.frame(G,{kind:'student',groupCode,style},day).column);
+  assert.deepEqual(columns('3A',2),[6,7]);
+  assert.deepEqual(columns('3A',4),[2,3]);
+  assert.deepEqual(columns('6B',4),[2,3]);
+  c.setSettings({regular3A:true,regular6B:false});
+  assert.deepEqual(columns('3A',2),[2,3]);
+  assert.deepEqual(columns('6B',2),[2,3]);
+  assert.deepEqual(columns('6B',4),[6,7]);
+  const restored=W.createController({storage:store});
+  assert.deepEqual(restored.snapshot().settings,c.snapshot().settings);
+  assert.equal(C.frame(G,{kind:'student',groupCode:'3A',style:'girl'},2,'down',{ignoreWeather:true}).column,7);
+  c.setShared(W.normalize(data(16,45),1000),true);
+  assert.deepEqual(columns('3A',2),[4,5]);
+  assert.deepEqual(columns('6B',4),[4,5]);
+ }finally{global.SchoolWeather=previous;}
+});
 test('todas las direcciones de alumnos admiten invierno, profesores conservan su atlas; guía ignora el clima',()=>{const old=global.SchoolWeather;try{global.SchoolWeather={isWinter:()=>true,uniformColumn:(a,d,c)=>c};for(const actor of C.selectable(G))for(const direction of ['down','left','right','up']){const f=C.frame(G,actor,1,direction);assert(f.rect.every(Number.isFinite));if(actor.kind==='student'){assert(f.winter);assert.equal(f.column,actor.style==='girl'?5:4);assert(!C.frame(G,actor,1,direction,{ignoreWeather:true}).winter);}else assert(!f.winter);}}finally{global.SchoolWeather=old;}});
 
 test('la temperatura visible conserva el decimal para entender el umbral de invierno',()=>{assert.equal(W.formatTemperature(18.1),'18.1 °C');assert.equal(W.formatTemperature(18),'18.0 °C');assert.equal(W.formatTemperature(null),'— °C');assert(!W.winter({temperature:18.1},W.DEFAULTS));});
@@ -52,7 +75,7 @@ test('horarios independientes para el alumno, los jugadores en línea y los NPC 
  const old=global.SchoolWeather,week=G.uniformDays('6B'),monday=week[1];
  try{
    assert.deepEqual(Object.values(week).map(day=>day.column),[0,2,4,6,4]);
-   assert.deepEqual(Object.values(G.uniformDays('3A')).map(day=>day.column),[0,2,4,2,4]);
+   assert.deepEqual(Object.values(G.uniformDays('3A')).map(day=>day.column),[0,6,4,2,4]);
    assert.notEqual(week[1],G.uniformDays('3A')[1]);
    week[1]={...monday,uniform:'Educación Física',column:6};
    const state=G.createState(),weather=W.createController({storage:memory()});
@@ -83,11 +106,11 @@ test('6.º B sigue su horario de lunes a viernes, con dos opciones de jueves y e
    const actors=[state.player,peer,sixth,third];
    const columns=day=>actors.map(actor=>C.frame(G,actor,day).column);
    const week=()=>[1,2,3,4,5].map(columns);
-   const regular=[[1,0,1,0],[3,2,3,2],[5,4,5,4],[7,6,7,2],[5,4,5,4]];
+   const regular=[[1,0,1,0],[3,2,3,6],[5,4,5,4],[7,6,7,2],[5,4,5,4]];
    weather.setShared(W.normalize(data(22,0),1000),true);
    assert.deepEqual(week(),regular);
-   weather.setSettings({peDay:2});
-   assert.deepEqual(columns(2),[3,2,3,6]);
+   weather.setSettings({regular3A:true});
+   assert.deepEqual(columns(2),[3,2,3,2]);
    assert.deepEqual(columns(4),[7,6,7,2]);
    weather.setSettings({regular6B:true});
    assert.deepEqual(columns(4),[3,2,3,2]);
@@ -102,7 +125,7 @@ test('6.º B sigue su horario de lunes a viernes, con dos opciones de jueves y e
    }
    weather.setShared(W.normalize(data(19,0),3000),true);
    assert.deepEqual(columns(4),[3,2,3,2]);
-   weather.setSettings({regular6B:false,peDay:0});
+   weather.setSettings({regular6B:false,regular3A:false});
    assert.deepEqual(week(),regular);
  }finally{global.SchoolWeather=old;}
 });

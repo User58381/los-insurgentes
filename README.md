@@ -1,4 +1,4 @@
-# Los Insurgentes · La aventura del saber — v21
+# Los Insurgentes · La aventura del saber — v22
 
 ## Sala en línea de 3.º A y 6.º B
 
@@ -8,7 +8,14 @@ El cartel de la explanada y el pizarrón de Emilio muestran los puntos que los a
 
 La puerta entre 1.º B y 5.º A lleva al salón de Emilio. El menú de clima permite probar la lluvia, la tormenta y la neblina del patio.
 
-Cada grupo tiene su propio horario de lunes a viernes. La función `configureUniforms` de `weather.js` aplica el cartel de 6.º B sobre el horario base de `engine.js`. 6.º B lleva gala el lunes, blanco y cuadros el martes y polo roja con mezclilla el miércoles y el viernes. El jueves se muestra Educación Física de inicio. En **Mapa → Clima y uniforme de invierno → Jueves · 6.º B** se puede ver la alternativa de blanco y cuadros. La elección es local. El reto de la maestra Angélica acepta ambas opciones de 6.º B. El horario de 3.º A se conserva por separado. En automático, a 18 °C o menos ambos grupos pasan al uniforme de invierno, salvo que se ajuste el umbral.
+En **Mapa → Clima y uniforme de invierno**, el martes de 3.º A y el jueves de 6.º B ofrecen dos opciones. El juego muestra Educación Física al inicio. Se puede elegir blanco y cuadros de manera independiente para cada grupo en ese dispositivo. La función `configureUniforms` de `weather.js` aplica ambos horarios sobre la semana de `engine.js`. El reto de uniformes acepta las dos respuestas en el día correspondiente. En automático, los dos grupos pasan a invierno a 18 °C o menos, salvo que se ajuste el umbral.
+
+## Cómo se conserva la partida
+
+- El servidor guarda los puntos confirmados y qué premios recibió cada alumno. Al volver con el mismo ID, incluso desde otro celular, se recuperan el puntaje personal y el marcador de los grupos. Los premios de una sola ocasión se acreditan una vez por perfil. Las victorias del trompo y los goles pueden repetirse.
+- El navegador separa la aventura por perfil. Guarda la ubicación, las estrellas, las preguntas de las estaciones, los retos y los récords. Para cambiar de equipo, en **Mapa → Tu partida** usa **Guardar copia completa**. En el destino, entra con el mismo ID y usa **Restaurar copia**. Conserva la copia en privado. Restaurar no suma premios otra vez.
+- Si falla el envío de un premio, se reintenta con el mismo identificador. Cuando se permite el almacenamiento local, la cola persiste en IndexedDB. Antes de borrar los datos o cambiar de navegador conviene recuperar la conexión en el equipo original y comprobar los puntos. La copia de la aventura no incluye los envíos pendientes.
+- La pestaña recuerda qué hitos de una sola ocasión confirmó durante la sesión de cada alumno. Si se repiten, evita nuevas solicitudes. El servidor sigue comprobando la identidad y las reglas de los premios.
 
 ## Novedades de v16
 
@@ -29,9 +36,7 @@ Cada grupo tiene su propio horario de lunes a viernes. La función `configureUni
   Aplicado a alumnos, jugador, selector, trompo, teatro y retos. El personal
   conserva su ropa. Las tarjetas didácticas muestran el uniforme del día que
   preguntan, aunque el clima actual sea frío.
-- **Horario actualizado:** lunes gala; martes/jueves blanco y cuadros;
-  miércoles/viernes polo roja y mezclilla. Educación Física tiene su propio
-  día configurable según el grupo. La guía visual suministrada está incluida.
+- Ambos grupos llevan gala el lunes y polo roja con mezclilla el miércoles y viernes. El martes de 6.º B y el jueves de 3.º A corresponden a blanco y cuadros.
 - **Personajes:** 44 disponibles, búsqueda por nombre, filtros, vista previa,
   selección táctil con botón claro y confirmación directa con Enter/A.
 - **Controles:** presets habitual/J-K-P, teclas configurables para acción,
