@@ -63,6 +63,15 @@ async function run() {
     await page.waitForFunction(()=>SchoolSala.authenticated());
     if(await page.locator('#welcome-dialog').isVisible()){
       await scan('Bienvenida',['#director-name','#director-message','#welcome-continue','#welcome-uniform']);
+      await page.locator('#welcome-uniform').tap();
+      await page.waitForFunction(()=>document.querySelector('#uniform-poster-sixth').naturalWidth>0);
+      assert(await page.locator('#uniform-poster').isHidden());
+      assert(await page.locator('#uniform-poster-sixth').isVisible());
+      for(const [width,height] of sizes){
+        await page.setViewportSize({width,height});
+        assert(await page.locator('#uniform-dialog').evaluate(el=>el.clientWidth+1>=el.scrollWidth));
+      }
+      await page.locator('#uniform-return').tap();
       await page.locator('#welcome-continue').tap();
     }
     await page.waitForFunction(()=>!document.querySelector('#start-screen').offsetWidth && !document.querySelector('#sala-sidebar').hidden);

@@ -13,7 +13,7 @@ const student = {
 };
 const settle = () => new Promise(setImmediate);
 
-function visit(tab, {version = 'v19', release, build = release || version, resume = async () => student, blocked = false, runtime = {}} = {}) {
+function visit(tab, {version = 'v19', release, build = release || version, resume = async () => student, blocked = false, playing = () => true, runtime = {}} = {}) {
   const events = {}, requests = [], joined = [];
   function element() {
     return {
@@ -57,7 +57,7 @@ function visit(tab, {version = 'v19', release, build = release || version, resum
   vm.runInNewContext(source, window);
   const room = window.SchoolSala;
   room.init({
-    position: () => ({room: 'outside'}), isPlaying: () => true, onModalChange() {},
+    position: () => ({room: 'outside'}), isPlaying: playing, onModalChange() {},
     notify() {}, onLeft() {}, onJoined(key, restored, profile) { joined.push({key, restored, profile}); }
   });
   async function signIn() {
@@ -226,4 +226,63 @@ test('sala: mientras abre el WebSocket se ve al compañero por HTTPS y después 
   assert.deepEqual(http, ['join','sync','leave']);
   assert.equal(room.activeCharacters().size, 0);
   assert.deepEqual(positions(), []);
+});
+
+test('58 en línea: la cadencia usa el total, limita ráfagas y descansa en actividades', async () => {
+  let now = 0, nextId = 0, socket, playing = true;
+  const timers = new Map(), messages = [];
+  const online = [student, ...Array.from({length:57}, (_,n) => ({
+    playerId:'p'+n, displayName:'Sol'+n, group:n<26?'3A':'6B', room:n?'classroom6b':'outside'
+  }))];
+  const players = [{...online[1], x:70, y:10, dir:'up'}];
+  class Channel {
+    constructor() { socket = this; this.readyState = 0; }
+    send() {
+      messages.push(now);
+      this.onmessage({data:JSON.stringify({ok:true,online,players})});
+    }
+    close() { this.readyState = 3; }
+  }
+  const {room,signIn,ui} = visit(new Map(), {playing:()=>playing, runtime:{
+    WebSocket:Channel, performance:{now:()=>now},
+    setTimeout(fn, delay) { timers.set(++nextId,{fn,delay});return nextId; },
+    clearTimeout(id) { timers.delete(id); },
+    async fetch(url, {body}) {
+      const value = JSON.parse(body).action === 'join' ? {...student, transport:'ws',online} : {online,players};
+      return {ok:true,json:async()=>value};
+    }
+  }});
+  async function advance(ms) {
+    const next = [...timers].find(([,t])=>t.fn.name==='sync');
+    assert(next);
+    assert.equal(next[1].delay,ms);
+    timers.delete(next[0]);
+    now += ms;
+    await next[1].fn();
+  }
+  await signIn();
+  await advance(0);
+  // HTTPS remains usable during a blocked handshake. Reopening the dialog
+  // cannot turn each tap into another HTTP request.
+  room.open(); room.open(); ui.close.events.click();
+  await advance(14500);
+  socket.readyState = 1;
+  socket.onopen();
+  await advance(0);
+  await advance(800);
+  room.wake();
+  await advance(0);
+  for (let i=0; i<8; i++) room.wake();
+  await advance(800);
+  playing = false;
+  room.refreshSidebar();
+  await advance(800);
+  await advance(4500);
+  playing = true;
+  room.refreshSidebar();
+  await advance(0);
+  assert.equal(messages.length,7);
+  assert.equal(58 * 3600000 / 800 / 20, 13050);
+  ui.leave.events.click();
+  assert.equal(timers.size,0);
 });

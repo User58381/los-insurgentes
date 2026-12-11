@@ -1,6 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
 const W=require('../weather.js'),G=require('../engine.js'),C=require('../characters.js');
+W.configureUniforms(G);
 const memory=()=>{const m=new Map();return {getItem:k=>m.get(k)||null,setItem:(k,v)=>m.set(k,v)};};
 const data=(temperature=15,code=63)=>({current:{temperature_2m:temperature,apparent_temperature:temperature-2,weather_code:code,precipitation:code===63?2:0,cloud_cover:code===0?0:90,is_day:1,time:'2026-11-10T12:00'}});
 test('WMO: lluvia, llovizna helada, nieve, tormenta, nubes y niebla',()=>{for(const c of [51,55,56,57,61,63,65,66,67,80,81,82])assert.equal(W.condition(c).id,'rain');for(const c of [71,73,75,77,85,86])assert.equal(W.condition(c).id,'snow');for(const c of [95,96,99])assert.equal(W.condition(c).id,'storm');assert.equal(W.condition(45).id,'fog');assert.equal(W.condition(0,0,95).id,'cloudy');assert.equal(W.condition(2).id,'partly');assert.equal(W.condition(0).id,'clear');});
@@ -50,7 +51,8 @@ test('neblina y lluvia sólo en exteriores, intensidad y movimiento reducido',()
 test('horarios independientes para el alumno, los jugadores en línea y los NPC con prioridad de invierno',()=>{
  const old=global.SchoolWeather,week=G.uniformDays('6B'),monday=week[1];
  try{
-   assert.deepEqual(week,G.uniformDays('3A'));
+   assert.deepEqual(Object.values(week).map(day=>day.column),[0,2,4,6,4]);
+   assert.deepEqual(Object.values(G.uniformDays('3A')).map(day=>day.column),[0,2,4,2,4]);
    assert.notEqual(week[1],G.uniformDays('3A')[1]);
    week[1]={...monday,uniform:'Educación Física',column:6};
    const state=G.createState(),weather=W.createController({storage:memory()});
@@ -67,4 +69,40 @@ test('horarios independientes para el alumno, los jugadores en línea y los NPC 
    weather.setSettings({uniform:'daily'});
    assert.deepEqual(columns(),[7,1,0,6]);
  }finally{week[1]=monday;global.SchoolWeather=old;}
+});
+
+test('6.º B sigue su horario de lunes a viernes, con dos opciones de jueves y el mismo frío que 3.º A',()=>{
+ const old=global.SchoolWeather,store=memory();
+ try{
+   const weather=global.SchoolWeather=W.createController({storage:store});
+   const state=G.createState();
+   C.selectStudent(G,state,{group:'6B',avatar:'girl',displayName:'Nube'});
+   const peer={kind:'student',style:'boy',groupCode:'6B'};
+   const npcs=G.classmatesInScene(state,[{id:'s6b-01',style:'girl'}],5);
+   const sixth=npcs.find(a=>a.groupCode==='6B'),third=npcs.find(a=>a.groupCode==='3A'&&a.style==='boy');
+   const actors=[state.player,peer,sixth,third];
+   const columns=day=>actors.map(actor=>C.frame(G,actor,day).column);
+   const week=()=>[1,2,3,4,5].map(columns);
+   const regular=[[1,0,1,0],[3,2,3,2],[5,4,5,4],[7,6,7,2],[5,4,5,4]];
+   weather.setShared(W.normalize(data(22,0),1000),true);
+   assert.deepEqual(week(),regular);
+   weather.setSettings({peDay:2});
+   assert.deepEqual(columns(2),[3,2,3,6]);
+   assert.deepEqual(columns(4),[7,6,7,2]);
+   weather.setSettings({regular6B:true});
+   assert.deepEqual(columns(4),[3,2,3,2]);
+   assert.equal(C.frame(G,peer,4,'down',{ignoreWeather:true}).column,6);
+   assert.equal(W.createController({storage:store}).snapshot().settings.regular6B,true);
+   for(const [temperature,code] of [[18,63],[10,45]]){
+     weather.setShared(W.normalize(data(temperature,code),2000+code),true);
+     for(const actor of actors)for(const facing of ['down','left','right','up'])for(let day=1;day<=5;day++){
+       const frame=C.frame(G,actor,day,facing);
+       assert(frame.winter);assert.equal(frame.column,actor.style==='girl'?5:4);
+     }
+   }
+   weather.setShared(W.normalize(data(19,0),3000),true);
+   assert.deepEqual(columns(4),[3,2,3,2]);
+   weather.setSettings({regular6B:false,peDay:0});
+   assert.deepEqual(week(),regular);
+ }finally{global.SchoolWeather=old;}
 });

@@ -1,4 +1,4 @@
-# Los Insurgentes · La aventura del saber — v20
+# Los Insurgentes · La aventura del saber — v21
 
 ## Sala en línea de 3.º A y 6.º B
 
@@ -8,7 +8,7 @@ El cartel de la explanada y el pizarrón de Emilio muestran los puntos que los a
 
 La puerta entre 1.º B y 5.º A lleva al salón de Emilio. El menú de clima permite probar la lluvia, la tormenta y la neblina del patio.
 
-El horario de cada grupo se configura de forma independiente en `GROUP_UNIFORMS` en `engine.js`, de lunes a viernes. El horario de 6.º B es provisional. El modo de invierno se mantiene.
+Cada grupo tiene su propio horario de lunes a viernes. La función `configureUniforms` de `weather.js` aplica el cartel de 6.º B sobre el horario base de `engine.js`. 6.º B lleva gala el lunes, blanco y cuadros el martes y polo roja con mezclilla el miércoles y el viernes. El jueves se muestra Educación Física de inicio. En **Mapa → Clima y uniforme de invierno → Jueves · 6.º B** se puede ver la alternativa de blanco y cuadros. La elección es local. El reto de la maestra Angélica acepta ambas opciones de 6.º B. El horario de 3.º A se conserva por separado. En automático, a 18 °C o menos ambos grupos pasan al uniforme de invierno, salvo que se ajuste el umbral.
 
 ## Novedades de v16
 
@@ -44,7 +44,15 @@ Ejecuta `python3 preparar_version.py` desde la raíz del juego. Publica los camb
 
 El juego abierto consulta la publicación cada 15 segundos y cuando recupera el foco o la conexión. Comprueba que el HTML y el manifiesto pertenecen a la misma publicación. En GitHub Pages también comprueba la fecha de publicación para detectar cambios directos. Durante un reto, una pregunta, un menú o un envío de puntos, espera a que termine la actividad. Después guarda la aventura y recupera la sesión en la misma pestaña. Si el navegador impide el guardado, la actualización queda en espera.
 
-La sala de la versión 20 usa WebSockets y un Durable Object de Cloudflare Workers con SQLite para guardar las sesiones, los puntos por alumno y grupo y el balón compartido. Consulta [la configuración del servidor](servidor/README.md) antes de activar una instalación nueva. El progreso de la aventura y los cambios hechos en el editor de escuela se guardan en el dispositivo. Al abrir una pestaña nueva o recargar manualmente, se requiere el ID del alumno.
+La sala usa WebSockets y un Durable Object de Cloudflare Workers con SQLite para guardar las sesiones, los puntos por alumno y grupo y el balón compartido. Consulta [la configuración del servidor](servidor/README.md) antes de activar una instalación nueva. El progreso de la aventura y los cambios hechos en el editor de escuela se guardan en el dispositivo. Al abrir una pestaña nueva o recargar manualmente, se requiere el ID del alumno.
+
+### Actividades nuevas para el mismo enlace
+
+1. Añadir la actividad al juego y conservar los identificadores de los retos anteriores. Si se guarda su progreso, revisar también la validación en `adventure-save.js`. El editor de un dispositivo solo cambia su copia.
+2. Si hay una recompensa nueva, definir su clave, sus puntos y si se gana una o varias veces en `servidor/src/sala.mjs`. Probar y publicar en Cloudflare primero. Los cambios de texto o ilustraciones sin recompensas nuevas solo necesitan la publicación web.
+3. Ejecutar `python3 preparar_version.py` y `node --test tests/*.cjs servidor/test/*.test.mjs`. Publicar en GitHub Pages el paquete web actualizado, con su manifiesto y la portada. Verificar en una pestaña abierta y otra nueva. Mantener las listas y la configuración privada fuera de GitHub.
+
+La recarga automática intenta retomar la sesión en la misma pestaña durante 90 segundos. Una recarga manual o una sesión caducada pueden pedir el ID. Los puntos confirmados se recuperan desde el servidor. Para cambiar de navegador o celular, la copia de la aventura se puede exportar desde el mapa.
 
 ## Controles de escondidas
 

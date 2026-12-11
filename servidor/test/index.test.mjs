@@ -241,3 +241,27 @@ test('a signed roster maps the ID, forces its student avatar and never gives a 6
   assert.equal(again.characterId,a.characterId);
   for (const secret of [JSON.parse(data).key,joinB.studentId,a.token,a.profileKey]) assert(!JSON.stringify(b).includes(secret));
 });
+
+test('award retries use indexed lookups and remain safe at the per-minute limit', async () => {
+  const env = testEnv(sample);
+  const {token} = await call(env, joinA);
+  const prepare = env.DB.prepare;
+  let searches;
+  env.DB.prepare = sql => {
+    if (sql.startsWith('SELECT 1 FROM sala_awards') && !searches) {
+      searches = prepare('EXPLAIN QUERY PLAN ' + sql).bind(...Array(sql.split('?').length - 1).fill(null))
+        .all().results.map(row => row.detail).filter(row => row.includes('sala_awards'));
+    }
+    return prepare(sql);
+  };
+  const award = (key, eventId = crypto.randomUUID()) => call(env, {action:'score', token, key, eventId});
+  const first = crypto.randomUUID();
+  assert.equal((await award('trompo-win', first)).added, 20);
+  assert.equal(searches.length, 2);
+  for (const search of searches) assert.match(search, /SEARCH sala_awards USING/);
+  assert.equal((await award('challenge:romina')).added, 80);
+  for (let i = 2; i < 80; i++) assert.equal((await award('trompo-win')).added, 20);
+  assert.equal((await award('trompo-win', first)).added, 0);
+  assert.equal((await award('challenge:romina')).added, 0);
+  assert.equal((await award('trompo-win')).code, 'rate_limited');
+});

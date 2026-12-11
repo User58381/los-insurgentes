@@ -1,5 +1,5 @@
 {
-  "version": "v20-3b13ffe43e2322c7",
+  "version": "v21-b4b07b6e9162b258",
   "assets": {
     "Pacman_Educativo_Web.html": "50d94181dff87ea1e2e1",
     "adventure-save.js": "fc76fc7b3fa450534c0d",
@@ -20,6 +20,7 @@
     "assets/director-bienvenida.png": "ae940727ee1c65318849",
     "assets/director-guadalupe.png": "b746d49fa531f8571cfa",
     "assets/escuela-intro.png": "1e62192c4659223ad9fd",
+    "assets/guia-uniformes-6b.webp": "057c170da9800d7e91dc",
     "assets/guia-uniformes-invierno.jpg": "b1886f952ddaaeda3a53",
     "assets/guia-uniformes-pixel.png": "376026b7c400694eae5c",
     "assets/limpieza-sprites.png": "1e1adc6b813717023ce1",
@@ -36,7 +37,7 @@
     "audio.js": "898a853a7335399f1ccb",
     "bootstrap.js": "d8759f1ff3761fc122de",
     "character-ui.js": "42ccfa8b9694ae0ba132",
-    "characters.js": "f7f0a2ecaeec1c3a49f6",
+    "characters.js": "c50ca9540b210c483e95",
     "controls-ui.js": "b84f467c6c1459705719",
     "controls.css": "09dd293f2c7589816027",
     "engine.js": "5452a16036f21d187705",
@@ -46,7 +47,7 @@
     "hide-seek.css": "02c03470980d4527eb02",
     "juego-puntos.js": "22b65e635d563f239668",
     "keyboard.js": "82d437e74ec233067767",
-    "missions-engine.js": "a579815634e13188cd04",
+    "missions-engine.js": "ecd903cb5ce2f9bdb930",
     "missions-ui.js": "7c0583b0211412ef7bf6",
     "mundo-online.js": "978a12171ae6758904a8",
     "pacman-engine.js": "33cf59db54996cf900fb",
@@ -54,7 +55,7 @@
     "playground-engine.js": "b385c9fbf2c1936365bb",
     "playground-ui.js": "d7e85302375ce1ed7b8c",
     "sala-online.css": "dcb06cafc65974b3bbcb",
-    "sala-online.js": "ebbefc128e8e4962f9aa",
+    "sala-online.js": "99ce386a9ea1d7045dc6",
     "school-editor.js": "905bd8d5f80fdea6f16a",
     "school-settings.js": "78cd2631ac1094ff3ed3",
     "style.css": "1740991ba1cda9318f33",
@@ -63,6 +64,6 @@
     "theater-ui.js": "d9f610abf5eb7b86bb43",
     "update-runtime.js": "8bbe5f98167b661b575d",
     "weather.css": "e7967937380a58414477",
-    "weather.js": "cb898a879b1ef5e8eaec"
+    "weather.js": "13222d3ee89b6078e0b2"
   }
 }

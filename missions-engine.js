@@ -40,10 +40,11 @@
   ];
   const clone=value=>JSON.parse(JSON.stringify(value)),clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
   function uniformCards(game){
-    return [[1,1],[2,2],[2,4],[3,1],[4,4],[5,2],[1,3],[5,5]].map(([day,shownDay])=>{
-      const expected=game.UNIFORM_DAYS[day],shown=game.UNIFORM_DAYS[shownDay],allowed=[expected.column];
-      // La guía general usa blanco y cuadros martes y jueves.
-      const valid=allowed.includes(shown.column);
+    const pairs=[[1,1],[2,2],[2,4],[3,1],[4,4],[5,2],[1,3],[5,5]];
+    if(game.UNIFORM_DAYS[4].alternate)pairs[7]=[4,2];
+    return pairs.map(([day,shownDay])=>{
+      const expected=game.UNIFORM_DAYS[day],shown=game.UNIFORM_DAYS[shownDay];
+      const valid=shown.column===expected.column||shown.column===expected.alternate?.column;
       return {prompt:'¿Este uniforme está permitido el '+expected.name.toLowerCase()+'?',picture:'uniform',day,shownDay,options:['Verdadero','Falso'],answer:valid?0:1,explanation:expected.name+': '+expected.description+' En días fríos se permite el conjunto de invierno. Educación Física corresponde al horario del grupo.'};
     });
   }

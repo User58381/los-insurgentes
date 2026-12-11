@@ -6,6 +6,22 @@
   const directions = ['down', 'left', 'right', 'up'];
   const pollMs = 900;
   let channel = null, nextSocket = 0, classmates = [], present = new Set();
+  let socketRetry = 0, wsDue = 0, httpDue = 0, inActivity = false;
+  // The quota belongs to the whole school, even when players split across rooms.
+  // 58 active players: 72.5 inbound messages/s. HTTPS polls cost a full request.
+  function socketPeriod() { return Math.max(330, Math.ceil(800 * online.size / 58)); }
+  function httpPeriod() { return Math.max(2500, 250 * online.size); }
+  function channelReady() { return channel?.readyState === 1; }
+  function postponeSocket() {
+    socketRetry = Math.min(300000, socketRetry ? socketRetry * 2 : 45000);
+    nextSocket = Date.now() + socketRetry;
+  }
+  function nextPeriod() {
+    if (!session?.live) return peers.size ? pollMs : 2400;
+    if (!channelReady()) return httpPeriod();
+    if (!hooks.isPlaying() && !dialog.open) return 4500;
+    return peers.size ? socketPeriod() : 1300;
+  }
   // One sync in flight per player. Keep IDs and session tokens out of URLs.
   function disconnect() {
     const socket = channel;
@@ -26,7 +42,7 @@
     const failed = () => {
       if (channel !== socket) return;
       disconnect();
-      nextSocket=Date.now()+45000;
+      postponeSocket();
     };
     socket.openTimer = setTimeout(failed,25000);
     socket.onerror = socket.onclose = failed;
@@ -69,16 +85,22 @@
     if (owner?.live && window.WebSocket && Date.now() >= nextSocket) {
       try {
         if (!channel || channel.readyState > 1) openChannel(owner);
-        if (channel.readyState === 1) return await exchange({...body,compact:1});
+        if (channelReady()) {
+          wsDue = Math.max(performance.now(), wsDue) + socketPeriod();
+          const result = await exchange({...body,compact:1});
+          socketRetry = 0;
+          return result;
+        }
       }
       catch (error) {
         if (session !== owner) throw error;
         disconnect();
         if (error.code) throw error;
         // A filtered network can temporarily use slower HTTPS sync.
-        nextSocket=Date.now()+45000;
+        postponeSocket();
       }
     }
+    if (owner?.live) httpDue = performance.now() + httpPeriod();
     return post(body);
   }
   const updateLifetime = 90000;
@@ -256,6 +278,8 @@
   function refreshSidebar() {
     if (!sidebar) return;
     const show = Boolean(session && hooks.isPlaying());
+    if (show && inActivity) schedule(0);
+    inActivity = Boolean(session && !show);
     sidebar.hidden = !show;
     if (sidebarNotice.textContent && Date.now() > noticeUntil) sidebarNotice.textContent = '';
     if (show && lastRoom !== hooks.position().room) updatePanel();
@@ -273,7 +297,7 @@
     if (!pagehide) cancelUpdate();
     const signedIn = Boolean(session);
     session = null;
-    disconnect(); nextSocket=0; classmates=[]; present=new Set();
+    disconnect(); nextSocket=socketRetry=wsDue=httpDue=0; inActivity=false; classmates=[]; present=new Set();
     online.clear();
     personal = null;
     rosterKey = '';
@@ -331,7 +355,8 @@
       sidebarPeople.replaceChildren(); ui.roster.replaceChildren();
       ui.identity.textContent = ''; ui.location.textContent = ''; return;
     }
-    const mode = session.live && fresh && channel?.readyState === 1 ? ' · En vivo' : '';
+    const mode = !session.live || !fresh ? '' : channelReady() ? ' · En vivo' :
+      ' · Conexión lenta · cada ' + Math.ceil(httpPeriod() / 1000) + ' s';
     ui.identity.textContent = (online.get(session.playerId)?.label || session.name) + ' · ' + groups[session.group] + mode;
     sidebarLabel.textContent = fresh ? 'En línea · ' + online.size : 'Reconectando…';
     ui.location.textContent = fresh ? (rooms[here] || 'Escuela') + ' · ' + hereCount + ' aquí de ' + online.size + ' en línea' : 'Buscando conexión…';
@@ -388,7 +413,7 @@
       applyScore(data);
       lastResponse = Date.now();
       if (dialog.open) dialog.close();
-      window.dispatchEvent(new CustomEvent('sala-joined', {detail: {profileKey: data.profileKey, personalPoints: personal}}));
+      window.dispatchEvent(new CustomEvent('sala-joined', {detail: {profileKey: data.profileKey, group: data.group, personalPoints: personal}}));
       hooks.onJoined(data.profileKey, restoring, {
         displayName: session.name, group: session.group, groupLabel: groups[session.group],
         characterId: data.characterId, avatar: data.avatar
@@ -422,11 +447,17 @@
     clearTimeout(timer);
     if (!session || document.hidden) return;
     if (requestInFlight) { sendSoon = true; return; }
+    // Allow one early WebSocket message for a kick, greeting or return to play.
+    // Repeated UI events cannot bypass the school-wide pacing.
+    if (session.live) {
+      const due = channelReady() ? wsDue - socketPeriod() : httpDue;
+      delay = Math.max(delay, Math.ceil(due - performance.now()));
+    }
     timer = setTimeout(sync, delay);
   }
 
   function positionAt(peer, time) {
-    const t = Math.min(1, Math.max(0, (time - peer.start) / (channel?.readyState === 1 ? 340 : 850)));
+    const t = Math.min(1, Math.max(0, (time - peer.start) / (channelReady() ? socketPeriod() + 10 : 850)));
     return {x: peer.fromX + (peer.x - peer.fromX) * t, y: peer.fromY + (peer.y - peer.fromY) * t,
       walking: t < 1 && Math.hypot(peer.x - peer.fromX, peer.y - peer.fromY) > 2};
   }
@@ -480,9 +511,7 @@
       connectionText = 'Reconectando con la sala…';
     } finally {
       requestInFlight = false;
-      const liveDelay = channel?.readyState === 1 ? (peers.size ? 330 : 1300)
-        : (session?.live ? 2500 : (peers.size ? pollMs : 2400));
-      const delay = sendSoon ? 0 : (retryDelay || liveDelay);
+      const delay = retryDelay || (sendSoon ? 0 : nextPeriod());
       sendSoon = false;
       if (session) schedule(delay);
       updatePanel();

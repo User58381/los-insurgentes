@@ -18,6 +18,14 @@ Comprobar el origen permitido, que un ID de prueba inválido falle y que los per
 
 El juego usa un WebSocket por sesión y vuelve a HTTPS temporalmente si la red bloquea el canal. Los movimientos llevan la lista completa solo cuando cambia. El plan gratuito tiene cuotas de solicitudes, duración, filas y almacenamiento. Consultar los [límites de Cloudflare](https://developers.cloudflare.com/durable-objects/platform/pricing/) antes de ampliar el número de grupos. Si se agota una cuota, algunas operaciones pueden fallar. El código no activa planes de pago.
 
+## Estimar el consumo de la sala
+
+Se usa el total conectado en toda la escuela, aunque se repartan entre el patio y los salones. Con compañeros en escena, el límite normal de envío va de 330 ms en grupos pequeños a 800 ms con 58 jugadores. El cliente espera la respuesta antes de iniciar la siguiente pausa. Un saludo o una patada pueden adelantar un envío. Durante las actividades individuales se espacia a 4.5 s y se pausa al ocultar la pestaña. Si la red bloquea el WebSocket, el respaldo HTTPS pasa de 2.5 s a 14.5 s con 58 alumnos y los reintentos del canal se espacian hasta cinco minutos.
+
+Con 58 alumnos activos, sin latencia ni reconexiones, se proyectan 58 × 3,600 ÷ 0.8 = 261,000 mensajes entrantes por hora. La [tarifa de Durable Objects](https://developers.cloudflare.com/durable-objects/platform/pricing/) computa 20 mensajes entrantes como una solicitud. El panel de métricas puede mostrar los mensajes sin dividir. La estimación es de 13,050 solicitudes equivalentes por hora de movimiento. Con respaldo HTTPS general serían 14,400 solicitudes de sincronización por hora. Hay que añadir ingresos, aperturas del canal, reintentos, premios y salidas.
+
+En el ensayo local, 464 sincronizaciones normales de 58 jugadores ficticios leyeron 928 filas y escribieron cero. Las lecturas del tablero, del clima y de los premios se suman aparte. El límite de filas es independiente del de solicitudes. Los controles de versión van a GitHub Pages. Las cuotas de Cloudflare se comparten con el resto de la cuenta y se reinician a las 00:00 UTC.
+
 ## Pruebas
 
 Con Node 22 o superior, ejecutar `node --test servidor/test/*.test.mjs` y `node --test tests/*.cjs`. Los casos de prueba usan datos ficticios. La comprobación opcional `node tools/verificar-pantallas.cjs` usa Playwright con Chromium y acepta `CHROMIUM_PATH`.

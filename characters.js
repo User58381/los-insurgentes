@@ -55,7 +55,8 @@
     const weather=typeof globalThis!=='undefined'?globalThis.SchoolWeather:null;
     const winter=!options.ignoreWeather&&weather?.isWinter?.();
     const normal=game.studentUniformColumn(actor,day);
-    const column=winter?4+(actor.style==='girl'?1:0):(!options.ignoreWeather&&weather?.uniformColumn?weather.uniformColumn(actor,day,normal):normal);
+    const alternate=game.uniformDays?.(actor.groupCode)?.[day]?.alternate;
+    const column=winter?4+(actor.style==='girl'?1:0):(!options.ignoreWeather&&weather?.uniformColumn?weather.uniformColumn(actor,day,normal,alternate):normal);
     return {key:'students',rect:game.STUDENT_FRAMES[row][column],baseHeight:game.STUDENT_FRAMES[0][column][3],column,winter};
   }
   // Reuse the original faces, hair, outline and four-direction animation rig.

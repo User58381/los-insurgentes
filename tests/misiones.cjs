@@ -1,6 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
 const G=require('../engine.js'),C=require('../characters.js'),M=require('../missions-engine.js'),P=require('../playground-engine.js'),Save=require('../adventure-save.js'),Settings=require('../school-settings.js');
+require('../weather.js').configureUniforms(G);
 function drawing(){const s=M.createState('dibujo',G);M.action(s);return s;}
 function advance(s,seconds,input={}){for(let t=0;t<seconds-.000001;t+=.05)M.tick(s,Math.min(.05,seconds-t),input);}
 function completeQuiz(s){M.action(s);while(s.phase==='playing'){assert(M.answer(s,s.cards[s.index].answer));M.action(s);}return s;}
@@ -70,4 +71,12 @@ test('guardado: los seis nuevos logros y los antiguos se exportan e importan sin
  const map=new Map(),storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,String(v))},store=Save.createStore(G,C,storage),school=Settings.createStore(G,storage),s=G.createState();s.started=true;s.points=560;
  for(const id of ['criss','cesia','diana','dibujo','ingles','uniforme','puntualidad'])s.challenges[id]={won:true,best:9,wins:1};assert(store.save(s));const restored=G.createState();Save.restore(G,C,restored,store.load());assert.equal(restored.points,560);
  for(const id of Object.keys(s.challenges))assert(restored.challenges[id].won,id);const bundle=store.parseBundle(store.bundle(s,school),school.getConfig(),Settings);assert.equal(bundle.progress.challenges.dibujo.won,true);assert.equal(bundle.progress.challenges.criss.won,true);
+});
+
+test('Angélica acepta ambas opciones del jueves de 6.º B y distingue el martes',()=>{
+ const cards=M.uniformCards({...G,UNIFORM_DAYS:G.uniformDays('6B')});
+ assert.equal(cards.find(c=>c.day===4&&c.shownDay===4).answer,0);
+ assert.equal(cards.find(c=>c.day===4&&c.shownDay===2).answer,0);
+ assert.equal(cards.find(c=>c.day===2&&c.shownDay===4).answer,1);
+ assert.equal(cards.length,M.uniformCards(G).length);
 });

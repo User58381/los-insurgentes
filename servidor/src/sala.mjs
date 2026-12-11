@@ -387,8 +387,11 @@ async function score(env, input) {
   const recent = '(SELECT COUNT(*) FROM sala_awards WHERE member_hash = ' + member + ' AND earned_at > ?)';
   const [auth, duplicate, count, credit, scores, personal] = await env.DB.batch([
     env.DB.prepare('SELECT 1 FROM sala_sessions WHERE token_hash = ? AND expires_at > ?').bind(hash, now),
-    env.DB.prepare('SELECT 1 FROM sala_awards WHERE member_hash = ' + member + ' AND (event_id = ? OR (once_only = 1 AND reward_key = ?)) LIMIT 1')
-      .bind(hash, now, eventId, input.key),
+    // Keep both lookups indexed as the school accumulates awards. Combining the
+    // conditions with OR can make SQLite scan the entire history on each win.
+    env.DB.prepare('SELECT 1 FROM sala_awards WHERE member_hash = ' + member + ' AND event_id = ? ' +
+      'UNION ALL SELECT 1 FROM sala_awards WHERE member_hash = ' + member + ' AND once_only = 1 AND reward_key = ? LIMIT 1')
+      .bind(hash, now, eventId, hash, now, input.key),
     env.DB.prepare('SELECT ' + recent + ' AS n').bind(hash, now, now - 60000),
     env.DB.prepare('INSERT OR IGNORE INTO sala_awards(member_hash, event_id, group_id, reward_key, once_only, points, earned_at) SELECT member_hash, ?, group_id, ?, ?, ?, ? FROM sala_sessions WHERE token_hash = ? AND expires_at > ? AND ' + recent + ' < 80 RETURNING points')
       .bind(eventId, input.key, reward.once, reward.points, now, hash, now, hash, now, now - 60000),

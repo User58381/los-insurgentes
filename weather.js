@@ -2,10 +2,10 @@
 'use strict';
 const KEY='insurgentes-weather-v15',SETTINGS='insurgentes-weather-settings-v15',REFRESH=15*60*1000,STALE=45*60*1000;
 const URL='https://api.open-meteo.com/v1/forecast?latitude=27.4763&longitude=-99.5164&current=temperature_2m,apparent_temperature,weather_code,precipitation,cloud_cover,is_day&temperature_unit=celsius&timezone=America%2FMatamoros&forecast_days=1';
-const DEFAULTS={threshold:18,uniform:'auto',peDay:0};
+const DEFAULTS={threshold:18,uniform:'auto',peDay:0,regular6B:false};
 function formatTemperature(value){return Number.isFinite(value)?value.toLocaleString('es-MX',{minimumFractionDigits:1,maximumFractionDigits:1})+' °C':'— °C';}
 const CODES=new Set([0,1,2,3,45,48,51,53,55,56,57,61,63,65,66,67,71,73,75,77,80,81,82,85,86,95,96,99]);
-function settings(raw){return {threshold:typeof raw?.threshold==='number'&&Number.isFinite(raw.threshold)?Math.max(0,Math.min(30,raw.threshold)):18,uniform:['auto','winter','daily'].includes(raw?.uniform)?raw.uniform:'auto',peDay:Number.isInteger(raw?.peDay)&&raw.peDay>=0&&raw.peDay<=5?raw.peDay:0};}
+function settings(raw){return {threshold:typeof raw?.threshold==='number'&&Number.isFinite(raw.threshold)?Math.max(0,Math.min(30,raw.threshold)):18,uniform:['auto','winter','daily'].includes(raw?.uniform)?raw.uniform:'auto',peDay:Number.isInteger(raw?.peDay)&&raw.peDay>=0&&raw.peDay<=5?raw.peDay:0,regular6B:raw?.regular6B===true};}
 function condition(code,precipitation=0,cloud=0){if([95,96,99].includes(code))return {id:'storm',label:'Tormenta',icon:'⛈'};if([71,73,75,77,85,86].includes(code))return {id:'snow',label:'Nieve',icon:'❄'};if((code>=51&&code<=67)||[80,81,82].includes(code)||precipitation>0)return {id:'rain',label:'Lluvia',icon:'🌧'};if([45,48].includes(code))return {id:'fog',label:'Niebla',icon:'🌫'};if(code===3||cloud>=80)return {id:'cloudy',label:'Nublado',icon:'☁'};if(code===1||code===2||cloud>=25)return {id:'partly',label:'Parcialmente nublado',icon:'⛅'};return {id:'clear',label:'Despejado',icon:'☀'};}
 function normalize(data,receivedAt){const c=data?.current;if(!c||!Number.isFinite(c.temperature_2m)||c.temperature_2m< -65||c.temperature_2m>65||!CODES.has(c.weather_code)||!Number.isFinite(receivedAt))throw Error('Datos de clima incompletos');return {temperature:c.temperature_2m,feelsLike:Number.isFinite(c.apparent_temperature)?c.apparent_temperature:null,code:c.weather_code,precipitation:Math.max(0,Number(c.precipitation)||0),cloud:Math.min(100,Math.max(0,Number(c.cloud_cover)||0)),isDay:c.is_day!==0,observation:typeof c.time==='string'?c.time:'',receivedAt};}
 function validateCache(c,now){return !!(c&&Number.isFinite(c.temperature)&&c.temperature>=-65&&c.temperature<=65&&CODES.has(c.code)&&Number.isFinite(c.receivedAt)&&c.receivedAt<=now+60000);}
@@ -23,7 +23,11 @@ function createController({fetch:fetcher,storage,now=()=>Date.now(),timeout=1000
   if(inRoom===active&&shared?.receivedAt===next?.receivedAt)return;
   inRoom=active;shared=next;emit();
  }
- return {snapshot,refresh,setSettings,setDemo,setShared,isWinter:()=>snapshot().winter,subscribe(fn){listeners.add(fn);return()=>listeners.delete(fn);},uniformColumn(actor,day,fallback){return preferences.peDay===day?6+(actor.style==='girl'?1:0):fallback;}};
+ return {snapshot,refresh,setSettings,setDemo,setShared,isWinter:()=>snapshot().winter,subscribe(fn){listeners.add(fn);return()=>listeners.delete(fn);},uniformColumn(actor,day,fallback,alternate){
+  const offset=actor.style==='girl'?1:0;
+  if(actor.groupCode==='6B')return preferences.regular6B&&alternate?alternate.column+offset:fallback;
+  return preferences.peDay===day?6+offset:fallback;
+ }};
 }
 // A single small tile repeats without a seam. Its gradients are never rebuilt per frame.
 function mistTile(doc){
@@ -130,8 +134,39 @@ function drawRain(ctx,width,height,t,strength,reducedMotion){
  }
  ctx.stroke();
 }
-function createBrowser(root){let storage;try{storage=root.localStorage;}catch(_){}const controller=createController({fetch:root.fetch?.bind(root),storage}),doc=root.document;
+// Configure the existing schedule in place before character and mission setup.
+// No student roster is required to choose a uniform.
+function configureUniforms(game){
+ const week=game?.uniformDays?.('6B');
+ if(!week||week[4].alternate)return;
+ week[1].description='Camisa blanca, corbata roja y pantalón. Blusa blanca de manga larga, chaleco y boina rojos con falda azul marino.';
+ const alternate={...week[4],description:'Camisa blanca de manga corta y pantalón. Blusa blanca de manga corta con uniforme de cuadros.'};
+ week[4]={name:week[4].name,column:6,uniform:'Educación Física o blanco y cuadros',alternate,
+  description:'Playera escolar, short o bermuda azul marino, calcetas y tenis blancos. También se permite blanco y cuadros. '+alternate.description+' Puedes elegir la vista en Clima y uniforme.'};
+}
+function createBrowser(root){
+ configureUniforms(root.SchoolGame);
+ let storage;try{storage=root.localStorage;}catch(_){}const controller=createController({fetch:root.fetch?.bind(root),storage}),doc=root.document;
  let initialized=false,dialog,badge,options={},lastFocus=null,padDirection=0,padTime=0;
+ let activeGroup='3A';
+ function showGroup(group){
+  activeGroup=group;
+  const third=$('uniform-poster'),sixth=$('uniform-poster-sixth');
+  if(!third||!sixth)return;
+  third.hidden=group==='6B';
+  sixth.hidden=!third.hidden;
+  if(!sixth.hidden&&!sixth.src){
+   const path='assets/guia-uniformes-6b.webp';
+   sixth.src=root.INSURGENTES_ASSETS?.uniformGuide6B||root.SchoolAssets?.url?.(path)||path;
+  }
+ }
+ function snapshot(group=activeGroup){
+  // The optional PE day applies only to 3A. Keep that group's saved setting
+  // when a 6B pupil uses the same device.
+  const view=controller.snapshot();
+  if(group==='6B')view.settings.peDay=0;
+  return view;
+ }
  const $=id=>doc.getElementById(id);
  function update(){if(!initialized)return;const s=controller.snapshot(),d=s.data,source=s.source==='demo'?'DEMOSTRACIÓN':s.source==='cached'?'Último dato':s.source==='live'?(s.inRoom?'Clima de la sala':'Nuevo Laredo'):'Sin conexión';
  badge.innerHTML='';const icon=doc.createElement('span'),body=doc.createElement('span'),strong=doc.createElement('strong'),small=doc.createElement('small');icon.textContent=s.condition?.icon||'🌡';icon.setAttribute('aria-hidden','true');strong.textContent=d?formatTemperature(d.temperature):'— °C';small.textContent=source;body.append(strong,small);badge.append(icon,body);badge.classList.toggle('weather-demo',s.source==='demo');badge.setAttribute('aria-label',(d?d.temperature+' grados Celsius. '+s.condition.label+'. ':'Clima sin datos. ')+source+'. Abrir ajustes de clima y uniforme');
@@ -139,13 +174,25 @@ function createBrowser(root){let storage;try{storage=root.localStorage;}catch(_)
  $('weather-details').textContent=s.source==='demo'?'Modo de demostración: esta temperatura y estos efectos no son el clima actual.':d?`${s.source==='cached'?'Último dato guardado; no se pudo confirmar el clima actual. ':''}Consulta: ${new Date(d.receivedAt).toLocaleString('es-MX',{timeZone:'America/Matamoros',dateStyle:'short',timeStyle:'short'})}. ${d.feelsLike===null?'':'Sensación: '+formatTemperature(d.feelsLike)+'.'}`:'Conéctate a internet para consultar el clima. No se ha recibido ninguna temperatura; se conserva el uniforme del día.';
  $('weather-uniform-status').textContent=s.winter?'Uniforme de invierno: chamarra y pantalón del conjunto escolar, polo roja y tenis blancos. Niñas: rojo. Niños: azul marino.':'Uniforme del día. Educación Física se configura según el horario del grupo.';
  $('weather-refresh').disabled=s.busy||s.inRoom;$('weather-refresh').textContent=s.inRoom?'Clima compartido · actualización automática':s.busy?'Consultando…':'Actualizar clima real';$('weather-threshold').value=String(s.settings.threshold);$('weather-uniform-mode').value=s.settings.uniform;$('weather-pe-day').value=String(s.settings.peDay);
+ $('weather-sixth').value=s.settings.regular6B?'regular':'sport';
+ // List the selected outfit first, without changing either of the quiz answers.
+ const thursday=root.SchoolGame?.uniformDays?.('6B')?.[4];
+ if(thursday?.alternate)thursday.uniform=s.settings.regular6B
+  ? 'Blanco y cuadros o Educación Física' : 'Educación Física o blanco y cuadros';
  doc.dispatchEvent(new CustomEvent('school-weather-change',{detail:s}));
  }
  function init(config={}){options=config;if(initialized)return;initialized=true;
+ root.addEventListener('sala-joined',event=>showGroup(event.detail.group));
+ root.addEventListener('sala-left',()=>showGroup('3A'));
  badge=doc.createElement('button');badge.type='button';badge.id='weather-badge';badge.className='weather-badge';badge.addEventListener('click',open);(doc.getElementById('game-shell')||doc.body).append(badge);
- dialog=doc.createElement('dialog');dialog.id='weather-dialog';dialog.setAttribute('aria-labelledby','weather-title');dialog.innerHTML=`<div class="dialog-top"><div><p class="eyebrow">NUEVO LAREDO · TAMAULIPAS</p><h2 id="weather-title">Clima y uniforme</h2></div><button id="weather-close" class="uniform-button" type="button" aria-label="Cerrar clima">✕ Volver</button></div><div class="weather-current"><strong id="weather-temperature">— °C</strong><span id="weather-condition"></span></div><p id="weather-details" role="status"></p><button id="weather-refresh" class="uniform-button" type="button">Actualizar clima real</button><hr><label class="weather-field">Uniforme<select id="weather-uniform-mode"><option value="auto">Automático por temperatura</option><option value="winter">Siempre de invierno</option><option value="daily">Uniforme del día</option></select></label><label class="weather-field">Usar invierno a esta temperatura o menos<div><input id="weather-threshold" type="number" min="0" max="30" step="1" inputmode="numeric" aria-label="Umbral de invierno en grados Celsius"><span> °C</span></div></label><p class="fine-print">18 °C es el umbral inicial del juego. Puedes ajustarlo a tu criterio.</p><label class="weather-field">Educación Física del grupo<select id="weather-pe-day"><option value="0">Sin día fijo / usar horario general</option><option value="1">Lunes</option><option value="2">Martes</option><option value="3">Miércoles</option><option value="4">Jueves</option><option value="5">Viernes</option></select></label><p id="weather-uniform-status" class="weather-uniform-status"></p><details><summary>Probar efectos del clima</summary><p class="fine-print">La demostración es temporal y está identificada en pantalla.</p><label class="weather-field">Vista del clima<select id="weather-demo-mode"><option value="live">Clima real</option><option value="clear">Demo · Soleado, 24 °C</option><option value="cloudy">Demo · Nublado, 16 °C</option><option value="rain">Demo · Lluvia, 14 °C</option><option value="storm">Demo · Tormenta, 13 °C</option><option value="fog">Demo · Neblina, 10 °C</option><option value="snow">Demo · Nieve, 0 °C</option></select></label></details><p class="fine-print">Actualización cada 15 minutos. Datos meteorológicos: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. Los efectos se muestran en exteriores; el uniforme también se conserva dentro del salón.</p>`;doc.body.append(dialog);
+ dialog=doc.createElement('dialog');dialog.id='weather-dialog';dialog.setAttribute('aria-labelledby','weather-title');dialog.innerHTML=`<div class="dialog-top"><div><p class="eyebrow">NUEVO LAREDO · TAMAULIPAS</p><h2 id="weather-title">Clima y uniforme</h2></div><button id="weather-close" class="uniform-button" type="button" aria-label="Cerrar clima">✕ Volver</button></div><div class="weather-current"><strong id="weather-temperature">— °C</strong><span id="weather-condition"></span></div><p id="weather-details" role="status"></p><button id="weather-refresh" class="uniform-button" type="button">Actualizar clima real</button><hr><label class="weather-field">Uniforme<select id="weather-uniform-mode"><option value="auto">Automático por temperatura</option><option value="winter">Siempre de invierno</option><option value="daily">Uniforme del día</option></select></label><label class="weather-field">Usar invierno a esta temperatura o menos<div><input id="weather-threshold" type="number" min="0" max="30" step="1" inputmode="numeric" aria-label="Umbral de invierno en grados Celsius"><span> °C</span></div></label><p class="fine-print">18 °C es el umbral inicial del juego. Puedes ajustarlo a tu criterio.</p><label class="weather-field">Educación Física · 3.º A<select id="weather-pe-day"><option value="0">Sin día fijo / usar horario general</option><option value="1">Lunes</option><option value="2">Martes</option><option value="3">Miércoles</option><option value="4">Jueves</option><option value="5">Viernes</option></select></label>
+ <label class="weather-field">Jueves · 6.º B<select id="weather-sixth"><option value="sport">Educación Física</option><option value="regular">Blanco y cuadros</option></select></label>
+ <p class="fine-print">Estos ajustes solo cambian lo que ves en este dispositivo. El uniforme de invierno se aplica a ambos grupos.</p>
+ <p id="weather-uniform-status" class="weather-uniform-status"></p><details><summary>Probar efectos del clima</summary><p class="fine-print">La demostración es temporal y está identificada en pantalla.</p><label class="weather-field">Vista del clima<select id="weather-demo-mode"><option value="live">Clima real</option><option value="clear">Demo · Soleado, 24 °C</option><option value="cloudy">Demo · Nublado, 16 °C</option><option value="rain">Demo · Lluvia, 14 °C</option><option value="storm">Demo · Tormenta, 13 °C</option><option value="fog">Demo · Neblina, 10 °C</option><option value="snow">Demo · Nieve, 0 °C</option></select></label></details><p class="fine-print">Actualización cada 15 minutos. Datos meteorológicos: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. Los efectos se muestran en exteriores; el uniforme también se conserva dentro del salón.</p>`;doc.body.append(dialog);
  $('weather-close').addEventListener('click',close);dialog.addEventListener('cancel',e=>{e.preventDefault();close();});$('weather-refresh').addEventListener('click',()=>{controller.setDemo(null);$('weather-demo-mode').value='live';void controller.refresh();});
- $('weather-uniform-mode').addEventListener('change',e=>controller.setSettings({uniform:e.target.value}));$('weather-threshold').addEventListener('change',e=>{if(e.target.value.trim()!==''&&Number.isFinite(e.target.valueAsNumber))controller.setSettings({threshold:e.target.valueAsNumber});else update();});$('weather-pe-day').addEventListener('change',e=>controller.setSettings({peDay:Number(e.target.value)}));$('weather-demo-mode').addEventListener('change',e=>controller.setDemo(e.target.value));
+ $('weather-uniform-mode').addEventListener('change',e=>controller.setSettings({uniform:e.target.value}));$('weather-threshold').addEventListener('change',e=>{if(e.target.value.trim()!==''&&Number.isFinite(e.target.valueAsNumber))controller.setSettings({threshold:e.target.valueAsNumber});else update();});$('weather-pe-day').addEventListener('change',e=>controller.setSettings({peDay:Number(e.target.value)}));
+ $('weather-sixth').addEventListener('change',e=>controller.setSettings({regular6B:e.target.value==='regular'}));
+ $('weather-demo-mode').addEventListener('change',e=>controller.setDemo(e.target.value));
  controller.subscribe(update);update();void controller.refresh();root.setInterval(()=>{if(!doc.hidden)void controller.refresh();},REFRESH);root.addEventListener('online',()=>void controller.refresh());doc.addEventListener('visibilitychange',()=>{if(!doc.hidden&&Date.now()-controller.snapshot().lastAttempt>=REFRESH)void controller.refresh();});
  }
  function open(){if(!initialized||dialog.open)return;lastFocus=doc.activeElement;options.onModalChange?.(true);dialog.showModal();$('weather-close').focus();}
@@ -189,7 +236,7 @@ function createBrowser(root){let storage;try{storage=root.localStorage;}catch(_)
   }
   ctx.restore();
  }
- return {...controller,init,open,close,key,pad,isOpen:()=>!!dialog?.open,draw,utils:{condition,normalize,settings,winter,validateCache,formatTemperature}};
+ return {...controller,snapshot,init,open,close,key,pad,isOpen:()=>!!dialog?.open,draw,utils:{condition,normalize,settings,winter,validateCache,formatTemperature}};
 }
-return {URL,REFRESH,STALE,DEFAULTS,condition,normalize,settings,winter,validateCache,formatTemperature,createController,createBrowser};
+return {URL,REFRESH,STALE,DEFAULTS,configureUniforms,condition,normalize,settings,winter,validateCache,formatTemperature,createController,createBrowser};
 });
