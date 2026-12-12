@@ -28,21 +28,65 @@
   music.setEnabled(soundOn);
   const eventParticles=[];
   let lastDayCheck=-Infinity;
+  const overlays=new Map();
+  let headerHeight=0;
+  function measureInterface(){
+    headerHeight=$('hud').getBoundingClientRect().height;
+    for(const element of overlays.keys())overlays.set(element,element.getBoundingClientRect());
+  }
+  function keepPlayerVisible(label){
+    // Use cached rectangles: reading layout during every frame stalls mobile rendering.
+    const x=width/2+(state.player.x-camera.x)*scale;
+    const y=height/2+(state.player.y-camera.y)*scale;
+    const labelX=label && width/2+(label.x-camera.x)*scale;
+    const labelY=label && height/2+(label.top-camera.y)*scale;
+    for(const [element,box] of overlays){
+      const covers=box.width>0 && x+16*scale>box.left && x-16*scale<box.right &&
+        y+5*scale>box.top && y-54*scale<box.bottom;
+      const coversName=label && labelX+label.w*scale/2>box.left && labelX-label.w*scale/2<box.right &&
+        labelY+16*scale>box.top && labelY<box.bottom;
+      element.classList.toggle('over-player',!!(covers||coversName));
+    }
+  }
   function resize() {
     width=canvas.clientWidth||innerWidth; height=canvas.clientHeight||innerHeight;
-    const pixelRatio=Math.min(window.devicePixelRatio||1,2);
-    canvas.width=Math.round(width*pixelRatio); canvas.height=Math.round(height*pixelRatio);
-    ctx.setTransform(pixelRatio,0,0,pixelRatio,0,0);
-    scale=Math.max(.88,Math.min(1.8,width/730));
+    // Density changes sharpness, never how much of the school fits on screen.
+    // Bound the backing buffer to one 4K frame on high-density displays.
+    const pixelRatio=Math.min(window.devicePixelRatio||1,2,Math.sqrt(3840*2160/(width*height)));
+    const w=Math.round(width*pixelRatio),h=Math.round(height*pixelRatio);
+    if(canvas.width!==w)canvas.width=w;
+    if(canvas.height!==h)canvas.height=h;
+    ctx.setTransform(w/width,0,0,h/height,0,0);
+
+    // Aim for 485 map units vertically on phones and 760 across on desktops.
+    // Keep room to navigate on short displays, even in landscape.
+    const preferred=Math.max(1.38,width/760,height/485);
+    scale=Math.max(width/G.WORLD.outside.width,height/G.WORLD.classroom.height,
+      Math.min(preferred,width/235,height/260));
+
+    // A phone can report a 980px-wide layout viewport in desktop mode.
+    // Scale the interface independently so buttons keep a usable touch area.
+    const coarse=window.matchMedia('(any-pointer: coarse)').matches;
+    const portraitZoom=coarse?Math.min(width/440,height/800):Math.min(width/510,height/930);
+    const landscapeZoom=coarse?Math.min(width/1050,height/450):Math.min(width/1440,height/810);
+    const hudZoom=Math.max(1,portraitZoom,landscapeZoom);
+    $('game-shell').style.setProperty('--hud-zoom',String(hudZoom));
+    document.documentElement.style.setProperty('--menu-zoom',String(Math.max(1,Math.min(hudZoom,height/800))));
+    measureInterface();
     ctx.imageSmoothingEnabled=false;
     snapCamera();
   }
-  function clampCamera(x,y) {
+  function cameraTarget() {
     const world=G.WORLD[state.scene];
     const halfW=width/scale/2,halfH=height/scale/2;
-    return {x:world.width<halfW*2?world.width/2:Math.max(halfW,Math.min(world.width-halfW,x)),y:world.height<halfH*2?world.height/2:Math.max(halfH,Math.min(world.height-halfH,y))};
+    const x=state.player.x,y=state.player.y-Math.min(54,halfH*.30);
+    // At the north fence use the space behind the header as a margin.
+    return {
+      x:Math.max(halfW,Math.min(world.width-halfW,x)),
+      y:Math.max(halfH-headerHeight/scale,Math.min(world.height-halfH,y))
+    };
   }
-  function snapCamera(){camera=clampCamera(state.player.x,state.player.y-70);}
+  function snapCamera(){camera=cameraTarget();}
   function playTone(kind) {music.effect(kind);}
   async function activateSound(effect) {
     if(!soundOn||document.hidden)return;
@@ -552,7 +596,7 @@
     ctx.drawImage(images.arcade,sx,sy,sw,sh,cabinet.x-cabinet.width/2,cabinet.y-cabinet.height,cabinet.width,cabinet.height);ctx.restore();
   }
   function teacherLabel(teacher){return teacher.name+(teacher.group?' · '+teacher.group:'');}
-  function drawActorNames(classmates,teachers) {
+  function drawActorNames(classmates,teachers,onlineNames=[]) {
     const range=state.scene==='outside'?145:80,limit=state.scene==='outside'?4:1;
     const distance=actor=>Math.hypot(actor.x-state.player.x,actor.y-state.player.y);
     // Only one nearby group label for anonymous 6B classmates. First names
@@ -568,15 +612,25 @@
     nearby.push(...teachers.filter(teacher=>distance(teacher)<145).map(teacher=>({...teacher,name:teacherLabel(teacher)})));
     ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
     ctx.font='bold '+Math.max(10,14/scale)+'px Trebuchet MS';
-    const placed=[];
+    // Reserve live players and their tags before positioning nearby names.
+    const placed=onlineNames.flatMap(tag=>[
+      {x:tag.x-tag.w/2,y:tag.top,w:tag.w,h:16},
+      {x:tag.actorX-16,y:tag.actorY-54,w:32,h:62}
+    ]);
+    if(!onlineNames.length)placed.push({x:state.player.x-16,y:state.player.y-54,w:32,h:62});
     for(const actor of nearby){
       const w=ctx.measureText(actor.name).width+12,h=Math.max(16,22/scale);
       const x=actor.x-w/2;let y=actor.y+4;
-      // Keep names legible when several students and staff are close together.
-      while(placed.some(box=>x<box.x+box.w+3&&x+w+3>box.x&&y<box.y+box.h+3&&y+h+3>box.y))y+=h+3;
+      const overlaps=top=>placed.some(box=>x<box.x+box.w+3&&x+w+3>box.x&&top<box.y+box.h+3&&top+h+3>box.y);
+      const above=actor.y-(actor.groupCode?40:57)-h;
+      if(overlaps(y)){
+        const options=[above,y+h+3,above-h-3];
+        y=options.find(top=>!overlaps(top));
+        if(y===undefined)continue;
+      }
       placed.push({x,y,w,h});
       ctx.fillStyle='#fff4dbea';ctx.strokeStyle='#31594bc0';ctx.lineWidth=1;
-      if(y>actor.y+4){ctx.beginPath();ctx.moveTo(actor.x,actor.y+2);ctx.lineTo(actor.x,y);ctx.stroke();}
+      if(y>actor.y+4 && y<actor.y+2*h){ctx.beginPath();ctx.moveTo(actor.x,actor.y+2);ctx.lineTo(actor.x,y);ctx.stroke();}
       ctx.beginPath();ctx.roundRect(x,y,w,h,4);ctx.fill();ctx.stroke();
       ctx.fillStyle='#264b40';ctx.fillText(actor.name,actor.x,y+h/2);
     }
@@ -635,7 +689,7 @@
   function drawFrame(time,dt) {
     ctx.fillStyle='#13382e';ctx.fillRect(0,0,width,height);
     if(!loaded)return;
-    const target=clampCamera(state.player.x,state.player.y-70),blend=media.matches?1:1-Math.exp(-9*dt);
+    const target=cameraTarget(),blend=media.matches?1:1-Math.exp(-9*dt);
     camera.x+=(target.x-camera.x)*blend;camera.y+=(target.y-camera.y)*blend;
     placeOliverInvitation();placeCrissInvitation();
     ctx.save();ctx.translate(width/2,height/2);ctx.scale(scale,scale);ctx.translate(-camera.x,-camera.y);
@@ -682,8 +736,12 @@
     const classmates=G.classmatesInScene(state,sixth,window.SchoolWorld?.time?.()??time).filter(a=>!hiddenIds.has(a.id)),teachers=G.teachersInScene(state);
     const actors=[...classmates.map(student=>({student,y:student.y})),...teachers.map(teacher=>({teacher,y:teacher.y})),...(state.scene==='classroom'?[{arcade:true,y:G.ARCADE.y}]:[]),{player:true,y:state.player.y}].sort((a,b)=>a.y-b.y);
     for(const actor of actors){if(actor.student)drawClassmate(actor.student);else if(actor.teacher)drawTeacher(actor.teacher);else if(actor.arcade)drawArcade();else drawPlayer();}
-    drawActorNames(classmates,teachers);
-    if(state.phase==='play')window.SchoolSala?.draw?.(ctx,state.scene,time,media.matches,drawStudentSprite);
+    const onlineNames=state.phase==='play'?window.SchoolSala?.draw?.(ctx,state.scene,time,media.matches,drawStudentSprite,{
+      left:camera.x-width/(2*scale),right:camera.x+width/(2*scale),
+      top:camera.y+(headerHeight-height/2)/scale
+    }):undefined;
+    drawActorNames(classmates,teachers,onlineNames);
+    keepPlayerVisible(onlineNames?.[0]);
     if(state.scene==='outside')window.RominaHideSeek.draw(ctx,time);
     for(let i=eventParticles.length-1;i>=0;i--){
       const e=eventParticles[i];e.life-=dt;e.x+=e.vx*dt;e.y+=e.vy*dt;e.vy+=150*dt;
@@ -1001,6 +1059,7 @@
   document.addEventListener('visibilitychange',()=>{clearInput();lastTime=0;if(document.hidden){window.PacmanArcade.suspend();window.TheaterRehearsal.suspend();window.PlaygroundGames.suspend();window.MissionActivities.suspend();window.RominaHideSeek.suspend();saveProgress();}G.refreshSchoolDay(state);syncUI();syncMusic();});
   window.addEventListener('pagehide',()=>{saveProgress();clearInput();window.TheaterRehearsal.destroy();music.destroy();cancelAnimationFrame(animationHandle);},{once:true});
   window.addEventListener('resize',resize);
+  window.addEventListener('school-controls-change',measureInterface);
   function loadImage(key,path) {
     return new Promise((resolve,reject)=>{
       const img=new Image();img.onload=()=>{images[key]=img;resolve();};img.onerror=()=>reject(new Error('No se pudo cargar '+key));img.src=window.INSURGENTES_ASSETS?.[key]||window.SchoolAssets?.url(path)||path;
@@ -1116,6 +1175,16 @@
     notify:showToast
   });
   window.SchoolWeather?.init({onModalChange:settingsVisibility});
+  if(window.ResizeObserver){
+    // Browser chrome can change 100dvh without a window resize.
+    new ResizeObserver(resize).observe(canvas);
+    const observer=new ResizeObserver(measureInterface);
+    observer.observe($('hud'));
+    for(const id of ['location-tag','sala-sidebar','weather-badge','dpad','action-button','interaction']){
+      const element=$(id);
+      if(element){overlays.set(element,null);observer.observe(element);}
+    }
+  }
   $('map-weather')?.addEventListener('click',()=>window.SchoolWeather.open());
   initControllerHints();readController();
   enableWorldControls(false);updateSoundButton();resize();installAgentTools();animationHandle=requestAnimationFrame(frame);

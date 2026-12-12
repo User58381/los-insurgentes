@@ -36,12 +36,12 @@
 }
 #sala-sidebar {
   position: absolute; z-index: 4; top: 145px; left: max(14px, env(safe-area-inset-left));
-  width: 195px; max-width: 45vw; color: #fff6dd; background: rgb(15 49 48 / 86%);
+  width: 195px; max-width: 45cqw; color: #fff6dd; background: rgb(15 49 48 / 86%);
   border: 1px solid #8cbaac; border-radius: 10px; box-shadow: 0 3px 9px #102f3544;
   font: 13px/1.3 "Trebuchet MS", sans-serif; text-align: left; overflow: hidden;
 }
 #sala-sidebar summary { cursor: pointer; padding: 8px 10px; font-weight: 800; color: #dbffea; touch-action: manipulation; }
-#sala-sidebar ul { list-style: none; margin: 0; padding: 0 10px 6px; max-height: min(24dvh, 185px); overflow: auto; overscroll-behavior: contain; touch-action: pan-y; }
+#sala-sidebar ul { list-style: none; margin: 0; padding: 0 10px 6px; max-height: min(24cqh, 185px); overflow: auto; overscroll-behavior: contain; touch-action: pan-y; }
 #sala-sidebar li { display: grid; gap: 1px; padding: 4px 0; border-top: 1px solid #d5e1cb33; }
 #sala-sidebar li b { overflow-wrap: anywhere; }
 #sala-sidebar small { color: #d0dbd7; font-size: .85em; }
@@ -67,10 +67,10 @@
   --right: max(12px, env(safe-area-inset-right, 0px));
   min-height: 0;
 }
-#sala-dialog { max-height: min(90dvh, calc(100dvh - var(--top) - var(--bottom) - 12px)); }
+#sala-dialog { max-height: min(calc(90dvh / var(--menu-zoom,1)), calc(100dvh - var(--top) - var(--bottom) - 12px)); }
 #sala-dialog h2 { font-size: clamp(21px, 6vw, 27px); }
 #sala-dialog [data-sala="roster"] {
-  max-height: clamp(65px, calc(86dvh - 355px), 355px);
+  max-height: clamp(65px, calc(86dvh / var(--menu-zoom,1) - 355px), 355px);
   overflow-y: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
@@ -92,7 +92,7 @@
   #sala-dialog li { font-size: 14px; }
   #sala-dialog li small { max-width: 52%; }
 }
-@media (max-height: 470px) and (min-width: 520px) {
+@media (max-height: 470px) and (min-width: 460px) {
   #sala-dialog { width: min(570px, calc(100vw - var(--left) - var(--right))); }
   #sala-dialog form { display: grid; grid-template-columns: 1fr 175px; align-items: end; gap: 6px 14px; }
   #sala-dialog form p { grid-column: 1 / -1; }
@@ -116,18 +116,37 @@
   .title-status { margin-bottom: 15px; }
   #touch-controls { bottom: max(16px, var(--bottom)); left: var(--left); right: var(--right); }
   #dpad button { font-family: Arial, sans-serif; font-variant-emoji: text; }
-  #toast { width: fit-content; max-width: min(44vw, 415px); z-index: 5; }
-  #interaction { white-space: normal; text-align: center; max-width: 45vw; }
+  #toast { width: fit-content; max-width: min(44cqw, 415px); z-index: 5; }
+  #interaction { white-space: normal; text-align: center; max-width: 45cqw; }
   #welcome-dialog { max-width: calc(100% - 16px); width: min(1180px, calc(100% - 16px)); }
   #welcome-continue { white-space: normal; }
 }
-@media (pointer: coarse) and (max-width: 480px) {
+/* Keep the entry, pause map and controls readable at the same scale as the
+   game. Short landscape windows keep the compact menu layouts below. */
+#start-screen, #sala-dialog, #welcome-dialog, #map-dialog, #controls-dialog, #weather-dialog, #quiz-dialog {
+  zoom: var(--menu-zoom, 1);
+}
+#map-dialog, #controls-dialog, #weather-dialog, #quiz-dialog { max-height: calc(90dvh / var(--menu-zoom, 1)); }
+#map-dialog { container: pause / inline-size; }
+@container pause (max-width: 560px) {
+  .map-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .map-image-wrap { max-width: 380px; margin: auto; }
+  .uniform-control { flex-direction: column; align-items: stretch; }
+  .challenge-list { grid-template-columns: minmax(0,1fr); }
+  .map-guide, .adventure-tools { overflow-wrap: anywhere; }
+}
+#start-screen { container: title / inline-size; }
+#welcome-dialog { container: welcome / size; max-height: calc(94dvh / var(--menu-zoom,1)); }
+@container title (max-width: 660px) {
   #title-controls-settings { display: flex; margin: 8px auto 2px; }
-  #start-title { font-size: clamp(46px,14.4vw,68px); }
+  #start-title { font-size: clamp(46px,14.4cqw,82px); letter-spacing: -2px; }
+  .adventure-title { font-size: 23px; letter-spacing: 0; }
   .title-status { margin-bottom: 20px; }
+}
+@container welcome (max-width: 640px) and (height > 450px) {
   .director-speech { display: block; left: 9px; right: 9px; bottom: 12px; padding: 28px 12px 12px; }
   #director-name { left: 6px; top: -18px; font-size: 15px; padding: 7px 10px; }
-  #director-message { font-size: clamp(15px,4.2vw,17px); line-height: 1.4; }
+  #director-message { font-size: clamp(15px,4.2cqw,17px); line-height: 1.4; }
   .welcome-actions { max-width: none; min-width: 0; margin: 13px 0 0; }
   #welcome-continue { width: 100%; margin: 0; }
   #welcome-dialog .director-portrait { width: 66%; right: 10%; bottom: 290px; max-height: calc(100% - 294px); }
@@ -144,9 +163,31 @@
   .welcome-actions { width: 164px; min-width: 0; }
   #welcome-continue { min-height: 44px; padding: 8px 9px; }
 }
-@media (max-width: 720px), (max-height: 570px) {
+/* The canvas and its speech bubbles stay in screen coordinates. Only the
+   interface scales, with breakpoints based on its available layout space. */
+#world-ui {
+  position: absolute;
+  inset: 0;
+  container: world-ui / size;
+  zoom: var(--hud-zoom, 1);
+  pointer-events: none;
+}
+#world-ui :is(#sala-sidebar, .weather-badge) { pointer-events: auto; }
+#world-ui .over-player:not(:hover, :focus-within) { opacity: .24; }
+@container world-ui (width > 540px) and (height > 570px) {
+  #interaction { top: 100px; bottom: auto; max-width: min(46cqw, 460px); white-space: normal; text-align: center; }
+  #toast { top: 175px; }
+}
+@container world-ui (540px < width <= 720px) and (height > 570px) {
+  #interaction { top: 96px; font-size: 14px; padding: 7px 10px; max-width: calc(100cqw - 320px); }
+}
+@container world-ui (min-width: 371px) and (min-height: 571px) {
+  #dpad { grid-template-rows: repeat(3,50px); grid-template-columns: repeat(3,50px); }
+  #action-button { width: 86px; height: 86px; }
+}
+@container world-ui (max-width: 720px) or (max-height: 570px) {
   #hud { gap: 8px; padding: max(7px,var(--top)) var(--right) 12px var(--left); }
-  .hud-title { gap: 2px; }
+  .hud-title { min-width: 0; gap: 2px; }
   #player-name { font-size: 13px; line-height: 1.25; }
   #objective { font-size: 14px; line-height: 1.25; max-width: 100%; }
   .hud-actions { gap: 6px; }
@@ -160,17 +201,18 @@
   .weather-badge > span:first-child { font-size: 20px; }
   .weather-badge small { font-size: 9px; }
   #sala-sidebar { width: 138px; font-size: 12px; left: var(--left); top: calc(max(7px,var(--top)) + 89px); }
-  #sala-sidebar ul { max-height: min(15dvh, 96px); }
+  #sala-sidebar ul { max-height: min(15cqh, 96px); }
   #sala-sidebar summary { min-height: 34px; padding: 9px 8px; }
-  #toast { width: fit-content; max-width: calc(50vw - 16px); padding: 9px 10px; font-size: 14px; }
+  #toast { width: fit-content; max-width: calc(50cqw - 16px); padding: 9px 10px; font-size: 14px; }
 }
-@media (max-width: 540px) {
+@container world-ui ((max-width: 540px) and (height > 570px)) or (width < 460px) {
   #hud {
     display: grid; grid-template-columns: minmax(0,1fr) auto auto auto; grid-template-rows: auto auto auto;
     gap: 1px 5px; align-content: start;
   }
   .hud-title, .hud-actions { display: contents; }
   #player-name { grid-area: 1 / 1; display: block; }
+  #keyboard-hint { display: none; }
   #objective { grid-area: 3 / 1 / 4 / -1; margin-top: 5px; }
   .score { grid-area: 2 / 1; display: flex; align-items: center; gap: 5px; text-align: left; }
   #stars { font-size: 17px; letter-spacing: 0; }
@@ -179,34 +221,34 @@
   #sound-button { grid-area: 1 / 3 / 3; }
   #sala-hud-button { grid-area: 1 / 4 / 3; padding: 0 8px; font-size: 13px; }
   #location-tag, .weather-badge { top: calc(max(7px,var(--top)) + 81px); }
-  #location-tag { max-width: calc(100vw - 141px); font-size: 12px; }
-  #sala-sidebar { top: calc(max(7px,var(--top)) + 126px); max-width: 41vw; }
+  #location-tag { max-width: calc(100cqw - 141px); font-size: 12px; }
+  #sala-sidebar { top: calc(max(7px,var(--top)) + 126px); max-width: 41cqw; }
   #sala-sidebar [data-online-notice] { font-size: 11px; padding: 5px 8px; }
-  #toast, #toast.visible { top: calc(max(7px,var(--top)) + 132px); left: auto; right: var(--right); transform: none; max-width: 49vw; }
-  #interaction { width: fit-content; max-width: calc(100vw - 141px); top: calc(max(7px,var(--top)) + 77px); bottom: auto; left: var(--left); transform: none; padding: 6px; font-size: 13px; }
+  #toast, #toast.visible { top: calc(max(7px,var(--top)) + 132px); left: auto; right: var(--right); transform: none; max-width: 49cqw; }
+  #interaction { width: fit-content; max-width: calc(100cqw - 141px); top: calc(max(7px,var(--top)) + 77px); bottom: auto; left: var(--left); transform: none; padding: 6px; font-size: 13px; white-space: normal; }
   #interaction .keycap { padding: 2px 5px; margin-right: 2px; }
-  #game-shell:has(#interaction:not([hidden])) #location-tag { display: none; }
+  #location-tag:has(+ #interaction:not([hidden])) { display: none; }
 }
-@media (max-width: 370px) {
-  #game-shell { --left: max(8px,env(safe-area-inset-left)); --right: max(8px,env(safe-area-inset-right)); }
+@container world-ui (max-width: 370px) {
+  #hud, #touch-controls { --left: max(8px,env(safe-area-inset-left)); --right: max(8px,env(safe-area-inset-right)); }
   #points { font-size: 11px; white-space: normal; }
   #stars { font-size: 15px; }
   .hud-actions button, #sala-hud-button { padding-inline: 6px; }
   #dpad { grid-template-rows: repeat(3,42px); grid-template-columns: repeat(3,42px); }
 }
-@media (max-height: 570px) and (min-width: 541px) {
+@container world-ui (max-height: 570px) and (min-width: 460px) {
   #location-tag { top: calc(max(7px, var(--top)) + 52px); left: 50%; transform: translateX(-50%); }
   #sala-sidebar { top: calc(max(7px,var(--top)) + 51px); }
-  #sala-sidebar ul { max-height: clamp(38px,calc(100dvh - 288px),85px); }
+  #sala-sidebar ul { max-height: clamp(38px,calc(100cqh - 288px),85px); }
   html:is([data-touch-size=large],[data-touch-size=xl]) #sala-sidebar [data-online-notice] { display: none; }
   #sala-sidebar [data-online-notice] { font-size: 11px; padding: 5px 6px; }
   #sala-sidebar li { padding: 2px 0; }
   #sala-sidebar summary { min-height: 32px; padding: 7px 8px; }
   .weather-badge small { display: none; }
   .hud-title { min-width: 0; }
-  #objective { font-size: clamp(12px,2.15vw,14px); line-height: 1.17; }
-  #toast { top: calc(max(7px,var(--top)) + 87px); max-width: min(43vw,360px); }
-  #interaction { bottom: max(12px,var(--bottom)); padding: 7px 11px; font-size: 14px; max-width: 42vw; }
+  #objective { font-size: clamp(12px,2.15cqw,14px); line-height: 1.17; }
+  #toast { top: calc(max(7px,var(--top)) + 87px); max-width: min(43cqw,360px); }
+  #interaction { bottom: max(12px,var(--bottom)); padding: 7px 11px; font-size: 14px; max-width: 42cqw; }
   #dpad { grid-template-rows: repeat(3,40px); grid-template-columns: repeat(3,40px); }
 }
 
@@ -250,7 +292,7 @@
 }
 .score-help summary { font-weight: 800; line-height: 1.35; padding: 12px 0; cursor: pointer; }
 .map-guide .score-help p { font-size: 15px; line-height: 1.35; margin: 0 0 10px; }
-@media (max-height: 470px) and (min-width: 520px) {
+@media (max-height: 470px) and (min-width: 460px) {
   #sala-dialog #remember-choice { grid-area: 3 / 1 / 4 / 3; margin: 1px 0 0; padding: 6px 10px; }
   #sala-dialog [data-sala="join"] { grid-area: 2 / 2; }
   #sala-dialog [data-sala="status"] { margin: 7px 0 0; font-size: 14px; }

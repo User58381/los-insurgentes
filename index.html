@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es" data-version="v26-a7e9701aa7c22eaa">
+<html lang="es" data-version="v26-c8086b26422d0187">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
@@ -8,40 +8,42 @@
   <meta name="description" content="La aventura del saber: entra con tu ID, explora Los Insurgentes, resuelve retos y juega con tus compañeros.">
   <title>Los Insurgentes · La aventura del saber</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231a5554'/%3E%3Cpath d='M32 10l6 14 15 2-11 10 3 16-13-8-13 8 3-16-11-10 15-2z' fill='%23ffd168'/%3E%3C/svg%3E">
-  <link id="game-style" rel="stylesheet" href="style.css?v=v26-a7e9701aa7c22eaa">
-  <link id="weather-style" rel="stylesheet" href="weather.css?v=v26-a7e9701aa7c22eaa">
-  <link id="controls-style" rel="stylesheet" href="controls.css?v=v26-a7e9701aa7c22eaa">
-  <link id="hide-seek-style" rel="stylesheet" href="hide-seek.css?v=v26-a7e9701aa7c22eaa">
-  <link id="sala-online-style" rel="stylesheet" href="sala-online.css?v=v26-a7e9701aa7c22eaa">
-  <script defer src="bootstrap.js?v=v26-a7e9701aa7c22eaa"></script>
+  <link id="game-style" rel="stylesheet" href="style.css?v=v26-c8086b26422d0187">
+  <link id="weather-style" rel="stylesheet" href="weather.css?v=v26-c8086b26422d0187">
+  <link id="controls-style" rel="stylesheet" href="controls.css?v=v26-c8086b26422d0187">
+  <link id="hide-seek-style" rel="stylesheet" href="hide-seek.css?v=v26-c8086b26422d0187">
+  <link id="sala-online-style" rel="stylesheet" href="sala-online.css?v=v26-c8086b26422d0187">
+  <script defer src="bootstrap.js?v=v26-c8086b26422d0187"></script>
 </head>
 <body>
   <main id="game-shell" aria-label="Aventura en la escuela Los Insurgentes">
     <canvas id="world" tabindex="0" aria-label="Terreno de la escuela. Flechas para moverte, Enter para A, espacio para B y correr, E para pausa y mapa."></canvas>
-    <header id="hud">
-      <div class="hud-title"><span id="player-name" class="school-name player-name" aria-label="Personaje que controlas">LOS INSURGENTES</span><span id="objective">Entra por el portón azul</span></div>
-      <div class="hud-actions">
-        <span class="score" aria-label="Estrellas conseguidas"><span id="stars">☆☆☆</span><small id="points">0 puntos</small></span>
-        <button id="map-button" class="square-button" type="button" aria-label="Pausa, mapa y ayuda" title="Pausa y mapa (E)">Mapa</button>
-        <button id="sound-button" class="square-button" type="button" aria-label="Activar sonido" aria-pressed="false" title="Activar sonido">♪</button>
-      </div>
-    </header>
-    <div id="location-tag">Entrada · Los Insurgentes</div>
-    <div id="interaction" hidden><span class="keycap"><span class="desktop-keys">Enter / </span>A</span> <span id="interaction-label"></span></div>
     <div id="oliver-invitation" class="speech-bubble" hidden><strong>Oliver</strong><span>¿Quieres jugar trompo conmigo?</span></div>
     <div id="criss-invitation" class="speech-bubble" hidden><strong>Criss</strong><span>¿Me ayudas a limpiar la explanada?</span></div>
-    <div id="toast" role="status" aria-live="polite"></div>
-    <div id="touch-controls" aria-label="Controles del juego">
-      <div id="dpad" aria-label="Movimiento">
-        <button type="button" data-direction="up" aria-label="Caminar hacia arriba">▲</button>
-        <button type="button" data-direction="left" aria-label="Caminar a la izquierda">◀︎</button>
-        <span class="dpad-center" aria-hidden="true"></span>
-        <button type="button" data-direction="right" aria-label="Caminar a la derecha">▶︎</button>
-        <button type="button" data-direction="down" aria-label="Caminar hacia abajo">▼</button>
+    <div id="world-ui">
+      <header id="hud">
+        <div class="hud-title"><span id="player-name" class="school-name player-name" aria-label="Personaje que controlas">LOS INSURGENTES</span><span id="objective">Entra por el portón azul</span></div>
+        <div class="hud-actions">
+          <span class="score" aria-label="Estrellas conseguidas"><span id="stars">☆☆☆</span><small id="points">0 puntos</small></span>
+          <button id="map-button" class="square-button" type="button" aria-label="Pausa, mapa y ayuda" title="Pausa y mapa (E)">Mapa</button>
+          <button id="sound-button" class="square-button" type="button" aria-label="Activar sonido" aria-pressed="false" title="Activar sonido">♪</button>
+        </div>
+      </header>
+      <div id="location-tag">Entrada · Los Insurgentes</div>
+      <div id="interaction" hidden><span class="keycap"><span class="desktop-keys">Enter / </span>A</span> <span id="interaction-label"></span></div>
+      <div id="toast" role="status" aria-live="polite"></div>
+      <div id="touch-controls" aria-label="Controles del juego">
+        <div id="dpad" aria-label="Movimiento">
+          <button type="button" data-direction="up" aria-label="Caminar hacia arriba">▲</button>
+          <button type="button" data-direction="left" aria-label="Caminar a la izquierda">◀︎</button>
+          <span class="dpad-center" aria-hidden="true"></span>
+          <button type="button" data-direction="right" aria-label="Caminar a la derecha">▶︎</button>
+          <button type="button" data-direction="down" aria-label="Caminar hacia abajo">▼</button>
+        </div>
+        <button id="action-button" type="button" aria-label="Interactuar"><strong>A</strong><span>Acción</span></button>
       </div>
-      <button id="action-button" type="button" aria-label="Interactuar"><strong>A</strong><span>Acción</span></button>
+      <footer id="keyboard-hint"><span id="movement-hint">Flechas · Caminar</span><span>Enter · A</span><span>Espacio · B</span><span>E · Pausa</span></footer>
     </div>
-    <footer id="keyboard-hint"><span id="movement-hint">Flechas · Caminar</span><span>Enter · A</span><span>Espacio · B</span><span>E · Pausa</span></footer>
     <div id="fade" aria-hidden="true"></div>
     <section id="start-screen" class="intro-screen" aria-labelledby="start-title">
       <img id="title-school" class="intro-background" alt="La Escuela Primaria Los Insurgentes en pixel art">

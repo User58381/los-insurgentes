@@ -636,7 +636,7 @@
     updatePanel();
   }
 
-  function draw(context, scene, time, reducedMotion, sprite) {
+  function draw(context, scene, time, reducedMotion, sprite, view) {
     if (!session) return;
     const now = Date.now(), ms = performance.now();
     const actors = [], local = hooks.position();
@@ -681,30 +681,37 @@
     for (const {peer, x, y, self} of actors.reverse()) {
       const greeting = !self && peer.greeting > 0 && Math.abs(now - peer.greeting) < 7000;
       const label = (self ? 'Tú · ' : greeting ? '¡Hola! · ' : '') + (online.get(peer.playerId)?.label || peer.name) + (peer.group === '3A' ? ' ◆' : ' ●');
-      const width = context.measureText(label).width + 14;
-      const labelTop = y - (teacherProfile(online.get(peer.playerId)) ? 77 : 69);
+      const bounds = self && view;
+      const width = Math.min(context.measureText(label).width + 14, bounds ? view.right-view.left-8 : Infinity);
+      // Keep the local name inside the viewport, even at the corners of the field.
+      const center = bounds ? Math.max(view.left+width/2+4, Math.min(view.right-width/2-4, x)) : x;
+      const above = y - (teacherProfile(online.get(peer.playerId)) ? 77 : 69);
+      const labelTop = bounds && above < view.top+3 ? y+11 : above;
       let top = labelTop;
-      while (placed.some(box => Math.abs(x - box.x) < (width + box.w) / 2 + 2 && Math.abs(top - box.top) < 18)) top -= 18;
-      placed.push({x, w: width, top});
+      while ((!self && Math.abs(center-local.x)<width/2+16 && top>local.y-72 && top<local.y+8) ||
+        placed.some(box => Math.abs(center - box.x) < (width + box.w) / 2 + 2 && Math.abs(top - box.top) < 18)) top -= 18;
+      placed.push({x:center, w:width, top, actorX:x, actorY:y});
       const accent = peer.group === '3A' ? '#ffd459' : '#6eebff';
       if (top < labelTop) {
         context.strokeStyle = accent; context.lineWidth = 1;
         context.beginPath(); context.moveTo(x, top + 16); context.lineTo(x, y - 46); context.stroke();
       }
       context.fillStyle = '#18343e'; context.strokeStyle = accent; context.lineWidth = 1.5;
-      context.beginPath(); context.roundRect(x - width / 2, top, width, 16, 5); context.fill(); context.stroke();
-      context.fillStyle = greeting ? '#ffe68f' : '#fff'; context.fillText(label, x, top + 8);
+      context.beginPath(); context.roundRect(center - width / 2, top, width, 16, 5); context.fill(); context.stroke();
+      context.fillStyle = greeting ? '#ffe68f' : '#fff'; context.fillText(label, center, top + 8, width - 13);
     }
     context.restore();
+    return placed;
   }
 
   function init(options) {
     hooks = options;
-    document.getElementById('game-shell').insertAdjacentHTML('beforeend', `
+    document.getElementById('world-ui').insertAdjacentHTML('beforeend', `
       <aside id="sala-sidebar" aria-label="Jugadores en línea" hidden>
         <details open><summary><span data-online-count>En línea</span></summary><ul data-online-people></ul></details>
         <p data-online-notice role="status" aria-live="polite"></p>
-      </aside>
+      </aside>`);
+    document.getElementById('game-shell').insertAdjacentHTML('beforeend', `
       <dialog id="sala-dialog" aria-labelledby="sala-heading">
         <header><h2 id="sala-heading">Sala de la escuela</h2><button type="button" class="close-button" data-sala="close" aria-label="Volver al juego">✕</button></header>
         <form data-sala="form" autocomplete="off">
