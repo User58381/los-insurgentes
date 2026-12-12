@@ -597,6 +597,22 @@ test('sala: los NPC aparecen tras el acceso y se reemplazan por los jugadores co
   drawAt(1400);assert.equal(rendered.size,17);assert(!rendered.has('s6b-14'));
   assert.equal(texts.filter(text=>text==='6.º B').length,1);
   active.delete('s6b-14');await sync();drawAt(1500);assert.equal(rendered.size,18);assert(rendered.has('s6b-14'));
+  w.SchoolSala.open();d.querySelector('[data-sala="leave"]').click();
+  // With a newer room server, the same slots carry reviewed names in any order.
+  for(const entry of sixth)entry.push('Luz');
+  sixth[0][2]='Nube';sixth[1][2]='Nombre Apellido';sixth[2][2]='ID12345678';
+  sixth[14][2]='Índigo';sixth.reverse();
+  await logIn();
+  assert.equal(w.SchoolSala.classmateName('s6b-02'),'');
+  assert.equal(w.SchoolSala.classmateName('s6b-03'),'');
+  assert.equal(w.SchoolSala.classmateName('s6b-04'),'Luz 1');
+  assert.equal(w.SchoolSala.classmateName('s6b-05'),'Luz 2');
+  assert.equal(w.SchoolSala.classmateName('s6b-15'),'Índigo');
+  const next=T.getState();next.scene='classroom6b';Object.assign(next.player,{x:638,y:376});
+  drawAt(1600);assert(texts.includes('Índigo'));assert(!texts.includes('6.º B'));
+  w.SchoolSala.open();d.querySelector('[data-sala="leave"]').click();
+  assert.equal(w.SchoolSala.classmateName('s6b-15'),'');
+  assert.equal(w.SchoolSala.classmates().length,0);
 });
 
 test('editor reservado a docentes con sesión verificada, incluso al cambiar de usuario durante la comprobación',async()=>{

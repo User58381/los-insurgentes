@@ -6,7 +6,9 @@ Para jugar, escribe tu ID de Aula Digital QR. La sala te asigna tu grupo y tu pe
 
 El cartel de la explanada y el pizarrón de Emilio muestran los puntos que los alumnos han ganado **jugando**. Todos ven los mismos totales por grupo. El servicio guarda las recompensas en la base compartida y reconoce los reintentos. Las hojas de reportes se utilizan para validar la identidad. La partida de cada alumno se sincroniza con su perfil. Conviene mantener el ID en privado y cerrar la sesión en dispositivos compartidos.
 
-La puerta entre 1.º B y 5.º A lleva al salón de Emilio. El menú de clima permite probar la lluvia, la tormenta y la neblina del patio.
+La puerta entre 1.º B y 5.º A lleva al salón de Emilio. Cuando te acercas a sus alumnos en el patio o en el salón, ves su nombre de pila aunque estén desconectados. Un número pequeño distingue a los compañeros de 6.º B que comparten nombre. El aro de color identifica a quienes están jugando en ese momento.
+
+El menú de clima permite probar la lluvia, la tormenta y la neblina del patio.
 
 En **Mapa → Clima y uniforme de invierno**, el martes de 3.º A y el jueves de 6.º B ofrecen dos opciones. El juego muestra Educación Física al inicio. Se puede elegir blanco y cuadros de manera independiente para cada grupo en ese dispositivo. La función `configureUniforms` de `weather.js` aplica ambos horarios sobre la semana de `engine.js`. El reto de uniformes acepta las dos respuestas en el día correspondiente. En automático, los dos grupos pasan a invierno a 18 °C o menos, salvo que se ajuste el umbral.
 

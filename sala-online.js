@@ -9,6 +9,37 @@
   const directions = ['down', 'left', 'right', 'up'];
   const pollMs = 900;
   let channel = null, nextSocket = 0, classmates = [], present = new Set();
+  const classmateNames = new Map();
+  const sixthId = /^s6b-(?:0[1-9]|[12]\d|3[01])$/;
+  function givenName(value) {
+    if(typeof value !== 'string')return '';
+    const word=value.trim().normalize('NFC');
+    return word.length<=32 && /^[\p{L}\p{M}]+(?:[-’'][\p{L}\p{M}]+)?$/u.test(word) ? word : '';
+  }
+  function setClassmates(rows) {
+    // Names belong to the current session, never to saved games or the map.
+    classmateNames.clear();
+    classmates=[];
+    const seen=new Set(), sameName=new Map();
+    for(const row of Array.isArray(rows)?rows:[]){
+      if(!Array.isArray(row))continue;
+      const [id,style,value]=row;
+      if(typeof id!=='string'||!sixthId.test(id)||seen.has(id))continue;
+      seen.add(id);
+      classmates.push({id,style:style===1?'girl':'boy'});
+      const name=givenName(value);
+      if(!name)continue;
+      classmateNames.set(id,name);
+      const key=name.toLocaleLowerCase('es');
+      if(!sameName.has(key))sameName.set(key,[]);
+      sameName.get(key).push(id);
+    }
+    // Two classmates can share a first name. Use only a stable game number.
+    for(const ids of sameName.values()){
+      if(ids.length<2)continue;
+      ids.sort().forEach((id,i)=>classmateNames.set(id,classmateNames.get(id)+' '+(i+1)));
+    }
+  }
   let socketRetry = 0, wsDue = 0, httpDue = 0, inActivity = false;
   // The quota belongs to the whole school, even when players split across rooms.
   // 58 active players: 72.5 inbound messages/s. HTTPS polls cost a full request.
@@ -231,6 +262,7 @@
   }
 
   function displayName(row) {
+    if(row?.group==='6B' && classmateNames.has(row.characterId))return classmateNames.get(row.characterId);
     return typeof row?.displayName === 'string' && row.displayName.trim()
       ? row.displayName.trim().slice(0, 36) : 'Alumno';
   }
@@ -357,7 +389,7 @@
     const signedIn = session;
     session = null;
     showEditorAccess();
-    disconnect(); nextSocket=socketRetry=wsDue=httpDue=0; inActivity=false; classmates=[]; present=new Set();
+    disconnect(); nextSocket=socketRetry=wsDue=httpDue=0; inActivity=false; setClassmates([]); present=new Set();
     clearOnline();
     personal = null;
     rosterKey = '';
@@ -497,12 +529,10 @@
       if (!data.token || !data.playerId || !/^[a-f0-9]{64}$/i.test(data.profileKey) || !Object.hasOwn(groups, data.group)) {
         release(data.token); throw new Error();
       }
+      setClassmates(data.classmates);
       session = {token:data.token, playerId:data.playerId, name:displayName(data), group:data.group,
         characterId:data.characterId, live:data.transport==='ws', role:teacherProfile(data)?'teacher':'student'};
       showEditorAccess();
-      classmates = (Array.isArray(data.classmates)?data.classmates:[])
-        .filter(r=>Array.isArray(r) && /^s6b-\d{2}$/.test(r[0]))
-        .map(([id,style])=>({id,name:'6.º B',style:style===1?'girl':'boy'}));
       applyOnline(data.online, false);
       ui.id.value = '';
       connectionText = '';
@@ -835,7 +865,7 @@
   }
   window.SchoolSala = {
     ...(cabinet ? {enterCabinet,leaveCabinet} : {}),
-    classmates:()=>classmates, activeCharacters:()=>present,
+    classmates:()=>classmates, classmateName:id=>classmateNames.get(id)||'', activeCharacters:()=>present,
     prepareUpdate, cancelUpdate, isResuming: () => resuming,
     init, draw, open, refreshSidebar, isTeacher, verifyEditor, submitScore, wake: () => schedule(0), authenticated: () => Boolean(session), personalPoints: () => personal, isOpen: () => Boolean(dialog?.open), totals: () => totals, updatedAt: () => updatedAt,
     identity: () => session ? (online.get(session.playerId)?.label || session.name) + ' · ' + groups[session.group] : '',

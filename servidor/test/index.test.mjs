@@ -225,6 +225,30 @@ test('credits real game rules per authenticated member; retries, parallel events
 });
 
 import {prepare} from '../armar-config.mjs';
+test('6B sends verified first names only at authenticated join and resume, keyed by character', async t=>{
+  const sources=['3A','6B'].map(classId=>({classId,spreadsheetId:'test-'+classId,gid:'0'}));
+  const data=JSON.parse(prepare(sources,[sample[0],{classId:'6B',rows:[
+    {...sample[1].rows[0],characterId:'s6b-22'},
+    {id:'ID00000004',characterId:'s6b-06',displayName:'Índigo'},
+    {id:'ID00000005',characterId:'s6b-07',displayName:'Sol'}
+  ]}]));
+  data.profiles['6B'][2][1]='Nombre Apellido';
+  const env=testEnv([],{SCHOOL_CONFIG:JSON.stringify(data)});
+  t.mock.method(globalThis,'fetch',async()=>new Response('down',{status:503}));
+  const joined=await call(env,joinA);
+  const expected=[['s6b-22',1,'Luna'],['s6b-06',0,'Índigo'],['s6b-07',0,'']];
+  for(const response of [joined,await call(env,{action:'resume',token:joined.token})]){
+    assert.deepEqual(response.classmates,expected);
+    for(const [ref] of data.profiles['6B'])assert(!JSON.stringify(response).includes(ref));
+    assert(!JSON.stringify(response).includes('Apellido'));
+  }
+  for(const input of [{action:'totals'},{...joinB,studentId:'IDFFFFFFFF'},{action:'resume',token:'bad'},{...position,token:joined.token}]){
+    const response=await call(env,input);
+    assert.equal(response.classmates,undefined);
+    assert(!JSON.stringify(response).includes('Índigo'));
+  }
+});
+
 test('a signed roster maps the ID, forces its student avatar and never gives a 6B player a 3A avatar', async t=>{
   const sources = ['3A','6B'].map(classId=>({classId,spreadsheetId:'test-'+classId,gid:'0'}));
   const data=prepare(sources,sample);

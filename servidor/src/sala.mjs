@@ -118,9 +118,12 @@ function characterKey(group, id) {
   if (group==='6B') return /^s6b-\d{2}$/.test(id)?id:null;
   return /^[a-z0-9_-]{1,50}$/i.test(id) && !id.startsWith('s6b-') ? id : null;
 }
-// Only anonymous sprite references leave the server for offline classmates.
+// Only successful joins and resumes receive these labels. Keep the two original
+// fields first for old clients. Never forward the membership reference or ID.
 function classmates(env) {
-  return (env.PROFILES?.['6B'] || []).map(a=>[characterKey('6B',a[3]),a[2]===1?1:0]).filter(a=>a[0]);
+  return (env.PROFILES?.['6B'] || [])
+    .map(a=>[characterKey('6B',a[3]),a[2]===1?1:0,verifiedName({displayName:a[1]})])
+    .filter(a=>a[0]);
 }
 function profile(env, group, member) {
   const ref = env.PROFILES?.[group]?.find(a => a[0] === member.slice(0,32));

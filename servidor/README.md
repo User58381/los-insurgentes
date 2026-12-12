@@ -1,6 +1,8 @@
 # La sala de Los Insurgentes
 
-El navegador carga el juego desde GitHub Pages. El Worker recibe el ID en un POST y comprueba en el servidor si aparece en exactamente uno de los dos grupos. Un único Durable Object con SQLite gestiona la escuela. Las posiciones se actualizan en memoria. Las partidas, recompensas y saldos se guardan en SQLite. La lista de conectados requiere una sesión válida. De los alumnos desconectados de 6.º B se envían únicamente códigos de personaje y modelos de uniforme.
+El navegador carga el juego desde GitHub Pages. El Worker recibe el ID en un POST y comprueba en el servidor si aparece en exactamente uno de los dos grupos. Un único Durable Object con SQLite gestiona la escuela. Las posiciones se actualizan en memoria. Las partidas, recompensas y saldos se guardan en SQLite. La lista de conectados requiere una sesión válida.
+
+Al entrar o reanudar una sesión válida, cada personaje de 6.º B incluye su código de juego, el modelo de uniforme y el nombre de pila validado del perfil privado. El navegador mantiene estos rótulos en memoria hasta que termina la sesión. Un cliente que reciba solo los dos primeros campos conserva el rótulo de grupo.
 
 Las hojas se consultan para comprobar la pertenencia al grupo. Se vuelve a consultar como máximo cada cinco minutos por grupo al iniciar sesión. Si una consulta falla, se admite una copia verificada durante un máximo de 72 horas. Una sesión dura hasta ocho horas. La presencia caduca tras 35 segundos de inactividad. Al volver a entrar con el mismo ID se reemplaza la sesión anterior.
 

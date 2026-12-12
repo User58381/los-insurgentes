@@ -14,8 +14,9 @@ const http=require('node:http');
 const students=[
   {id:'ID0000A0B1',displayName:'Rocío',avatar:'girl',characterId:'demo',group:'3A'},
   {id:'ID0000C0D2',displayName:'Coral',avatar:'boy',characterId:'s6b-01',group:'6B'},
-  {id:'ID00000003',displayName:'Iris',avatar:'girl',characterId:'s6b-02',group:'6B'}];
-const [a,b,home]=students,unknown='ID000000FF',professor='DOC'+'A'.repeat(24);
+  {id:'ID00000003',displayName:'Iris',avatar:'girl',characterId:'s6b-02',group:'6B'},
+  {id:'ID00000004',displayName:'Índigo',avatar:'girl',characterId:'s6b-13',group:'6B'}];
+const [a,b,home,npc]=students,unknown='ID000000FF',professor='DOC'+'A'.repeat(24);
 const ids=[...students.map(s=>s.id),unknown,professor];
 const containsId=str=>ids.some(id=>String(str).toUpperCase().includes(id));
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
@@ -29,21 +30,34 @@ async function run(browser) {
  globalThis.fetch=()=>{throw new Error('No external network');};
  const school=(await import('../servidor/src/sala.mjs')).default;
  const {testEnv}=await import('../servidor/test/test-db.mjs');
- const env=testEnv(['3A','6B'].map(classId=>({classId,rows:students.filter(row=>row.group===classId)})));
+ const {prepare}=await import('../servidor/armar-config.mjs');
+ const roster=['3A','6B'].map(classId=>({classId,rows:students.filter(row=>row.group===classId)}));
+ const sources=roster.map(({classId})=>({classId,spreadsheetId:'test-'+classId,gid:'0'}));
+ const env=testEnv([],{SCHOOL_CONFIG:prepare(sources,roster)});
  const scalar=(sql)=>env.DB.prepare(sql).first().n;
  const sessionCount=()=>scalar('SELECT count(*) AS n FROM sala_sessions');
  let lag=0,abortNext=false,consumed=false;
  const context=await browser.newContext({viewport:{width:768,height:1280},locale:'es-MX',serviceWorkers:'block',reducedMotion:'reduce'});
  async function fixture(context){
- await context.addInitScript(()=>{
+ await context.addInitScript(npcName=>{
   window.INSURGENTES_SALA_URL=location.origin+'/api/sala';
+  // Observe a real nameplate, not a chat or roster entry. This NPC never logs in.
+  const fill=CanvasRenderingContext2D.prototype.fillText;
+  window.__npcDraws=window.__npcOutsideSession=0;
+  CanvasRenderingContext2D.prototype.fillText=function(label,...args){
+   if(this.canvas.id==='world' && label===npcName){
+    window.__npcDraws++;
+    if(!window.SchoolSala?.authenticated())window.__npcOutsideSession++;
+   }
+   return fill.call(this,label,...args);
+  };
   Object.defineProperty(window,'WebSocket',{value:undefined});
   Object.defineProperty(document,'modelContext',{configurable:true,value:{registerTool(t){(window.__uiTools??={})[t.name]=t;}}});
   if(window===top&&location.pathname.endsWith('maquinita.html')){
    const real=Date.now.bind(Date);
    window.__clockDelta=0;Date.now=()=>real()+window.__clockDelta;
   }
- });
+ },npc.displayName);
  }
  const server=http.createServer(async(req,res)=>{
    const url=new URL(req.url,origin);
@@ -104,10 +118,19 @@ async function run(browser) {
    }
    console.log('OK',label);stage=label;
  }
+ async function checkClassmate(f,playing){
+   assert.equal(await f.evaluate(id=>SchoolSala.classmateName(id),npc.characterId),playing?npc.displayName:'');
+   if(playing)return;
+   assert.equal(await f.evaluate(()=>SchoolSala.classmates().length),0);
+   assert(!await f.evaluate(name=>document.body.innerText.includes(name),npc.displayName));
+   // Also catch transient draws between turns, even if the frame was hidden.
+   assert.equal(await f.evaluate(()=>window.__npcOutsideSession),0);
+ }
  async function ready(){
    await waitState('listo');await until(()=>sessionCount()===0,'server released old profile');
    const f=await frame();
    assert(!await f.evaluate(()=>window.SchoolSala?.authenticated()));
+   await checkClassmate(f,false);
    assert(await page.evaluate(()=>!/(?:Rocío|Coral|Iris|Usar el mismo ID|Cambiar ID|Editar escuela)/i.test(document.body.innerText.replaceAll(/Los Insurgentes/gi,''))), 'Previous player leaked to waiting screen');
    assert.equal(await f.locator('dialog[open]').count(),0);
  }
@@ -123,6 +146,7 @@ async function run(browser) {
    const f=await frame();
    assert.equal(sessionCount(),1);
    assert(await f.evaluate(name=>window.SchoolSala?.authenticated()&&SchoolSala.identity().includes(name),student.displayName));
+   await checkClassmate(f,true);
    await clock.waitFor({state:'visible'});
    assert.match((await clock.innerText()).trim(),/03:00|02:59/);
    if(await f.locator('#welcome-dialog').isVisible())await f.locator('#welcome-continue').click();
@@ -151,6 +175,7 @@ async function run(browser) {
  async function homeReady(p,saved){
    await p.waitForFunction(saved=>{const start=document.querySelector('#start-button');return window.SchoolSala&&start&&!start.disabled&&!document.querySelector('#start-screen').hidden&&(saved?/usar el mismo id/i:/entrar con mi id/i).test(start.innerText);},saved,{timeout:16000});
    assert(!await p.evaluate(()=>SchoolSala.authenticated()));
+   await checkClassmate(p,false);
  }
  async function homeEnter(p,student,remember=false){
    await p.locator('#start-button').click();await p.locator('[data-sala=id]').fill(student.id);
@@ -159,6 +184,7 @@ async function run(browser) {
    await p.waitForFunction(()=>SchoolSala.authenticated()&&document.querySelector('#start-screen').hidden);
    if(await p.locator('#welcome-dialog').isVisible())await p.locator('#welcome-continue').click();
    assert((await p.locator('#player-name').textContent()).includes(student.displayName));
+   await checkClassmate(p,true);
  }
  async function homeLeave(p,saved=false){
    await p.locator('#sala-hud-button').click();await p.locator('[data-sala=leave]').click();await homeReady(p,saved);
@@ -203,7 +229,9 @@ async function run(browser) {
    at=(await stats(f)).position;
    assert(at.y<1140,'must enter through gate');
    await f.locator('#world').focus();await page.keyboard.down('ArrowLeft');
-   try{await until(async()=>(await stats(f)).position.x<1064,'reach fountain');}finally{await page.keyboard.up('ArrowLeft');}
+   try{await until(async()=>(await stats(f)).position.x<1040,'reach fountain');}finally{await page.keyboard.up('ArrowLeft');}
+   await until(()=>f.evaluate(()=>window.__npcDraws>0),'6B classmate label at fountain');
+   await check('authenticated cabinet displays the offline 6B classmate near the fountain');
    await f.locator('#world').focus();await page.keyboard.press('Enter');
    await f.locator('#quiz-dialog').waitFor({state:'visible'});
    for(const label of ['359 libros','555 botellas']){
@@ -260,6 +288,10 @@ async function run(browser) {
      const clean=await second.newPage();clean.on('pageerror',err);
      await clean.goto(base,{waitUntil:'domcontentloaded'});await homeReady(clean,false);
      await homeEnter(clean,a);assert.deepEqual((await stats(clean)).position,moved);assert.equal(joins.at(-1).points,20);
+     await clean.locator('#world').focus();await clean.keyboard.down('ArrowUp');
+     try{await until(async()=>(await stats(clean)).position.y<1037,'return to fountain on mobile');}finally{await clean.keyboard.up('ArrowUp');}
+     await until(()=>clean.evaluate(()=>window.__npcDraws>0),'6B classmate label on mobile');
+     await check('mobile game displays the same offline classmate near the fountain');
      await homeLeave(clean);await check('fresh mobile browser restored kiosk progress from SQLite');
    }finally{await second.close();}
    console.log('PASS',{joins:joins.length,leaves:leaves.length,openSessions:sessionCount(),profiles:scalar('SELECT count(*) AS n FROM sala_progress')});

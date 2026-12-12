@@ -597,15 +597,16 @@
   }
   function teacherLabel(teacher){return teacher.name+(teacher.group?' · '+teacher.group:'');}
   function drawActorNames(classmates,teachers,onlineNames=[]) {
-    const range=state.scene==='outside'?145:80,limit=state.scene==='outside'?4:1;
+    const range=state.scene==='classroom'?80:145,limit=state.scene==='classroom'?1:4;
     const distance=actor=>Math.hypot(actor.x-state.player.x,actor.y-state.player.y);
-    // Only one nearby group label for anonymous 6B classmates. First names
-    // and colored player outlines for this group belong to live players.
+    // Resolve labels by character, not by position in the roster. Older room
+    // servers may still provide only a sprite, so show a single fallback.
     const nearby=[];
     for(const {actor} of classmates.map(actor=>({actor,distance:distance(actor)})).filter(entry=>entry.distance<range).sort((a,b)=>a.distance-b.distance)){
       if(actor.groupCode==='6B'){
-        if(nearby.some(other=>other.groupCode==='6B'))continue;
-        nearby.push({...actor,name:'6.º B'});
+        const name=window.SchoolSala?.classmateName?.(actor.id);
+        if(!name && nearby.some(other=>other.name==='6.º B'))continue;
+        nearby.push({...actor,name:name||'6.º B'});
       }else nearby.push(actor);
       if(nearby.length>=limit)break;
     }
