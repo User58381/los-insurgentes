@@ -10,9 +10,15 @@ const AVATARS = new Set(['boy', 'girl']);
 const AGES = { session: 8 * 3600000, presence: 35000, sheets: 300000, retry: 30000, offlineLogin: 72 * 3600000, greeting: 4500, limits: 300000 };
 const MAX_FAILURES = 15;
 const ID = /^ID[0-9A-F]{8}$/;
+const TEACHER_ID = /^DOC[0-9A-F]{24}$/;
+const TEACHERS = {
+  '3A': {displayName:'Maestro Ángel', characterId:'angel'},
+  '6B': {displayName:'Maestro Emilio', characterId:'emilio'}
+};
 const workerCache = new WeakMap();
 const errors = {
-  invalid_id: [401, 'Revisa tu ID de alumno.'],
+  invalid_id: [401, 'Revisa tu ID de acceso.'],
+  teacher_only: [403, 'Esta función es para docentes.'],
   expired: [401, 'Tu sesión terminó. Vuelve a entrar con tu ID.'],
   unavailable: [503, 'La sala está temporalmente fuera de servicio.'],
   rate_limited: [429, 'Espera unos minutos antes de intentar de nuevo.'],
@@ -67,7 +73,7 @@ function setting(value, fallback) {
 function configured(env) {
   if (!env.SCHOOL_CONFIG) return env;
   const local = cache(env);
-  if (!local.config) {
+  if (!local.config || local.config.TEACHER_ACCESS !== env.TEACHER_ACCESS) {
     const c = setting(env.SCHOOL_CONFIG, null);
     if (!/^[a-f0-9]{64}$/i.test(c?.key) || !c?.sources || !c?.profiles) fail('unavailable');
     local.config = {...env, DB:env.DB, SALA_SECRET:c.key, SHEETS_JSON:c.sources,
@@ -75,6 +81,38 @@ function configured(env) {
   }
   return local.config;
 }
+// Teacher credentials have a separate namespace and never go through Sheets.
+// The optional secret is a per-group map of SHA-256 hashes. A partial setup
+// can disable either login without affecting the students or the other teacher.
+function teacherKeys(env) {
+  const keys = {};
+  try {
+    const config = setting(env.TEACHER_ACCESS, null);
+    for (const group of GROUPS) {
+      const digest = config?.[group];
+      if (typeof digest === 'string' && /^[0-9a-f]{64}$/i.test(digest)) keys[group] = digest.toLowerCase();
+    }
+  } catch { return {}; }
+  return keys['3A'] === keys['6B'] ? {} : keys;
+}
+async function findTeacher(env, id, requestedGroup) {
+  const keys = teacherKeys(env);
+  const digest = await tokenHash(id);
+  const group = GROUPS.find(g => keys[g] === digest);
+  if (!group || (requestedGroup !== undefined && requestedGroup !== group)) return null;
+  // The stable profile survives password rotation. Bind the session only to
+  // the current credential revision, never the raw ID or its complete hash.
+  const member = await keyed(env, 'teacher:' + group);
+  return {group, member, teacherRevision:digest.slice(0,32)};
+}
+function checkRole(env, active) {
+  if (!active) fail('expired');
+  if (active.teacher_revision == null) return false;
+  const revision = teacherKeys(env)[active.group_id]?.slice(0,32);
+  if (!revision || active.teacher_revision !== revision) fail('expired');
+  return true;
+}
+
 function characterKey(group, id) {
   if (typeof id !== 'string') return null;
   if (group==='6B') return /^s6b-\d{2}$/.test(id)?id:null;
@@ -234,7 +272,8 @@ async function scores(env, now) {
   return local.board;
 }
 function onlineList(rows) {
-  const online = rows.map(({playerId, alias, displayName, group, room, joinedAt, characterId}) => ({playerId, alias, displayName, group, room, joinedAt, characterId}));
+  const online = rows.map(({playerId, alias, displayName, group, room, joinedAt, characterId, role}) =>
+    ({playerId, alias, displayName, group, room, joinedAt, characterId, ...(role === 'teacher' ? {role} : {})}));
   return { online, onlineCount: online.length };
 }
 function sessionResponse(env, identity, peers, groupsScore, personal) {
@@ -279,7 +318,9 @@ async function join(request, env, input) {
   const bucket = await joinStage('J01', () => keyed(env, 'login:' + Math.floor(now / AGES.limits) + ':' + ip));
   const limit = await joinStage('J02', () => env.DB.prepare('SELECT failures FROM sala_login_limits WHERE bucket = ?').bind(bucket).first());
   if (limit?.failures >= MAX_FAILURES) fail('rate_limited');
-  const match = await findMember(env, id, input.group, now);
+  const match = TEACHER_ID.test(id)
+    ? await findTeacher(env, id, input.group)
+    : await findMember(env, id, input.group, now);
   if (!match) {
     await joinStage('J06', () => env.DB.batch([
       env.DB.prepare('DELETE FROM sala_login_limits WHERE resets_at <= ?').bind(now),
@@ -288,12 +329,14 @@ async function join(request, env, input) {
     ]));
     fail('invalid_id');
   }
-  const { group, member } = match;
-  const reference = setting(env.ROSTER_JSON, []).find(item => item.classId === group);
-  const reviewed = profile(env, group, member) || reference?.rows?.find(row=>cleanId(row?.id)===id);
-  const characterId = characterKey(group,reviewed?.characterId);
+  const { group, member, teacherRevision = null } = match;
+  const teacher = teacherRevision && TEACHERS[group];
+  const role = teacher ? {role:'teacher'} : {};
+  const reviewed = !teacher && (profile(env, group, member) ||
+    setting(env.ROSTER_JSON, []).find(item => item.classId === group)?.rows?.find(row=>cleanId(row?.id)===id));
+  const characterId = teacher?.characterId || characterKey(group,reviewed?.characterId);
   const avatar = reviewed?.avatar==='girl'?'girl':'boy';
-  const displayName = verifiedName(reviewed) || match.displayName || (group === '3A' ? 'Jugador de 3.º A' : 'Jugador de 6.º B');
+  const displayName = teacher?.displayName || verifiedName(reviewed) || match.displayName || (group === '3A' ? 'Jugador de 3.º A' : 'Jugador de 6.º B');
   const token = randomHex(32), playerId = randomHex(12), expiresAt = now + AGES.session;
   const animals = ['Colibrí', 'Jaguar', 'Mapache', 'Zorro', 'Conejo', 'Águila', 'Venado', 'Tortuga'];
   const pseudonym = await keyed(env, 'alias:' + member);
@@ -303,12 +346,12 @@ async function join(request, env, input) {
   // The primary key gives one presence per student, including simultaneous joins.
   const [, , groupsScore, personal] = await joinStage('J07', () => env.DB.batch([
     env.DB.prepare('DELETE FROM sala_sessions WHERE expires_at <= ?').bind(now),
-    env.DB.prepare('INSERT INTO sala_sessions(member_hash, token_hash, player_id, alias, display_name, group_id, expires_at, joined_at, seen_at, character_id, base_avatar) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(member_hash) DO UPDATE SET token_hash = excluded.token_hash, player_id = excluded.player_id, alias = excluded.alias, display_name = excluded.display_name, group_id = excluded.group_id, expires_at = excluded.expires_at, joined_at = excluded.joined_at, room = NULL, avatar = NULL, character_id = excluded.character_id, base_avatar = excluded.base_avatar, seen_at = excluded.seen_at, greeted_at = 0')
-      .bind(member, hash, playerId, alias, displayName, group, expiresAt, now, now, characterId, avatar),
+    env.DB.prepare('INSERT INTO sala_sessions(member_hash, token_hash, player_id, alias, display_name, group_id, expires_at, joined_at, seen_at, character_id, base_avatar, teacher_revision) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(member_hash) DO UPDATE SET token_hash = excluded.token_hash, player_id = excluded.player_id, alias = excluded.alias, display_name = excluded.display_name, group_id = excluded.group_id, expires_at = excluded.expires_at, joined_at = excluded.joined_at, room = NULL, avatar = NULL, character_id = excluded.character_id, base_avatar = excluded.base_avatar, teacher_revision = excluded.teacher_revision, seen_at = excluded.seen_at, greeted_at = 0')
+      .bind(member, hash, playerId, alias, displayName, group, expiresAt, now, now, characterId, avatar, teacherRevision),
     totalQuery(env), profileQuery(env.DB, hash)
   ]));
-  const actor = {token, playerId, alias, displayName, profileKey, group, expiresAt, characterId, avatar};
-  remember(env, {playerId, alias, displayName, group, joinedAt:now, room:null, avatar, characterId}, member, expiresAt, now);
+  const actor = {...role, token, playerId, alias, displayName, profileKey, group, expiresAt, characterId, avatar};
+  remember(env, {...role, playerId, alias, displayName, group, joinedAt:now, room:null, avatar, characterId}, member, expiresAt, now);
   return sessionResponse(env,actor, live(env, now), groupsScore, personal);
 }
 
@@ -323,41 +366,49 @@ async function resume(env, token) {
   const [update, groupsScore, personal] = await env.DB.batch([
     env.DB.prepare(`UPDATE sala_sessions SET seen_at = ?
       WHERE token_hash = ? AND expires_at > ?
-      RETURNING member_hash, player_id, alias, display_name, group_id, expires_at, character_id, base_avatar, joined_at`)
+      RETURNING member_hash, player_id, alias, display_name, group_id, expires_at, character_id, base_avatar, joined_at, teacher_revision`)
       .bind(now, hash, now),
     totalQuery(env), profileQuery(env.DB, hash)
   ]);
   const active = update.results[0];
-  if (!active) fail('expired');
+  const role = checkRole(env, active) ? {role:'teacher'} : {};
   const profileKey = await keyed(env, 'profile:' + active.member_hash);
-  remember(env, {playerId:active.player_id, alias:active.alias, displayName:active.display_name,
+  remember(env, {...role, playerId:active.player_id, alias:active.alias, displayName:active.display_name,
     group:active.group_id, joinedAt:active.joined_at, avatar:active.base_avatar, characterId:active.character_id}, active.member_hash, active.expires_at, now);
   return sessionResponse(env,{
-    characterId:active.character_id, avatar:active.base_avatar,
+    ...role, characterId:active.character_id, avatar:active.base_avatar,
     token, profileKey, playerId: active.player_id, alias: active.alias,
     displayName: active.display_name, group: active.group_id, expiresAt: active.expires_at
   }, live(env, now), groupsScore, personal);
 }
 // Never await between checking the current token and committing a save or
 // closing the session. A replacement login must revoke the old device's writes.
-function authenticated(db, hash, now, save, close = false) {
+function authenticated(env, hash, now, save, close = false) {
+  const db = env.DB;
   const read = db.prepare(`SELECT player_id, member_hash, group_id, display_name, alias,
-    base_avatar, character_id, joined_at, expires_at FROM sala_sessions WHERE token_hash = ? AND expires_at > ?`).bind(hash, now);
+    base_avatar, character_id, joined_at, expires_at, teacher_revision FROM sala_sessions WHERE token_hash = ? AND expires_at > ?`).bind(hash, now);
   const run = () => {
     const active = read.first();
-    if (!active) fail('expired');
+    const teacher = checkRole(env, active);
     const saved = save === undefined ? undefined : writeProgress(db, active, save, ROOMS, DIRECTIONS);
     if (close) db.prepare('DELETE FROM sala_sessions WHERE token_hash = ?').bind(hash).run();
-    return {active, saved};
+    return {active, teacher, saved};
   };
   // The usual sync does one indexed authentication and never reads progress.
   return save === undefined && !close ? run() : db.transaction(run);
 }
 
+async function editor(env, token) {
+  const hash = await sessionHash(token);
+  const {active, teacher} = authenticated(env, hash, Date.now());
+  if (!teacher) fail('teacher_only');
+  return {role:'teacher', group:active.group_id, characterId:active.character_id};
+}
+
 async function leave(env, input) {
   const hash = await sessionHash(input.token);
   if (input.save !== undefined) {
-    const {active, saved} = authenticated(env.DB, hash, Date.now(), input.save, true);
+    const {active, saved} = authenticated(env, hash, Date.now(), input.save, true);
     presence(env).delete(active.member_hash);
     return {saved};
   }
@@ -373,14 +424,17 @@ async function sync(env, input, ctx) {
   if (!bounds || !Number.isInteger(x) || x < 0 || x > bounds[0] || !Number.isInteger(y) || y < 0 || y > bounds[1] ||
       !DIRECTIONS.has(dir) || (avatar != null && !AVATARS.has(avatar)) || (greeting != null && greeting !== 'hola')) fail('invalid_request');
   const now = Date.now();
-  const {active, saved} = authenticated(env.DB, hash, now, input.save);
+  const {active, teacher, saved} = authenticated(env, hash, now, input.save);
   const playerId = active.player_id;
   const old = presence(env).get(active.member_hash)?.player;
   const last = old?.playerId===playerId ? old.greetedAt : 0;
-  remember(env,{playerId, alias:active.alias, displayName:active.display_name, group:active.group_id,
+  remember(env,{...(teacher ? {role:'teacher'} : {}), playerId, alias:active.alias, displayName:active.display_name, group:active.group_id,
     joinedAt:active.joined_at, room, x, y, dir, avatar:active.base_avatar, characterId:active.character_id,
     greetedAt:greeting==='hola' && last<=now-AGES.greeting ? now : last}, active.member_hash,active.expires_at,now);
-  const world = await readWorld(env, {memberHash: active.member_hash, group: active.group_id, playerId}, input, now, ctx);
+  // A practice kick can move the shared ball, but carries no scorer.
+  const scorer = teacher ? {memberHash:null,group:null,playerId:null} :
+    {memberHash:active.member_hash, group:active.group_id, playerId};
+  const world = await readWorld(env, scorer, input, now, ctx);
   const local = cache(env);
   if (world.lastGoal && world.lastGoal.at !== local.goalTime) {
     local.goalTime=world.lastGoal.at;
@@ -414,20 +468,20 @@ async function score(env, input) {
   const member = '(SELECT member_hash FROM sala_sessions WHERE token_hash = ? AND expires_at > ?)';
   const recent = '(SELECT COUNT(*) FROM sala_awards WHERE member_hash = ' + member + ' AND earned_at > ?)';
   const [auth, duplicate, count, credit, scores, personal] = await env.DB.batch([
-    env.DB.prepare('SELECT 1 FROM sala_sessions WHERE token_hash = ? AND expires_at > ?').bind(hash, now),
+    env.DB.prepare('SELECT group_id, teacher_revision FROM sala_sessions WHERE token_hash = ? AND expires_at > ?').bind(hash, now),
     // Keep both lookups indexed as the school accumulates awards. Combining the
     // conditions with OR can make SQLite scan the entire history on each win.
     env.DB.prepare('SELECT 1 FROM sala_awards WHERE member_hash = ' + member + ' AND event_id = ? ' +
       'UNION ALL SELECT 1 FROM sala_awards WHERE member_hash = ' + member + ' AND once_only = 1 AND reward_key = ? LIMIT 1')
       .bind(hash, now, eventId, hash, now, input.key),
     env.DB.prepare('SELECT ' + recent + ' AS n').bind(hash, now, now - 60000),
-    env.DB.prepare('INSERT OR IGNORE INTO sala_awards(member_hash, event_id, group_id, reward_key, once_only, points, earned_at) SELECT member_hash, ?, group_id, ?, ?, ?, ? FROM sala_sessions WHERE token_hash = ? AND expires_at > ? AND ' + recent + ' < 80 RETURNING points')
+    env.DB.prepare('INSERT OR IGNORE INTO sala_awards(member_hash, event_id, group_id, reward_key, once_only, points, earned_at) SELECT member_hash, ?, group_id, ?, ?, ?, ? FROM sala_sessions WHERE token_hash = ? AND expires_at > ? AND teacher_revision IS NULL AND ' + recent + ' < 80 RETURNING points')
       .bind(eventId, input.key, reward.once, reward.points, now, hash, now, hash, now, now - 60000),
     totalQuery(env), personalQuery(env, hash)
   ]);
-  if (!auth.results.length) fail('expired');
+  const teacher = checkRole(env, auth.results[0]);
   if (!duplicate.results.length && count.results[0].n >= 80) fail('rate_limited');
-  cache(env).board=null;
+  if (!teacher) cache(env).board=null;
   return { added: credit.results[0]?.points ?? 0, personalPoints: personal.results[0].points, ...scoreboard(scores.results) };
 }
 
@@ -463,10 +517,11 @@ export default {
         case 'join': result = await join(request, env, input); break;
         case 'resume': result = await resume(env, input.token); break;
         case 'sync': result = await sync(env, input, ctx); break;
+        case 'editor': result = await editor(env, input.token); break;
         case 'score': result = await score(env, input); break;
         case 'save': {
           const hash = await sessionHash(input.token);
-          result = { saved:authenticated(env.DB, hash, Date.now(), input.save ?? null).saved };
+          result = { saved:authenticated(env, hash, Date.now(), input.save ?? null).saved };
           break;
         }
         case 'leave': result = await leave(env, input); break;

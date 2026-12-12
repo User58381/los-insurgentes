@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es" data-version="v24-a459f52b603831d7">
+<html lang="es" data-version="v25-f3038be0789b6803">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
@@ -8,12 +8,12 @@
   <meta name="description" content="La aventura del saber: entra con tu ID, explora Los Insurgentes, resuelve retos y juega con tus compañeros.">
   <title>Los Insurgentes · La aventura del saber</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231a5554'/%3E%3Cpath d='M32 10l6 14 15 2-11 10 3 16-13-8-13 8 3-16-11-10 15-2z' fill='%23ffd168'/%3E%3C/svg%3E">
-  <link id="game-style" rel="stylesheet" href="style.css?v=v24-a459f52b603831d7">
-  <link id="weather-style" rel="stylesheet" href="weather.css?v=v24-a459f52b603831d7">
-  <link id="controls-style" rel="stylesheet" href="controls.css?v=v24-a459f52b603831d7">
-  <link id="hide-seek-style" rel="stylesheet" href="hide-seek.css?v=v24-a459f52b603831d7">
-  <link id="sala-online-style" rel="stylesheet" href="sala-online.css?v=v24-a459f52b603831d7">
-  <script defer src="bootstrap.js?v=v24-a459f52b603831d7"></script>
+  <link id="game-style" rel="stylesheet" href="style.css?v=v25-f3038be0789b6803">
+  <link id="weather-style" rel="stylesheet" href="weather.css?v=v25-f3038be0789b6803">
+  <link id="controls-style" rel="stylesheet" href="controls.css?v=v25-f3038be0789b6803">
+  <link id="hide-seek-style" rel="stylesheet" href="hide-seek.css?v=v25-f3038be0789b6803">
+  <link id="sala-online-style" rel="stylesheet" href="sala-online.css?v=v25-f3038be0789b6803">
+  <script defer src="bootstrap.js?v=v25-f3038be0789b6803"></script>
 </head>
 <body>
   <main id="game-shell" aria-label="Aventura en la escuela Los Insurgentes">
@@ -59,8 +59,7 @@
         <p id="remember-status" role="status" aria-live="polite"></p>
         <p id="load-status" class="title-status" role="status">Cargando tu escuela</p>
         <button id="title-character" class="title-music" type="button" hidden disabled>Elegir personaje</button>
-        <button id="title-music" class="title-music" type="button" aria-pressed="false">♪ Escuchar música</button>
-        <button class="title-editor" type="button" data-open-school-editor>⚙ Editar escuela</button>
+        <button id="title-music" class="title-music" type="button" hidden disabled aria-pressed="false">♪ Escuchar música</button>
       </div>
       <p class="title-controls">Enter / START · Comenzar<br>Xbox 360: joystick · Caminar &nbsp; | &nbsp; A · Acción</p>
     </section>
@@ -171,7 +170,7 @@
         <section class="adventure-tools"><h3>Juega con tus compañeros</h3><p>Encuéntralos en la escuela o elige un reto aquí. Habla con Criss para desbloquear su misión.</p><div id="challenge-list" class="challenge-list"></div><button id="map-character" class="uniform-button" type="button">Cambiar personaje</button></section>
         <section class="adventure-tools"><h3>Misiones de los maestros</h3><p>Habla con cada docente para aprender con su comisión. El dibujo se juega dentro del salón con el maestro Ángel.</p><div id="teacher-mission-list" class="challenge-list"></div></section>
         <section class="adventure-tools"><h3>Tu partida</h3><div class="cloud-save"><p id="cloud-status" role="status" aria-live="polite">Entra con tu ID para recuperar tu partida.</p><button id="cloud-save-now" class="uniform-button" type="button" disabled>Guardar en la nube ahora</button></div><p id="adventure-save-status" role="status">Se guarda automáticamente en este navegador.</p><div class="backup-buttons"><button id="adventure-export" class="uniform-button" type="button">Guardar copia completa</button><button id="adventure-import" class="uniform-button" type="button">Restaurar copia</button></div><input id="adventure-import-file" type="file" accept=".json,application/json" hidden><p class="fine-print">Al entrar con tu ID recuperas estrellas, retos, récords y el último lugar guardado. Antes de cambiar de equipo, espera a que aparezca «Partida guardada en la nube». También puedes descargar una copia personal.</p><p id="update-status" class="fine-print" role="status">Las actualizaciones conservan tu partida.</p></section>
-        <section class="school-tools"><button class="uniform-button" type="button" data-open-school-editor>⚙ Editar escuela</button><p>Cambia las etiquetas de los edificios y los grupos de los profes. Guarda una copia o actualiza los archivos del juego.</p></section>
+        <section class="school-tools" id="teacher-tools" hidden><button id="teacher-edit" class="uniform-button" type="button" data-open-school-editor disabled>⚙ Editar escuela</button><p>Cambia los nombres de los edificios y los grupos de los maestros en este navegador. Puedes exportar una copia de los cambios.</p></section>
         <section class="uniform-settings" aria-labelledby="uniform-title">
           <div class="uniform-control"><label id="uniform-title" for="school-day">Uniforme del grupo</label><select id="school-day"><option value="auto">Hoy · automático</option><option value="1">Lunes · gala</option><option value="2">Martes · blanco y cuadros</option><option value="3">Miércoles · polo rojo</option><option value="4">Jueves · blanco y cuadros</option><option value="5">Viernes · polo rojo</option></select></div>
           <p id="uniform-summary"></p>

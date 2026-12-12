@@ -11,7 +11,8 @@ const schema = [
      alias TEXT NOT NULL, group_id TEXT NOT NULL, expires_at INTEGER NOT NULL, room TEXT,
      x INTEGER NOT NULL DEFAULT 0, y INTEGER NOT NULL DEFAULT 0, dir TEXT NOT NULL DEFAULT 'down',
      avatar TEXT, greeted_at INTEGER NOT NULL DEFAULT 0, seen_at INTEGER NOT NULL DEFAULT 0,
-     joined_at INTEGER, display_name TEXT, character_id TEXT, base_avatar TEXT
+     joined_at INTEGER, display_name TEXT, character_id TEXT, base_avatar TEXT,
+     teacher_revision TEXT
    )`,
   'CREATE INDEX IF NOT EXISTS sala_room_presence ON sala_sessions(room, seen_at)',
   'CREATE INDEX IF NOT EXISTS sala_global_presence ON sala_sessions(seen_at)',
@@ -55,6 +56,7 @@ export function openDatabase(storage) {
     const columns = new Set(sql.exec('PRAGMA table_info(sala_sessions)').toArray().map(row => row.name));
     if (!columns.has('character_id')) sql.exec('ALTER TABLE sala_sessions ADD COLUMN character_id TEXT');
     if (!columns.has('base_avatar')) sql.exec('ALTER TABLE sala_sessions ADD COLUMN base_avatar TEXT');
+    if (!columns.has('teacher_revision')) sql.exec('ALTER TABLE sala_sessions ADD COLUMN teacher_revision TEXT');
   });
 
   function prepare(statement, params = []) {

@@ -1,4 +1,4 @@
-# Los Insurgentes · La aventura del saber — v24
+# Los Insurgentes · La aventura del saber — v25
 
 ## Sala en línea de 3.º A y 6.º B
 
@@ -17,6 +17,12 @@ En **Mapa → Clima y uniforme de invierno**, el martes de 3.º A y el jueves de
 - **Olvidar ID** elimina el acceso local y conserva los logros y puntos en la nube. Al cerrar la sesión con **Salir de la sala** también se regresa a la portada.
 - Solo usar la opción en un equipo personal. Quien pueda utilizar ese navegador podrá entrar con un toque. La portada oculta el nombre y el ID. El módulo `recordar-id.js` guarda el ID cifrado con AES-GCM y una clave no exportable en IndexedDB. La clave permanece en el mismo navegador. Si este impide el almacenamiento, se puede escribir el ID al entrar.
 - La página es pública. La sala valida los ID de los grupos autorizados. El juego usa HTTPS y WSS para cifrar la conexión con el servidor, que necesita leer el ID para verificarlo. Los alumnos pueden enviar el saludo fijo **¡Hola!**. La sala carece de chat de voz y de texto libre.
+
+## Acceso de los maestros
+
+Ángel y Emilio entran por **Entrar con mi ID** con su clave privada. Si la portada ofrece el acceso de un alumno, elegir **Cambiar ID**. La opción de recordar se oculta al introducir una clave docente. Las sesiones de los maestros aparecen con su personaje y su nombre. Sus actividades quedan fuera del marcador de los grupos.
+
+Para editar, entrar en la aventura, abrir **Mapa → Editar escuela** y esperar la verificación de la sala. Los ajustes se guardan en el navegador de ese dispositivo. Exportar una copia para trasladarlos o preparar una actualización general del juego. Al terminar, usar **Salir de la sala**.
 
 ## Movimiento y puntos compartidos
 

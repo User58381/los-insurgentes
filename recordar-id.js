@@ -147,6 +147,8 @@
     return {
       refresh,
       async accept(id,remember){
+        // Only student IDs may replace the saved shortcut on a shared device.
+        if(typeof id==='string' && !valid(id.trim().toUpperCase()))return false;
         if(!saved && !remember){status.textContent='';return true;}
         return commit(id,remember);
       }

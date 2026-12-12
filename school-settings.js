@@ -124,6 +124,9 @@
     }
     try{load(storage.getItem(STORAGE_KEY));}catch(_){status={persisted:false,message:'Este navegador no permite guardar ajustes. Puedes exportar una copia para conservarlos.'};apply(game,config,initialPositions);}
     function commit(value){
+      // Browser changes are local. The server authorizes the editor independently.
+      if(typeof window!=='undefined' && window.SchoolSala?.isTeacher?.()!==true)
+        throw new Error('Solo un docente puede cambiar la escuela.');
       const next=validate(value,defaults);
       next.organizationRevision=defaults.organizationRevision;
       next.layoutRevision=defaults.layoutRevision;
@@ -149,7 +152,10 @@
       },
       exportSave:()=>JSON.stringify({...copy(config),exportedAt:new Date().toISOString()},null,2),
       subscribe(callback){listeners.add(callback);return()=>listeners.delete(callback);},
-      receive(raw){load(raw);notify();}};
+      receive(raw){
+        if(typeof window!=='undefined' && storage.getItem(STORAGE_KEY)!==raw)return;
+        load(raw);notify();
+      }};
   }
   function assetUrl(path,href,version,refresh){
     const url=new URL(path,href);

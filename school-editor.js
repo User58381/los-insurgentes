@@ -34,6 +34,7 @@
     error.className='school-row-error';error.hidden=true;
     function syncGroup(){const parsed=S.parseGroup(name.value);grade.value=String(parsed?.grade||0);group.value=parsed?.group||'';group.disabled=!parsed;}
     function save(){
+      if(!dialog.open||!teacher())return;
       try{if(isLabel)store.setLabel(id,name.value);else store.setTeacher(id,name.value);error.hidden=true;name.removeAttribute('aria-invalid');}
       catch(reason){error.textContent=reason.message;error.hidden=false;name.setAttribute('aria-invalid','true');status('Hay un campo pendiente de completar. Los últimos ajustes válidos siguen guardados.',true);}
     }
@@ -78,12 +79,41 @@
     $('school-label-panel').hidden=value!=='labels';$('school-teacher-panel').hidden=value!=='teachers';
     for(const button of document.querySelectorAll('[data-school-tab]'))button.setAttribute('aria-pressed',String(button.dataset.schoolTab===value));
   }
-  function open(){
-    if(dialog.open)return;returnFocus=document.activeElement;renderRows();
+  const teacher=()=>window.SchoolSala?.isTeacher?.()===true;
+  let verifying=false, attempt=0;
+  async function open(){
+    if(!teacher()||dialog.open||verifying)return false;
+    const trigger=$('teacher-edit'),origin=document.activeElement;
+    const fromMap=$('map-dialog')?.open;
+    const ticket=++attempt;
+    verifying=true;
+    trigger.disabled=true;
+    trigger.textContent='Comprobando acceso…';
+    let authorized=false;
+    try{authorized=await window.SchoolSala.verifyEditor();}
+    catch{ /* Stay closed when the connection is interrupted. */ }
+    if(ticket!==attempt)return false;
+    verifying=false;
+    trigger.disabled=!teacher();
+    trigger.textContent='⚙ Editar escuela';
+    if(!teacher()||(fromMap&&!$('map-dialog').open))return false;
+    if(!authorized){
+      trigger.textContent='Verificar acceso de nuevo';
+      trigger.focus({preventScroll:true});
+      return false;
+    }
+    returnFocus=origin;renderRows();
     dialog.showModal();window.dispatchEvent(new CustomEvent('school-editor-visibility',{detail:{open:true}}));
-    window.SchoolKeyboard.focus($('school-editor-close'),false);
+    window.SchoolKeyboard.focus($('school-editor-close'),false);return true;
   }
   function close(){if(dialog.open)dialog.close();}
+  window.addEventListener('sala-left',()=>{
+    attempt++;verifying=false;returnFocus=null;close();
+    rowElements.clear();
+    $('school-label-rows').replaceChildren();
+    $('school-teacher-rows').replaceChildren();
+    $('teacher-edit').textContent='⚙ Editar escuela';
+  });
   dialog.addEventListener('close',()=>{window.dispatchEvent(new CustomEvent('school-editor-visibility',{detail:{open:false}}));returnFocus?.focus({preventScroll:true});});
   $('school-editor-close').addEventListener('click',close);
   for(const button of document.querySelectorAll('[data-open-school-editor]'))button.addEventListener('click',open);
@@ -94,28 +124,35 @@
     if(nearest.distance<115)selectLabel(nearest.index,true);
   });
   $('school-export').addEventListener('click',()=>{
+    if(!teacher()||!dialog.open)return;
     const value=store.exportSave(),url=URL.createObjectURL(new Blob([value],{type:'application/json;charset=utf-8'})),link=document.createElement('a');
     link.href=url;link.download='Escuela_Los_Insurgentes.json';document.body.append(link);link.click();link.remove();
     setTimeout(()=>URL.revokeObjectURL(url),30000);status('Copia exportada. Impórtala en otro navegador para usar los mismos ajustes.');
   });
-  $('school-import').addEventListener('click',()=>$('school-import-file').click());
+  $('school-import').addEventListener('click',()=>{if(teacher()&&dialog.open)$('school-import-file').click();});
   $('school-apply-list').addEventListener('click',()=>{
+    if(!teacher()||!dialog.open)return;
     const result=store.applyOfficialAssignments();renderRows();
     if(result.persisted)status('✓ Grupos de la lista aplicados. Tus etiquetas y ubicaciones se conservan.');
   });
   $('school-apply-layout').addEventListener('click',()=>{
+    if(!teacher()||!dialog.open)return;
     const result=store.applyDefaultLayout();renderRows();
     if(result.persisted)status('✓ Salones de esta versión aplicados. Los profes siguen a su grupo; tus avances se conservan.');
   });
   $('school-import-file').addEventListener('change',async event=>{
+    if(!teacher()||!dialog.open)return;
     const file=event.target.files[0];if(!file)return;
     try{
       if(file.size>S.MAX_FILE_SIZE)throw new Error('El archivo es demasiado grande. Selecciona un guardado de la escuela.');
-      const result=store.importSave(await file.text());renderRows();
+      const access=attempt, contents=await file.text();
+      if(access!==attempt||!teacher()||!dialog.open)return;
+      const result=store.importSave(contents);renderRows();
       if(result.persisted)status('✓ Guardado importado y conservado en este navegador.');
     }catch(error){status(error.message,true);}finally{event.target.value='';}
   });
   $('school-clear-cache').addEventListener('click',async()=>{
+    if(!teacher()||!dialog.open)return;
     const button=$('school-clear-cache');button.disabled=true;button.textContent='Comprobando…';
     await window.SchoolUpdater.check(true);
     button.disabled=false;button.textContent='↻ Buscar actualización';

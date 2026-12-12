@@ -82,7 +82,7 @@ async function runtime(seed=[],options={}){
  }
  await new Promise(setImmediate);
  // The existing adventure tests begin after a successful ID check. Room tests use the full login module.
- if(!options.room)window.SchoolSala={authenticated:()=>true};
+ if(!options.room)window.SchoolSala={authenticated:()=>true,isTeacher:()=>false};
  return {window,document,storage,tools,setPads(value){pads=value;}};
 }
 function talkToCriss(r,accept=true){
@@ -111,8 +111,9 @@ test('integración: teclas y cruceta de mando funcionan en el selector y los nue
 });
 test('integración: editor mantiene sus ajustes y los minijuegos anteriores abren',async()=>{
  const {window:w,document:d}=await runtime(),T=w.__test;
+ w.SchoolSala.isTeacher=()=>true;w.SchoolSala.verifyEditor=async()=>true;
  T.startGame();d.getElementById('character-confirm').click();T.finishWelcome();
- w.SchoolEditor.open();assert.equal(w.SchoolUpdater.hooks.canReload(),false);w.InsurgentesSchool.setLabel('edificio-01','6.º C');w.SchoolEditor.close();assert.equal(w.SchoolGame.MAP_LABELS[0].text,'6.º C');
+ await w.SchoolEditor.open();assert.equal(w.SchoolUpdater.hooks.canReload(),false);w.InsurgentesSchool.setLabel('edificio-01','6.º C');w.SchoolEditor.close();assert.equal(w.SchoolGame.MAP_LABELS[0].text,'6.º C');
  T.openPacman();assert(w.PacmanArcade.isOpen());w.PacmanArcade.close();assert.equal(T.getState().phase,'play');
  T.openTheater();assert(w.TheaterRehearsal.isOpen());w.TheaterRehearsal.close();assert.equal(T.getState().phase,'play');
  const oliver=T.getState().classmates.find(a=>a.id==='oliver');Object.assign(T.getState().player,{x:oliver.x,y:oliver.y});T.interact();assert(d.getElementById('trompo-dialog').open);T.closeTrompo();assert.equal(T.getState().phase,'play');
@@ -192,9 +193,10 @@ test('teclado: flechas mueven, espacio acelera y E pausa sin movimiento residual
 });
 test('teclado: espacio y E permiten escribir en la búsqueda y en el editor',async()=>{
  const r=await runtime(),w=r.window,d=r.document;w.__test.startGame();d.getElementById('character-search').focus();
+ w.SchoolSala.isTeacher=()=>true;w.SchoolSala.verifyEditor=async()=>true;
  assert.equal(tap(r,' ').defaultPrevented,undefined);assert(w.CharacterSelect.isOpen());assert.equal(tap(r,'e').defaultPrevented,undefined);assert(w.CharacterSelect.isOpen());
  d.getElementById('character-confirm').focus();tap(r,' ');assert.equal(w.CharacterSelect.isOpen(),false);
- w.SchoolEditor.open();const field=d.getElementById('school-label-rows').querySelector('input');field.focus();
+ await w.SchoolEditor.open();const field=d.getElementById('school-label-rows').querySelector('input');field.focus();
  assert.equal(tap(r,' ').defaultPrevented,undefined);assert.equal(tap(r,'E').defaultPrevented,undefined);assert(d.getElementById('school-editor').open);
  d.getElementById('school-editor-close').focus();tap(r,' ');assert.equal(d.getElementById('school-editor').open,false);
 });
@@ -223,7 +225,8 @@ test('teclado y Xbox: E y START detienen el trompo; Enter continúa y espacio vu
 });
 test('editor: usar los salones nuevos conserva las asignaciones y las estrellas',async()=>{
  const r=await runtime(),w=r.window,d=r.document,T=w.__test;beginAdventure(r);T.getState().points=160;T.getState().completed.fountain=true;
- w.InsurgentesSchool.setLabel('edificio-01','Biblioteca');w.InsurgentesSchool.setTeacher('raul','Inglés');w.SchoolEditor.open();d.getElementById('school-apply-layout').click();
+ w.SchoolSala.isTeacher=()=>true;w.SchoolSala.verifyEditor=async()=>true;
+ w.InsurgentesSchool.setLabel('edificio-01','Biblioteca');w.InsurgentesSchool.setTeacher('raul','Inglés');await w.SchoolEditor.open();d.getElementById('school-apply-layout').click();
  assert.equal(w.SchoolGame.MAP_LABELS[0].text,'4.º A');assert.equal(w.SchoolGame.TEACHERS.find(t=>t.id==='raul').group,'Inglés');assert.equal(T.getState().points,160);assert(T.getState().completed.fountain);
 });
 test('selector: el velador no aparece en Todos, Personal ni en la búsqueda',async()=>{
@@ -594,4 +597,34 @@ test('sala: los NPC aparecen tras el acceso y se reemplazan por los jugadores co
   drawAt(1400);assert.equal(rendered.size,17);assert(!rendered.has('s6b-14'));
   assert.equal(texts.filter(text=>text==='6.º B').length,1);
   active.delete('s6b-14');await sync();drawAt(1500);assert.equal(rendered.size,18);assert(rendered.has('s6b-14'));
+});
+
+test('editor reservado a docentes con sesión verificada, incluso al cambiar de usuario durante la comprobación',async()=>{
+ const r=await runtime(), w=r.window, store=w.InsurgentesSchool;
+ assert.equal(await w.SchoolEditor.open(),false);
+ assert.throws(()=>store.setLabel('edificio-01','Cambio sin permiso'),/docente/);
+ assert.throws(()=>store.applyDefaultLayout(),/docente/);
+ w.SchoolSala.isTeacher=()=>true;
+ w.SchoolSala.verifyEditor=async()=>false;
+ assert.equal(await w.SchoolEditor.open(),false);
+ let resolve;
+ w.SchoolSala.verifyEditor=()=>new Promise(done=>{resolve=done;});
+ const opening=w.SchoolEditor.open();
+ w.dispatchEvent({type:'sala-left'});
+ w.SchoolSala.isTeacher=()=>false;
+ resolve(true);
+ assert.equal(await opening,false);
+ assert(!w.SchoolEditor.isOpen());
+});
+test('el avatar docente requiere rol, grupo y personaje concordantes',()=>{
+ const game=require('../engine.js'),players=require('../characters.js');
+ for(const [group,characterId] of [['3A','angel'],['6B','emilio']]){
+   const state=game.createState();
+   const profile={group,characterId,avatar:'boy',displayName:'Docente'};
+   players.selectStudent(game,state,profile);
+   assert.equal(state.player.kind,'student');
+   players.selectStudent(game,state,{...profile,role:'teacher'});
+   assert.equal(state.player.kind,'staff');
+   assert.equal(state.player.id,characterId);
+ }
 });

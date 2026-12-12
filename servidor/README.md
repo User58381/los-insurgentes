@@ -12,6 +12,12 @@ Los envíos ordinarios de la sala llevan la partida únicamente si hay cambios p
 
 Cada cambio lleva una secuencia por sesión. La misma secuencia y el mismo contenido se confirman sin otra escritura. La comprobación de la sesión y la escritura se hacen dentro de la misma transacción. Si dos dispositivos tienen cambios pendientes para el mismo alumno, se conserva el lugar de la revisión del servidor más reciente y se combinan logros y mejores marcas compatibles.
 
+## Claves docentes
+
+El secreto independiente `TEACHER_ACCESS` contiene un objeto JSON. Cada clave de grupo (`3A` o `6B`) tiene como valor el resumen SHA-256 hexadecimal del ID docente completo en mayúsculas y sin espacios. El ID lleva el prefijo `DOC` y 24 caracteres hexadecimales obtenidos con un generador criptográfico. Guardar las claves fuera de Git y entregar cada una por separado. Para revocar una clave, retirar el campo correspondiente o reemplazar el resumen, conservando el del otro docente. La próxima validación de las sesiones afectadas caducará. Sin este secreto solo se admiten alumnos.
+
+El servidor asigna el rol al entrar y vuelve a verificar la sesión al solicitar la acción `editor`. Los maestros quedan fuera de los premios y del marcador. Los ajustes de escuela son locales al navegador. El servidor no publica modificaciones del mapa.
+
 ## Configuración privada
 
 Conservar fuera del repositorio las dos listas de fuentes y perfiles. La primera contiene objetos con `classId`, `spreadsheetId` y `gid`. La segunda incluye un objeto por grupo con `classId` y `rows`. Cada fila contiene `id`, `displayName` (nombre de pila), `avatar` (`boy` o `girl`) y `characterId` (la clave del personaje existente en 3.º A o una clave estable como `s6b-01` en 6.º B). No reasignar claves entre alumnos al reordenar las hojas. El servidor no determina el personaje por el nombre de pila.

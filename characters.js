@@ -42,7 +42,10 @@
   function selectStudent(game,state,student){
     // The NPC directory belongs to 3A. Names can repeat within and between
     // groups, so only a server-confirmed character key may link to an NPC.
-    const match=student.group==='3A'&&game.STUDENTS.find(actor=>actor.id===student.characterId);
+    const teacherId={'3A':'angel','6B':'emilio'}[student.group];
+    const teacher=student.role==='teacher' && teacherId && student.characterId===teacherId;
+    const match=teacher?game.TEACHERS.find(actor=>actor.id===teacherId):
+      student.group==='3A'&&game.STUDENTS.find(actor=>actor.id===student.characterId);
     select(game,state,match?match.id:roomStudent.id);
     if(!match&&student.avatar==='girl')state.player.style='girl';
     state.player.name=student.displayName;

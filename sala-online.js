@@ -116,6 +116,33 @@
 
   function endpoint() { return window.INSURGENTES_SALA_URL || ''; }
 
+  // Only a server-authenticated profile may expose school controls. A typed
+  // prefix merely turns off the saved-ID option while entering a credential.
+  function teacherProfile(profile) {
+    return profile?.role === 'teacher' &&
+      ((profile.group === '3A' && profile.characterId === 'angel') ||
+       (profile.group === '6B' && profile.characterId === 'emilio'));
+  }
+  function isTeacher() { return teacherProfile(session); }
+  function showEditorAccess() {
+    const tools=document.getElementById('teacher-tools'), button=document.getElementById('teacher-edit');
+    const allowed=isTeacher();
+    if(tools)tools.hidden=!allowed;
+    if(button)button.disabled=!allowed;
+  }
+  async function verifyEditor() {
+    const owner=session;
+    if(!isTeacher())return false;
+    try {
+      const check=await post({action:'editor',token:owner.token});
+      return owner===session && check.ok===true && teacherProfile(check) &&
+        check.group===owner.group && check.characterId===owner.characterId;
+    } catch(error) {
+      if(owner===session && (error.status===401 || error.code==='expired'))expire();
+      return false;
+    }
+  }
+
   // Transfer only across an updater-initiated navigation in this tab.
   function updateKey() {
     return 'insurgentes:sala-update:' + new URL('.', location.href).pathname + ':' + endpoint();
@@ -217,6 +244,7 @@
   async function submitScore(key, eventId) {
     const owner = session;
     if (!owner) throw Object.assign(new Error('Inicia sesión para registrar puntos.'), {code: 'expired'});
+    if (isTeacher()) return {added:0, personalPoints:0};
     try {
       const result = await post({action: 'score', token: owner.token, key, eventId});
       if (session === owner) applyScore(result);
@@ -246,6 +274,7 @@
     for (const item of Array.isArray(list) ? list : []) {
       if (!item || typeof item.playerId !== 'string' || !Object.hasOwn(groups, item.group)) continue;
       next.set(item.playerId, {playerId: item.playerId, characterId:item.characterId, name: displayName(item), group: item.group,
+        role: teacherProfile(item) ? 'teacher' : 'student',
         room: Object.hasOwn(rooms, item.room) ? item.room : null, joinedAt: item.joinedAt || 0});
     }
     const newcomers = [];
@@ -324,6 +353,7 @@
     if (!pagehide) cancelUpdate();
     const signedIn = session;
     session = null;
+    showEditorAccess();
     disconnect(); nextSocket=socketRetry=wsDue=httpDue=0; inActivity=false; classmates=[]; present=new Set();
     clearOnline();
     personal = null;
@@ -373,13 +403,13 @@
     ui.connected.hidden = !joined;
     ui.join.disabled = joining || !reachable;
     ui.status.textContent = connectionText || (reachable ? '' : 'La sala no está disponible. Intenta conectarte más tarde.');
-    ui.mapButton.textContent = 'Ver alumnos en línea';
+    ui.mapButton.textContent = 'Ver jugadores en línea';
     const here = hooks.position().room;
     lastRoom = here;
     sidebar.hidden = !joined || !hooks.isPlaying();
     const fresh = joined && !retryDelay;
     ui.hudButton.textContent = joined ? (fresh ? 'Sala · ' + online.size : 'Sala · …') : 'Sala';
-    ui.hudButton.setAttribute('aria-label', 'Abrir sala de alumnos');
+    ui.hudButton.setAttribute('aria-label', 'Abrir sala de la escuela');
     if (!joined) {
       sidebarPeople.replaceChildren(); ui.roster.replaceChildren();
       ui.identity.textContent = ''; ui.location.textContent = ''; return;
@@ -414,18 +444,31 @@
     if (session) schedule(0);
   }
 
+  function updateCredentialForm() {
+    if(!ui.remember)return;
+    const teacherInput=/^DOC/i.test(ui.id.value.trim());
+    ui.remember.disabled=teacherInput;
+    if(teacherInput)ui.remember.checked=false;
+    if(ui.teacherNote)ui.teacherNote.hidden=!teacherInput;
+    ui.form.dataset.privateId=teacherInput?'true':'false';
+    return teacherInput;
+  }
+
   function join(event) {
     event.preventDefault();
     if (joining || resuming || session || !endpoint() || !ui.form.reportValidity()) return;
     const id = ui.id.value.trim();
     if (!id) { ui.id.focus(); return; }
-    return enter({action: 'join', studentId: id},ui.remember?.checked ? 'remember' : 'manual');
+    const privateId=updateCredentialForm();
+    if(privateId)ui.id.value='';
+    return enter({action:'join',studentId:id},privateId?'private':ui.remember?.checked?'remember':'manual');
   }
 
   function manualEntry(message='') {
     if(session || joining || resuming)return;
     ui.id.value='';
     if(ui.remember)ui.remember.checked=false;
+    updateCredentialForm();
     connectionText=message;
     open();
   }
@@ -445,7 +488,8 @@
         release(data.token); throw new Error();
       }
       session = {token:data.token, playerId:data.playerId, name:displayName(data), group:data.group,
-        characterId:data.characterId, live:data.transport==='ws'};
+        characterId:data.characterId, live:data.transport==='ws', role:teacherProfile(data)?'teacher':'student'};
+      showEditorAccess();
       classmates = (Array.isArray(data.classmates)?data.classmates:[])
         .filter(r=>Array.isArray(r) && /^s6b-\d{2}$/.test(r[0]))
         .map(([id,style])=>({id,name:'6.º B',style:style===1?'girl':'boy'}));
@@ -456,13 +500,13 @@
       lastResponse = Date.now();
       if (dialog.open) dialog.close();
       window.SchoolCloud?.begin(data.profileKey,data.cloud,personal);
-      window.dispatchEvent(new CustomEvent('sala-joined', {detail: {profileKey: data.profileKey, group: data.group, personalPoints: personal}}));
+      window.dispatchEvent(new CustomEvent('sala-joined', {detail: {profileKey: data.profileKey, group: data.group, role:session.role, personalPoints: personal}}));
       hooks.onJoined(data.profileKey, restoring, {
         displayName: session.name, group: session.group, groupLabel: groups[session.group],
-        characterId: data.characterId, avatar: data.avatar
+        characterId: data.characterId, avatar: data.avatar, ...(isTeacher()?{role: 'teacher'}:{})
       });
       if (data.world) window.SchoolWorld?.receive?.(data.world, session.playerId, sent);
-      if(source==='remember' || source==='manual') {
+      if(!isTeacher() && (source==='remember' || source==='manual')) {
         void remembered?.accept(request.studentId,source==='remember').then(ok=>{
           if(!ok && session?.playerId===data.playerId)hooks.notify('Revisa el acceso guardado al salir del juego.');
         });
@@ -477,7 +521,7 @@
           ? 'Tu sesión terminó. Entra de nuevo con tu ID.'
           : 'No pudimos recuperar la sesión. Revisa tu conexión y entra con tu ID.';
       } else if (error.status === 429 || error.code === 'rate_limited') connectionText = 'Espera un momento antes de volver a intentar.';
-      else if ([400, 401, 403].includes(error.status) || error.code === 'invalid_id') connectionText = 'Revisa tu ID de Aula Digital QR y vuelve a intentar.';
+      else if ([400, 401, 403].includes(error.status) || error.code === 'invalid_id') connectionText = source==='private'?'Revisa tu ID docente y vuelve a intentar.':'Revisa tu ID de Aula Digital QR y vuelve a intentar.';
       else connectionText = 'No pudimos conectar con la sala. Revisa tu conexión y vuelve a intentar.';
     } finally {
       if (attempt === joinAttempt) {
@@ -613,7 +657,10 @@
       context.strokeStyle = accent;
       context.stroke();
       if (!self) {
-        sprite(context, {kind: 'student', groupCode: peer.group, style: peer.avatar === 'girl' ? 'girl' : 'boy',
+        const person=online.get(peer.playerId);
+        const teacher=teacherProfile(person) && window.SchoolGame?.TEACHERS?.find(t=>t.id===person.characterId);
+        if(teacher)sprite(context, {...teacher,kind:'staff',x,y,facing:peer.dir,time,walking},53);
+        else sprite(context, {kind: 'student', groupCode: peer.group, style: peer.avatar === 'girl' ? 'girl' : 'boy',
           x, y, facing: peer.dir, time, walking}, 45);
       }
     }
@@ -625,11 +672,12 @@
       const greeting = !self && peer.greeting > 0 && Math.abs(now - peer.greeting) < 7000;
       const label = (self ? 'Tú · ' : greeting ? '¡Hola! · ' : '') + (online.get(peer.playerId)?.label || peer.name) + (peer.group === '3A' ? ' ◆' : ' ●');
       const width = context.measureText(label).width + 14;
-      let top = y - 69;
+      const labelTop = y - (teacherProfile(online.get(peer.playerId)) ? 77 : 69);
+      let top = labelTop;
       while (placed.some(box => Math.abs(x - box.x) < (width + box.w) / 2 + 2 && Math.abs(top - box.top) < 18)) top -= 18;
       placed.push({x, w: width, top});
       const accent = peer.group === '3A' ? '#ffd459' : '#6eebff';
-      if (top < y - 69) {
+      if (top < labelTop) {
         context.strokeStyle = accent; context.lineWidth = 1;
         context.beginPath(); context.moveTo(x, top + 16); context.lineTo(x, y - 46); context.stroke();
       }
@@ -643,26 +691,27 @@
   function init(options) {
     hooks = options;
     document.getElementById('game-shell').insertAdjacentHTML('beforeend', `
-      <aside id="sala-sidebar" aria-label="Alumnos en línea" hidden>
+      <aside id="sala-sidebar" aria-label="Jugadores en línea" hidden>
         <details open><summary><span data-online-count>En línea</span></summary><ul data-online-people></ul></details>
         <p data-online-notice role="status" aria-live="polite"></p>
       </aside>
       <dialog id="sala-dialog" aria-labelledby="sala-heading">
-        <header><h2 id="sala-heading">Sala de alumnos</h2><button type="button" class="close-button" data-sala="close" aria-label="Volver al juego">✕</button></header>
+        <header><h2 id="sala-heading">Sala de la escuela</h2><button type="button" class="close-button" data-sala="close" aria-label="Volver al juego">✕</button></header>
         <form data-sala="form" autocomplete="off">
           <p>Tu ID de Aula Digital QR elige tu personaje y grupo. Tus compañeros verán tu nombre de pila.</p>
-          <label>Mi ID de alumno<input data-sala="id" type="password" maxlength="160" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
+          <label>Mi ID<input data-sala="id" type="password" maxlength="160" autocomplete="off" data-1p-ignore data-lpignore="true" autocapitalize="none" spellcheck="false" required></label>
           <label id="remember-choice" hidden>
             <input data-sala="remember" type="checkbox" autocomplete="off" aria-describedby="remember-hint">
             <span>Recordar mi ID<small id="remember-hint">Solo en tu dispositivo. Quien lo use podrá entrar.</small></span>
           </label>
           <p id="remember-note" hidden></p>
+          <p data-sala="teacherNote" hidden>El acceso docente es privado. El juego no guardará este ID.</p>
           <button data-sala="join" class="primary-button" type="submit">Entrar a la sala</button>
         </form>
         <section data-sala="connected" hidden>
           <h3 data-sala="identity"></h3><p data-sala="location"></p>
           <button type="button" class="primary-button" data-sala="greet">👋 Saludar aquí</button>
-          <h4>Alumnos en línea</h4><ul data-sala="roster"></ul>
+          <h4>Jugadores en línea</h4><ul data-sala="roster"></ul>
           <p data-sala="empty">Aún no hay compañeros en línea.</p>
           <button type="button" class="uniform-button" data-sala="leave">Salir de la sala</button>
         </section>
@@ -685,6 +734,7 @@
         }
       }
     });
+    ui.id.addEventListener('input',updateCredentialForm);
     ui.form.addEventListener('submit', join);
     ui.close.addEventListener('click', () => dialog.close());
     ui.greet.addEventListener('click', greet);
@@ -699,6 +749,7 @@
       joining = false;
       ui.id.value = '';
       if(ui.remember)ui.remember.checked=false;
+      updateCredentialForm();
       if (!session && connectionText === 'Comprobando tu ID…') connectionText = '';
       hooks.onModalChange();
       updatePanel();
@@ -724,11 +775,15 @@
     });
     window.addEventListener('pagehide', () => {
       ++joinAttempt;
+      ui.id.value='';
+      if(ui.remember)ui.remember.checked=false;
+      updateCredentialForm();
       joining = resuming = false;
       const leaving=Date.now()>=updateDeadline;
       if(leaving)cancelUpdate();
       resetSession('', true, leaving);
     });
+    showEditorAccess();
     updatePanel();
     const token = consumeUpdate();
     if (token && endpoint()) void enter({action: 'resume', token});
@@ -737,7 +792,7 @@
   window.SchoolSala = {
     classmates:()=>classmates, activeCharacters:()=>present,
     prepareUpdate, cancelUpdate, isResuming: () => resuming,
-    init, draw, open, refreshSidebar, submitScore, wake: () => schedule(0), authenticated: () => Boolean(session), personalPoints: () => personal, isOpen: () => Boolean(dialog?.open), totals: () => totals, updatedAt: () => updatedAt,
+    init, draw, open, refreshSidebar, isTeacher, verifyEditor, submitScore, wake: () => schedule(0), authenticated: () => Boolean(session), personalPoints: () => personal, isOpen: () => Boolean(dialog?.open), totals: () => totals, updatedAt: () => updatedAt,
     identity: () => session ? (online.get(session.playerId)?.label || session.name) + ' · ' + groups[session.group] : '',
     pad(x, y, confirm, back, timestamp, menu) {
       if (back) dialog.close();

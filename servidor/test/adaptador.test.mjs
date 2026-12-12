@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import worker, { SalaEscolar } from '../src/worker.mjs';
 import { openDatabase } from '../src/sqlite.mjs';
@@ -63,6 +64,36 @@ test('el esquema se puede reabrir y cada lote confirma o deshace juntos el premi
   db.batch([award]);
   const reopened = openDatabase(storage);
   assert.equal(reopened.prepare('SELECT points FROM sala_game_scores').first().points, 10);
+});
+
+test('actualizar desde v24 conserva la sesión y los puntos del alumno junto al nuevo docente en el canal compacto', async t => {
+  const {room, wake, http} = school(t);
+  const student = await http({action:'join',studentId:'ID00000001'});
+  await http({action:'score',token:student.token,key:'trompo-win',eventId:crypto.randomUUID()});
+  // Restore the previous schema with an existing session and balance.
+  room.env.DB.prepare('ALTER TABLE sala_sessions DROP COLUMN teacher_revision').run();
+  const fresh = wake();
+  const teacherId = 'DOC' + 'A'.repeat(24);
+  fresh.env.TEACHER_ACCESS = JSON.stringify({'3A':createHash('sha256').update(teacherId).digest('hex')});
+  const post = async body => (await fresh.fetch(new Request(endpoint,{
+    method:'POST',headers,body:JSON.stringify(body)
+  }))).json();
+  const resumed = await post({action:'resume',token:student.token});
+  assert.equal(resumed.profileKey, student.profileKey);
+  assert.equal(resumed.personalPoints, 20);
+  assert.equal((await post({action:'editor',token:student.token})).code,'teacher_only');
+  const teacher = await post({action:'join',studentId:teacherId});
+  await post({...move,token:teacher.token});
+  const socket = fakeSocket();
+  const frame = JSON.stringify({...move,compact:1,token:student.token});
+  await fresh.webSocketMessage(socket,frame);
+  const data = socket.messages[0];
+  assert.equal(data.online[data.moves[0][0]].role,'teacher');
+  assert.equal(data.online[data.moves[0][0]].characterId,'angel');
+  await post({...move,token:teacher.token,x:80});
+  await fresh.webSocketMessage(socket,frame);
+  assert.equal(socket.messages[1].online,undefined);
+  assert.equal(socket.messages[1].moves[0][1],80);
 });
 
 test('la puerta de entrada valida origen, tamaño, métodos y rechaza parámetros antes de llamar a SQLite', async () => {

@@ -51,7 +51,7 @@ async function readBall(db, auth, input, now) {
       db.prepare(`INSERT OR IGNORE INTO sala_awards
         (member_hash, event_id, group_id, reward_key, once_only, points, earned_at)
         SELECT kicker_member, 'world-goal:' || revision, kicker_group, 'goal', 0, 20, goal_at
-          FROM sala_ball WHERE slot = 1 AND revision = ? AND goal_at > 0 AND goal_at <= ?`)
+          FROM sala_ball WHERE slot = 1 AND revision = ? AND goal_at > 0 AND goal_at <= ? AND kicker_member IS NOT NULL`)
         .bind(row.revision, now),
       db.prepare(`UPDATE sala_ball SET revision = revision + 1, trajectory = ?, last_goal_at = goal_at,
         last_goal_player = kicker_player, goal_at = 0, kicker_member = NULL, kicker_player = NULL, kicker_group = NULL
