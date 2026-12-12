@@ -107,6 +107,9 @@
   }
 
   function ready() {
+    // Replace the inner game only between turns, keeping the cabinet and
+    // its fullscreen clock alive while a release waits.
+    if(window.frameElement?.dataset?.turno === 'activo')return false;
     return !navigating && !document.hidden && window.navigator?.onLine !== false && hooks?.canReload();
   }
 

@@ -1,0 +1,41 @@
+:root{color-scheme:dark;--tinta:#082f36;--oro:#ffda59;--menta:#81f1c2;--barra:clamp(42px,6.4vh,64px);font-family:"Trebuchet MS",system-ui,sans-serif;background:#062832;color:#fff9e5}
+*{box-sizing:border-box}html,body{height:100%}body{margin:0;overflow:hidden;user-select:none}button{font:inherit;color:inherit;cursor:pointer}button:focus-visible{outline:4px solid var(--oro);outline-offset:4px}
+[hidden]{display:none!important}#espera,#partida{position:fixed;inset:0}#espera{isolation:isolate;overflow:hidden;background:#58b5df}
+.escuela,.sombra{position:absolute;inset:0;z-index:-1;height:100%;width:100%}.escuela{object-fit:cover;object-position:46% 36%;image-rendering:pixelated}
+.sombra{background:linear-gradient(#05293985,transparent 20%,transparent 40%,#072a3c40 54%,#062530eb 91%,#062530 100%),radial-gradient(ellipse at 50% 30%,transparent 44%,#001f3054)}
+.marca,#pantalla,.estado,.datos,.turno,.barra,.tiempo,.escudo{display:flex;align-items:center}
+.marca,#pantalla,#hora{position:fixed;top:clamp(12px,3vh,36px);text-shadow:0 2px 3px #00172666}
+.marca{left:3vw;gap:.65em;border:2px solid #edffef75;border-radius:16px;padding:.59em 1em .59em .7em;font-size:clamp(15px,1.75vw,28px);background:#082c35ed;box-shadow:0 4px #0926349c}
+.marca svg{width:2em;height:2em}.marca b,.marca span{display:block}.marca b{line-height:1.1}.marca span{margin-top:.4em;font-weight:bold;letter-spacing:.13em;font-size:.57em;color:var(--menta)}
+#pantalla,#reintentar{background:#062c36ea;font-size:clamp(14px,1.18vw,20px);font-weight:bold;border:2px solid #f6fffdbd;border-radius:14px;padding:.8em 1em;gap:.65em}
+#pantalla{right:3vw;z-index:3}#pantalla svg{width:1.3em;height:1.3em}#pantalla:hover,#reintentar:hover{background:#116052}
+:fullscreen #pantalla{display:none}
+#hora{left:3vw;top:auto;bottom:2.5vh;letter-spacing:.02em;font-size:clamp(14px,1.4vw,24px);font-variant-numeric:tabular-nums;color:#d3eee9}
+.entrada{position:absolute;left:50%;transform:translateX(-50%);bottom:9vh;width:min(90vw,1150px,137vh);text-align:center;font-size:min(1.7vw,22px,2.55vh)}
+.estado{width:fit-content;max-width:96%;margin:0 auto 1.15em;gap:.7em;color:var(--menta);font-size:clamp(16px,1.04em,26px);border-radius:99px;background:#052831f7;border:2px solid currentColor;padding:.52em 1.14em;line-height:1.18;box-shadow:0 5px 0 #021b2a88;font-weight:bold}
+.estado i{height:.6em;width:.6em;flex-shrink:0;border-radius:50%;background:currentColor;box-shadow:0 0 0 .2em #a5fff028}
+body:not([data-estado=listo]) .estado,.error .estado{color:var(--oro)}
+.boleto{position:relative;margin:auto;display:flex;border:.24em solid #092d35;border-radius:1.5em;box-shadow:0 .38em 0 #08232f,0 1em 1.5em #001b2e60,inset 0 0 0 .2em #f0c86b;overflow:hidden;background:#fffae8;color:var(--tinta);text-align:left}
+.datos{padding:1.75em 1.7em;gap:1.5em;flex:1}.lector{width:6.4em;height:6.4em;flex-shrink:0}.laser{animation:scan 2.3s ease-in-out infinite}
+@keyframes scan{0%,100%{transform:translateY(-30px)}50%{transform:translateY(30px)}}
+h1,.texto p,#pie{margin:0}.texto h1{font:1000 3.25em/1.08 system-ui,sans-serif;letter-spacing:-.05em}.texto p{margin-top:.4em;font-size:1.38em;color:#20514f;font-weight:bold;line-height:1.19}
+.turno{flex-direction:column;justify-content:center;background:linear-gradient(130deg,#ffe589,#ffca47);width:23%;border-left:.18em dashed #a9752b}.turno svg{width:2em;height:2em}.turno strong{font:950 2.35em/1.25 system-ui,sans-serif;letter-spacing:-.04em}.turno span{font-size:.89em;font-weight:900;letter-spacing:.12em}
+#pie{margin-top:1.4em;font-size:clamp(16px,1.15em,29px);font-weight:600;text-shadow:0 2px 4px #002533}
+#reintentar{margin-top:1em}#juego{position:fixed;left:0;top:var(--barra);width:100%;height:calc(100% - var(--barra));border:0;visibility:hidden;pointer-events:none}
+body[data-estado=jugando] #juego{pointer-events:auto;visibility:visible}body[data-estado=jugando] #pantalla{background:none;top:0;right:0;height:var(--barra);border:0;padding:0 16px}body[data-estado=jugando] #pantalla span{display:none}
+.barra{position:relative;background:#082d33;height:var(--barra);padding:0 1.25vw 4px;gap:.7em;font-weight:bold;font-size:clamp(15px,2.3vh,22px);justify-content:space-between}
+.tiempo{position:absolute;left:50%;transform:translateX(-50%);color:var(--oro);font:900 calc(var(--barra)*.65)/1 monospace;gap:.23em;letter-spacing:.015em}
+.tiempo svg,.escudo svg{width:1em;height:1em}.escudo{gap:.5em}.escudo svg{width:1.45em;height:1.45em}
+#aviso{color:#ffe5b0;margin-right:44px}#avance{position:absolute;bottom:0;left:0;background:var(--menta);width:100%;height:4px;transform-origin:left}
+.ultimo .barra{background:#7b261e}.ultimo #avance{background:var(--oro)}.ultimo .tiempo{color:#fff}
+@media(max-width:690px){.escudo b,#pantalla span{display:none}#aviso{font-size:12px}.marca{font-size:14px}.estado{font-size:15px}}
+@media(max-width:460px){#aviso{display:none}.marca{font-size:13px}#pantalla{padding:.65em}}
+@media(max-aspect-ratio:1/1) and (min-height:490px){
+ .escuela{height:66%;object-position:45% 50%}.sombra{background:linear-gradient(#08354c66,transparent 15%,transparent 35%,#062530ba 54%,#062530 65%)}
+ .entrada{font-size:min(3.15vw,2.25vh,22px);bottom:10vh;width:min(88vw,64vh,740px)}
+ .datos,.boleto{flex-direction:column;text-align:center}.datos{padding:1.6em 1em;gap:.88em}.texto h1{font-size:2.85em}.texto p{font-size:1.33em}
+ .turno{width:100%;flex-direction:row;border:0;border-top:.16em dashed #a9752b;padding:.6em;gap:.65em}.turno strong{font-size:1.9em}.turno span{font-size:1em}
+ #pie{font-size:max(15px,1.19em);line-height:1.35}#hora{width:100%;text-align:center;left:0}
+}
+@media(max-height:470px){.marca{font-size:12px}#pantalla{padding:.5em}#pie{font-size:14px}.estado{font-size:13px;margin-bottom:.7em}#hora{display:none}.entrada{bottom:5vh}#reintentar{padding:.45em}}
+@media(prefers-reduced-motion:reduce){.laser{animation:none}}

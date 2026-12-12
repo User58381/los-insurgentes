@@ -1,0 +1,79 @@
+// Lector USB en modo teclado. El código solo se conserva mientras se recibe.
+(function (root, build) {
+  'use strict';
+  if (typeof module === 'object' && module.exports) module.exports = build();
+  else root.LectorMaquinita = build();
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+  const COMPLETO = /^ID[0-9A-F]{8}$/;
+  const FRAGMENTO = /^(?:I|ID[0-9A-F]{0,7})$/;
+  const REPOSO = 250, SIN_ENTER = 900, INACTIVIDAD = 4000;
+
+  function crear({leer, parcial = () => {}, error = () => {}}) {
+    let texto = '', terminado = false, pendiente;
+
+    function limpiar() {
+      clearTimeout(pendiente);
+      texto = '';
+      terminado = false;
+      parcial(0);
+    }
+
+    function confirmar() {
+      const candidato = texto;
+      limpiar();
+      if (COMPLETO.test(candidato)) leer(candidato);
+      else error();
+    }
+
+    function programar() {
+      clearTimeout(pendiente);
+      if (!texto) return;
+      // Algunos lectores envían Enter antes de la última letra. Nunca
+      // validar un fragmento ni cambiar al alumno de la lectura anterior.
+      const espera = FRAGMENTO.test(texto) ? INACTIVIDAD : terminado ? REPOSO : SIN_ENTER;
+      pendiente = setTimeout(confirmar, espera);
+    }
+
+    function terminar() {
+      if (!texto) return;
+      terminado = true;
+      programar();
+    }
+
+    function escribir(entrada) {
+      if (typeof entrada !== 'string' || !entrada) return;
+      for (const tecla of entrada) {
+        if (tecla === 'I' || tecla === 'i') {
+          // Una nueva I siempre inicia la última tarjeta, incluso al pegar varias.
+          texto = 'I';
+          terminado = false;
+        } else if (!texto) {
+          continue; // Los botones de la maquinita también emiten 1 y 5.
+        } else if (tecla === '\r' || tecla === '\n' || tecla === '\t') {
+          terminado = true;
+        } else if (texto.length < 11) {
+          // No filtrar símbolos ni truncar a diez caracteres. Un código
+          // mal formado o demasiado largo no debe convertirse en otro válido.
+          texto += /^[a-f]$/.test(tecla) ? tecla.toUpperCase() : tecla;
+        }
+      }
+      if (texto) {
+        programar();
+        parcial(texto.length);
+      }
+    }
+
+    function borrar() {
+      if (!texto) return;
+      if (texto.length > 10) return limpiar();
+      texto = texto.slice(0, -1);
+      terminado = false;
+      programar();
+      parcial(texto.length);
+    }
+
+    return {escribir, terminar, limpiar, borrar};
+  }
+  return {crear};
+});

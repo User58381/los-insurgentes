@@ -1,5 +1,5 @@
 {
-  "version": "v25-f3038be0789b6803",
+  "version": "v26-a7e9701aa7c22eaa",
   "assets": {
     "Pacman_Educativo_Web.html": "50d94181dff87ea1e2e1",
     "adventure-save.js": "7db5179781a8d99c3cbd",
@@ -35,7 +35,7 @@
     "assets/teatro-ensayo.png": "bde729194387837dc57c",
     "assets/trompos.png": "52bc9f0a00b4cd6d7fdd",
     "audio.js": "898a853a7335399f1ccb",
-    "bootstrap.js": "5ba434a174e4c74b528d",
+    "bootstrap.js": "20f7a5c9307506f700a9",
     "character-ui.js": "42ccfa8b9694ae0ba132",
     "characters.js": "53ba1570b7092c2e4057",
     "cloud-save.js": "3c7d799d18a597bfb4f2",
@@ -48,6 +48,9 @@
     "hide-seek.css": "02c03470980d4527eb02",
     "juego-puntos.js": "4a32efb9549eb0272694",
     "keyboard.js": "82d437e74ec233067767",
+    "lector-maquinita.js": "8b949a6123df6280e635",
+    "maquinita.css": "6386bc5d2accb2ef9b56",
+    "maquinita.js": "4bdc84f527d3355a0531",
     "missions-engine.js": "02ab2adc60fa399f8169",
     "missions-ui.js": "7c0583b0211412ef7bf6",
     "mundo-online.js": "978a12171ae6758904a8",
@@ -57,7 +60,7 @@
     "playground-ui.js": "d7e85302375ce1ed7b8c",
     "recordar-id.js": "d3ff86ee6b4283cbca8f",
     "sala-online.css": "08853c3aa7e92b18ed70",
-    "sala-online.js": "1859086aa7f0be739351",
+    "sala-online.js": "6740d89eac4dd5a7f824",
     "school-editor.js": "a4e34677faa3582a32cb",
     "school-settings.js": "607dae09fc64103957f8",
     "style.css": "1740991ba1cda9318f33",
@@ -66,6 +69,7 @@
     "theater-ui.js": "d9f610abf5eb7b86bb43",
     "update-runtime.js": "8bbe5f98167b661b575d",
     "weather.css": "e7967937380a58414477",
-    "weather.js": "aec5e2c2da21180e7f65"
+    "weather.js": "aec5e2c2da21180e7f65",
+    "maquinita.html": "be2ed45fbf934e7f6471"
   }
 }

@@ -1,4 +1,4 @@
-# Los Insurgentes · La aventura del saber — v25
+# Los Insurgentes · La aventura del saber — v26
 
 ## Sala en línea de 3.º A y 6.º B
 
@@ -17,6 +17,19 @@ En **Mapa → Clima y uniforme de invierno**, el martes de 3.º A y el jueves de
 - **Olvidar ID** elimina el acceso local y conserva los logros y puntos en la nube. Al cerrar la sesión con **Salir de la sala** también se regresa a la portada.
 - Solo usar la opción en un equipo personal. Quien pueda utilizar ese navegador podrá entrar con un toque. La portada oculta el nombre y el ID. El módulo `recordar-id.js` guarda el ID cifrado con AES-GCM y una clave no exportable en IndexedDB. La clave permanece en el mismo navegador. Si este impide el almacenamiento, se puede escribir el ID al entrar.
 - La página es pública. La sala valida los ID de los grupos autorizados. El juego usa HTTPS y WSS para cifrar la conexión con el servidor, que necesita leer el ID para verificarlo. Los alumnos pueden enviar el saludo fijo **¡Hola!**. La sala carece de chat de voz y de texto libre.
+
+## Maquinita del salón
+
+Abre [la maquinita](maquinita.html) en Chrome o Edge en la computadora del salón. Cierra el temporizador AHK antes de usarla para que el lector escriba en esta pestaña y el programa anterior no registre un canje. Conserva la pestaña en primer plano. La [entrada familiar](index.html) sigue sin límite de tiempo.
+
+1. Pulsa **Pantalla completa** o usa F11. Cuando aparece **Lector listo** acerca una tarjeta al lector USB en modo teclado. El primer escaneo también intenta poner el navegador en pantalla completa.
+2. El lector acepta el ID de Aula Digital QR de 3.º A o 6.º B con Enter, Enter numérico o Tab. Si no envía terminador, espera 0.9 segundos. F8 devuelve el foco al lector dentro de la página. Una lectura incompleta no abre la partida anterior.
+3. El juego valida el ID en la sala habitual y recupera la partida. El reloj inicia en 03:00 al entrar al juego. El mapa y los retos no detienen el tiempo. Los últimos diez segundos se marcan en rojo. Un segundo escaneo durante el turno no agrega minutos ni cambia el personaje.
+4. Al agotarse el tiempo, se cierra el juego del alumno, se envía su avance al mismo servidor y vuelve el aviso para escanear. Para terminar antes usa **Sala → Salir de la sala**. Si se interrumpe internet, la página advierte cuando no puede confirmar el guardado. Recuperar el último avance en otro dispositivo requiere que haya llegado al servidor.
+
+Cada escaneo válido en espera da un turno nuevo. Esta entrada prescinde del canje escolar de puntos, del monedero y de las ventanas externas de Windows. Comparte las recompensas del juego, los personajes y la sala con casa. Omite la bienvenida, el ID recordado, el acceso docente y los archivos de respaldo personales. El límite de tres minutos vive en la página de la maquinita. Para mantener Windows en una sola aplicación usa el modo quiosco del equipo.
+
+El marco carga el mismo juego una vez y mantiene el reloj por encima de todos los diálogos. Las actualizaciones del juego esperan entre turnos. Al modificar la propia pantalla de espera, vuelve a abrir la página para cargarla. Al publicar, `preparar_version.py` también actualiza las referencias a los archivos de la maquinita.
 
 ## Acceso de los maestros
 
@@ -123,6 +136,8 @@ Escondidas reutiliza exactamente `assets/audio/limpieza-criss.mp3` y los efectos
 Respeta silencio global, pausas y regreso a la música del patio.
 
 ## Verificación
+
+`node tools/verificar-maquinita.cjs` prueba los turnos en Chromium contra el servidor local con SQLite en memoria y datos ficticios. Requiere Node con `node:sqlite`, Playwright y Chromium. Puede indicarse el ejecutable mediante `CHROMIUM_PATH`.
 
 `node --test tests/*.cjs` ejecuta pruebas de lógica, integración, guardados,
 controles, clima, audio y escondidas. `python3 preparar_version.py` regenera los

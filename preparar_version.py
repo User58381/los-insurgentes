@@ -22,20 +22,25 @@ for path in sorted(ROOT.rglob('*')):
     relative=path.relative_to(ROOT).as_posix()
     if not path.is_file() or relative.startswith(('.', 'tests/', 'tools/')):continue
     if '/' in relative and not relative.startswith('assets/'):continue
-    if relative in ('index.html','version.json','preparar_version.py'):continue
+    if relative in ('index.html','maquinita.html','version.json','preparar_version.py'):continue
     if path.suffix.lower() not in ('.js','.css','.png','.jpg','.webp','.svg','.mp3','.ogg','.wav','.m4a','.html'):continue
     assets[relative]=hashlib.sha256(path.read_bytes()).hexdigest()[:20]
+cabinet=ROOT/'maquinita.html'
+cabinet_html=re.sub(r'(?:maquinita\.css|maquinita\.js|lector-maquinita\.js|assets/escuela-intro\.png)\?v=[A-Za-z0-9._-]+',
+    lambda m: m.group().split('?')[0]+'?v='+assets[m.group().split('?')[0]],cabinet.read_text(encoding='utf-8'))
+assets[cabinet.name]=hashlib.sha256(cabinet_html.encode()).hexdigest()[:20]
 source=json.dumps(assets,sort_keys=True)+normalized
-version='v25-'+hashlib.sha256(source.encode()).hexdigest()[:16]
+version='v26-'+hashlib.sha256(source.encode()).hexdigest()[:16]
 html=re.sub(r'data-version="[^"]+"','data-version="'+version+'"',html)
 html=re.sub(r'\?v=[A-Za-z0-9._-]+','?v='+version,html)
 manifest=ROOT/'version.json'
 data=json.dumps({'version':version,'assets':assets},ensure_ascii=False,indent=2)+'\n'
 if args.check:
-    if html!=index.read_text(encoding='utf-8') or not manifest.is_file() or manifest.read_text(encoding='utf-8')!=data:
+    if cabinet_html!=cabinet.read_text(encoding="utf-8") or html!=index.read_text(encoding='utf-8') or not manifest.is_file() or manifest.read_text(encoding='utf-8')!=data:
         raise SystemExit('Faltan cambios en la publicación. Ejecuta python3 preparar_version.py y revisa el resultado.')
     print('Publicación verificada',version,'·',len(assets),'recursos.')
 else:
+    cabinet.write_text(cabinet_html,encoding='utf-8')
     index.write_text(html,encoding='utf-8')
     manifest.write_text(data,encoding='utf-8')
     print('Versión preparada',version,'·',len(assets),'recursos. No se modificaron guardados.')

@@ -1,6 +1,9 @@
 (function () {
   'use strict';
 
+  // A same-origin cabinet hosts this very game. A query string alone never
+  // enables a second kind of login, and no credential crosses a frame URL.
+  const cabinet = window.frameElement?.dataset?.maquinita === 'escolar';
   const groups = {'3A': '3.º A', '6B': '6.º B'};
   const rooms = {outside: 'Patio', classroom: 'Salón de 3.º A', classroom6b: 'Salón de 6.º B'};
   const directions = ['down', 'left', 'right', 'up'];
@@ -159,7 +162,7 @@
   }
 
   function prepareUpdate(version) {
-    if (joining || resuming) return false;
+    if (joining || resuming || (cabinet && session)) return false;
     if (!session) return true;
     if (!version || version === releaseVersion()) return false;
     cancelUpdate();
@@ -365,7 +368,14 @@
       hooks.onLeft(pagehide);
       // onLeft closes activities and captures their last records before departure.
       const finalSave=window.SchoolCloud?.packet(true);
-      if(leaving || (pagehide && finalSave))release(signedIn.token,finalSave,!leaving);
+      if(cabinet && !pagehide) {
+        // One request finishes the turn and commits the last snapshot. Do
+        // not let a late acknowledgement touch the next student's profile.
+        const done = leaving ? post({action:'leave',token:signedIn.token,...(finalSave?{save:finalSave}:{})},true)
+          .then(reply => reply.ok === true && (!finalSave || (reply.saved?.seq === finalSave.seq && Number.isSafeInteger(reply.saved?.rev))))
+          .catch(()=>false) : Promise.resolve(false);
+        window.dispatchEvent(new CustomEvent('maquinita-fin',{detail:{done}}));
+      } else if(leaving || (pagehide && finalSave))release(signedIn.token,finalSave,!leaving);
       window.SchoolCloud?.end();
       if(!pagehide)void remembered?.refresh();
     }
@@ -436,7 +446,7 @@
   }
 
   function open() {
-    if (resuming) return;
+    if (resuming || (cabinet && !session)) return;
     if (!dialog.open) dialog.showModal();
     hooks.onModalChange();
     updatePanel();
@@ -456,7 +466,7 @@
 
   function join(event) {
     event.preventDefault();
-    if (joining || resuming || session || !endpoint() || !ui.form.reportValidity()) return;
+    if (cabinet || joining || resuming || session || !endpoint() || !ui.form.reportValidity()) return;
     const id = ui.id.value.trim();
     if (!id) { ui.id.focus(); return; }
     const privateId=updateCredentialForm();
@@ -726,7 +736,17 @@
     sidebarNotice = sidebar.querySelector('[data-online-notice]');
     ui.hudButton = labelButton(document.querySelector('.hud-actions'), 'sala-hud-button', 'Sala', 'square-button');
     ui.mapButton = labelButton(document.querySelector('.map-guide'), 'sala-map-button', 'Entrar a la sala con mi ID', 'uniform-button');
-    remembered=window.SchoolRemember?.mount({
+    if(cabinet){
+      // A shared machine never reads or changes a family device's saved ID.
+      for(const id of ['title-controls-settings','adventure-import','adventure-export','adventure-import-file']){
+        const item=document.getElementById(id);
+        if(item){item.disabled=true;item.hidden=true;}
+      }
+      const buttons=document.querySelector('.backup-buttons');
+      if(buttons)buttons.style.display='none';
+      const note=document.querySelector('#adventure-import-file + .fine-print');
+      if(note)note.textContent='Tu partida se guarda con tu ID. Al terminar el turno, el lector queda listo para el siguiente jugador.';
+    }else remembered=window.SchoolRemember?.mount({
       endpoint:endpoint(),change:manualEntry,
       use:id=>{
         if(!session && !joining && !resuming && !dialog.open) {
@@ -785,11 +805,29 @@
     });
     showEditorAccess();
     updatePanel();
-    const token = consumeUpdate();
+    const token = cabinet ? null : consumeUpdate();
     if (token && endpoint()) void enter({action: 'resume', token});
   }
 
+  // Only the cabinet page controls this clock. All authorization, profile
+  // recovery, world updates and rewards still go through the regular room.
+  async function enterCabinet(id){
+    if(!/^ID[0-9A-F]{8}$/.test(id) || !ui || !endpoint() || joining || session ||
+        document.getElementById('start-button').disabled)return 'El lector aún no está listo.';
+    await enter({action:'join',studentId:id},'cabinet');
+    if(!session)return connectionText || 'Vuelve a escanear tu tarjeta.';
+    if(isTeacher()){leaveCabinet();return 'Usa una tarjeta de alumno.';}
+    if(document.getElementById('welcome-dialog')?.open)document.getElementById('welcome-continue').click();
+    return '';
+  }
+  function leaveCabinet(){
+    ++joinAttempt;
+    joining=false;
+    if(dialog.open)dialog.close();
+    if(session)resetSession('',false,true);
+  }
   window.SchoolSala = {
+    ...(cabinet ? {enterCabinet,leaveCabinet} : {}),
     classmates:()=>classmates, activeCharacters:()=>present,
     prepareUpdate, cancelUpdate, isResuming: () => resuming,
     init, draw, open, refreshSidebar, isTeacher, verifyEditor, submitScore, wake: () => schedule(0), authenticated: () => Boolean(session), personalPoints: () => personal, isOpen: () => Boolean(dialog?.open), totals: () => totals, updatedAt: () => updatedAt,
