@@ -73,7 +73,7 @@ function setting(value, fallback) {
 function configured(env) {
   if (!env.SCHOOL_CONFIG) return env;
   const local = cache(env);
-  if (!local.config || local.config.TEACHER_ACCESS !== env.TEACHER_ACCESS) {
+  if (!local.config || local.config.TEACHER_ACCESS !== env.TEACHER_ACCESS || local.config.SIXTH_GIVEN_NAMES !== env.SIXTH_GIVEN_NAMES) {
     const c = setting(env.SCHOOL_CONFIG, null);
     if (!/^[a-f0-9]{64}$/i.test(c?.key) || !c?.sources || !c?.profiles) fail('unavailable');
     local.config = {...env, DB:env.DB, SALA_SECRET:c.key, SHEETS_JSON:c.sources,
@@ -121,9 +121,33 @@ function characterKey(group, id) {
 // Only successful joins and resumes receive these labels. Keep the two original
 // fields first for old clients. Never forward the membership reference or ID.
 function classmates(env) {
-  return (env.PROFILES?.['6B'] || [])
+  const rows=(env.PROFILES?.['6B'] || [])
     .map(a=>[characterKey('6B',a[3]),a[2]===1?1:0,verifiedName({displayName:a[1]})])
     .filter(a=>a[0]);
+  // Only reviewed second given names may disambiguate namesakes. Do not
+  // infer a second name from a raw spreadsheet cell (it may be a surname).
+  let extras;
+  try { extras=setting(env.SIXTH_GIVEN_NAMES,null); } catch { return rows; }
+  if(!extras)return rows;
+  const byName=new Map();
+  for(const row of rows){
+    const key=row[2].toLocaleLowerCase('es');
+    if(!key)continue;
+    if(!byName.has(key))byName.set(key,[]);
+    byName.get(key).push(row);
+  }
+  for(const [key,peers] of byName){
+    if(peers.length<2)continue;
+    const names=peers.map(([id])=>{
+      const pair=extras[id];
+      if(!Array.isArray(pair)||pair.length!==2||verifiedName({displayName:pair[0]}).toLocaleLowerCase('es')!==key)return '';
+      return verifiedName({displayName:pair[1]});
+    });
+    if(names.every(Boolean)&&new Set(names.map(n=>n.toLocaleLowerCase('es'))).size===peers.length){
+      peers.forEach((row,i)=>row.push(names[i]));
+    }
+  }
+  return rows;
 }
 function profile(env, group, member) {
   const ref = env.PROFILES?.[group]?.find(a => a[0] === member.slice(0,32));

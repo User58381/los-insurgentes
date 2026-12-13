@@ -225,6 +225,29 @@ test('credits real game rules per authenticated member; retries, parallel events
 });
 
 import {prepare} from '../armar-config.mjs';
+test('6B distinguishes namesakes by reviewed character keys, independently of row order',async t=>{
+  const sources=['3A','6B'].map(classId=>({classId,spreadsheetId:'test-'+classId,gid:'0'}));
+  const school=prepare(sources,[sample[0],{classId:'6B',rows:[
+    {...sample[1].rows[0],characterId:'s6b-21'},
+    {id:'ID00000004',characterId:'s6b-03',displayName:'Luna'},
+    {id:'ID00000005',characterId:'s6b-07',displayName:'Sol'}
+  ]}]);
+  const pairs={'s6b-03':['Luna','Mar'],'s6b-21':['Luna','Azul'],'s6b-07':['Sol','Dorado']};
+  const env=testEnv([],{SCHOOL_CONFIG:school,SIXTH_GIVEN_NAMES:JSON.stringify(pairs)});
+  t.mock.method(globalThis,'fetch',async()=>new Response('down',{status:503}));
+  const a=await call(env,joinA),b=await call(env,joinB);
+  const expected=[['s6b-21',1,'Luna','Azul'],['s6b-03',0,'Luna','Mar'],['s6b-07',0,'Sol']];
+  for(const result of [a,b,await call(env,{action:'resume',token:b.token})]){
+    assert.deepEqual(result.classmates,expected);
+  }
+  assert.equal((await call(env,{action:'totals'})).classmates,undefined);
+  for(const bad of [undefined,'{',null,['Otro','Mar'],['Luna','Azul'],['Luna','Nombre Apellido'],['Luna','ID12345678']]){
+    env.SIXTH_GIVEN_NAMES=typeof bad==='string'?bad:JSON.stringify({...pairs,'s6b-03':bad});
+    const resumed=await call(env,{action:'resume',token:b.token});
+    assert.deepEqual(resumed.classmates,expected.map(row=>row.slice(0,3)));
+  }
+});
+
 test('6B sends verified first names only at authenticated join and resume, keyed by character', async t=>{
   const sources=['3A','6B'].map(classId=>({classId,spreadsheetId:'test-'+classId,gid:'0'}));
   const data=JSON.parse(prepare(sources,[sample[0],{classId:'6B',rows:[

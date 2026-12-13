@@ -44,10 +44,12 @@ async function run(browser) {
   // Observe a real nameplate, not a chat or roster entry. This NPC never logs in.
   const fill=CanvasRenderingContext2D.prototype.fillText;
   window.__npcDraws=window.__npcOutsideSession=0;
+  window.addEventListener('sala-joined',()=>{window.__selfLabel='';window.__npcDraws=0;});
   CanvasRenderingContext2D.prototype.fillText=function(label,...args){
-   if(this.canvas.id==='world' && label===npcName){
-    window.__npcDraws++;
-    if(!window.SchoolSala?.authenticated())window.__npcOutsideSession++;
+   if(this.canvas.id==='world' && typeof label==='string'){
+    if(label.startsWith('Tú · '))window.__selfLabel=label;
+    if(label===npcName+' · 6.º B')window.__npcDraws++;
+    if(label.includes(npcName) && !window.SchoolSala?.authenticated())window.__npcOutsideSession++;
    }
    return fill.call(this,label,...args);
   };
@@ -126,6 +128,11 @@ async function run(browser) {
    // Also catch transient draws between turns, even if the frame was hidden.
    assert.equal(await f.evaluate(()=>window.__npcOutsideSession),0);
  }
+ async function checkSelfLabel(f,student){
+   const group=student.group==='3A'?'3.º A ◆':'6.º B ●';
+   await until(()=>f.evaluate(()=>Boolean(window.__selfLabel)),'local player nameplate on canvas');
+   assert.equal(await f.evaluate(()=>window.__selfLabel),'Tú · '+student.displayName+' · '+group);
+ }
  async function ready(){
    await waitState('listo');await until(()=>sessionCount()===0,'server released old profile');
    const f=await frame();
@@ -152,6 +159,7 @@ async function run(browser) {
    if(await f.locator('#welcome-dialog').isVisible())await f.locator('#welcome-continue').click();
    await f.locator('#map-button').waitFor({state:'visible'});
    assert((await f.locator('#player-name').textContent()).includes(student.displayName));
+   await checkSelfLabel(f,student);
    return f;
  }
  async function expire(student,withMap=true){
@@ -185,6 +193,7 @@ async function run(browser) {
    if(await p.locator('#welcome-dialog').isVisible())await p.locator('#welcome-continue').click();
    assert((await p.locator('#player-name').textContent()).includes(student.displayName));
    await checkClassmate(p,true);
+   await checkSelfLabel(p,student);
  }
  async function homeLeave(p,saved=false){
    await p.locator('#sala-hud-button').click();await p.locator('[data-sala=leave]').click();await homeReady(p,saved);
@@ -229,7 +238,8 @@ async function run(browser) {
    at=(await stats(f)).position;
    assert(at.y<1140,'must enter through gate');
    await f.locator('#world').focus();await page.keyboard.down('ArrowLeft');
-   try{await until(async()=>(await stats(f)).position.x<1040,'reach fountain');}finally{await page.keyboard.up('ArrowLeft');}
+   // Keep the offline classmate at x=918 inside the narrow mobile view after restoring.
+   try{await until(async()=>(await stats(f)).position.x<1034,'reach fountain');}finally{await page.keyboard.up('ArrowLeft');}
    await until(()=>f.evaluate(()=>window.__npcDraws>0),'6B classmate label at fountain');
    await check('authenticated cabinet displays the offline 6B classmate near the fountain');
    await f.locator('#world').focus();await page.keyboard.press('Enter');
@@ -280,6 +290,7 @@ async function run(browser) {
    await page.goto(base,{waitUntil:'domcontentloaded'});await homeReady(page,true);
    await $('#start-button').click();await page.waitForFunction(()=>SchoolSala.authenticated());
    assert.equal(joins.at(-1).name,home.displayName);
+   await checkSelfLabel(page,home);
    await homeLeave(page,true);
    await check('home shortcut still logs in original saved player');
    const second=await browser.newContext({viewport:{width:412,height:875},serviceWorkers:'block',locale:'es-MX',hasTouch:true,isMobile:true});

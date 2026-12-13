@@ -606,8 +606,8 @@
       if(actor.groupCode==='6B'){
         const name=window.SchoolSala?.classmateName?.(actor.id);
         if(!name && nearby.some(other=>other.name==='6.º B'))continue;
-        nearby.push({...actor,name:name||'6.º B'});
-      }else nearby.push(actor);
+        nearby.push({...actor,name:name?name+' · 6.º B':'6.º B'});
+      }else nearby.push({...actor,name:actor.name+' · 3.º A'});
       if(nearby.length>=limit)break;
     }
     nearby.push(...teachers.filter(teacher=>distance(teacher)<145).map(teacher=>({...teacher,name:teacherLabel(teacher)})));
@@ -619,9 +619,11 @@
       {x:tag.actorX-16,y:tag.actorY-54,w:32,h:62}
     ]);
     if(!onlineNames.length)placed.push({x:state.player.x-16,y:state.player.y-54,w:32,h:62});
+    const left=camera.x-width/(2*scale),right=camera.x+width/(2*scale);
     for(const actor of nearby){
-      const w=ctx.measureText(actor.name).width+12,h=Math.max(16,22/scale);
-      const x=actor.x-w/2;let y=actor.y+4;
+      if(actor.x<left||actor.x>right)continue;
+      const w=Math.min(ctx.measureText(actor.name).width+12,right-left-8),h=Math.max(16,22/scale);
+      const x=Math.max(left+4,Math.min(right-w-4,actor.x-w/2));let y=actor.y+4;
       const overlaps=top=>placed.some(box=>x<box.x+box.w+3&&x+w+3>box.x&&top<box.y+box.h+3&&top+h+3>box.y);
       const above=actor.y-(actor.groupCode?40:57)-h;
       if(overlaps(y)){
@@ -633,7 +635,7 @@
       ctx.fillStyle='#fff4dbea';ctx.strokeStyle='#31594bc0';ctx.lineWidth=1;
       if(y>actor.y+4 && y<actor.y+2*h){ctx.beginPath();ctx.moveTo(actor.x,actor.y+2);ctx.lineTo(actor.x,y);ctx.stroke();}
       ctx.beginPath();ctx.roundRect(x,y,w,h,4);ctx.fill();ctx.stroke();
-      ctx.fillStyle='#264b40';ctx.fillText(actor.name,actor.x,y+h/2);
+      ctx.fillStyle='#264b40';ctx.fillText(actor.name,x+w/2,y+h/2,w-12);
     }
     ctx.restore();
   }

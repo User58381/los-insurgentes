@@ -428,10 +428,14 @@ test('sala: un alumno remoto se dibuja con el contexto del juego y solo en su ub
  assert.equal(d.getElementById('player-name').textContent,'Camila · 6.º B');
  assert.equal(d.getElementById('uniform-title').textContent,'Uniforme de 6.º B');
  assert.match(d.getElementById('uniform-daily-details').textContent,/Prueba del lunes de sexto/);
- assert.match(d.getElementById('sala-sidebar').textContent,/Marcos/);
+ assert.match(d.getElementById('sala-sidebar').textContent,/Marcos · 3.º A/);
+ const tags=[];
+ d.getElementById('world').getContext('2d').fillText=text=>tags.push(text);
  const calls=[],draw=w.SchoolCharacters.draw;
  w.SchoolCharacters.draw=(...args)=>{if(args[3].x===900&&args[3].y===748)calls.push(args);return draw(...args);};
  T.frame(11000);assert.equal(calls.length,1);
+ assert(tags.includes('Tú · Camila · 6.º B ●'));
+ assert(tags.includes('Marcos · 3.º A ◆'));
  assert.equal(calls[0][0],d.getElementById('world').getContext('2d'));assert.equal(calls[0][3].style,'girl');
  assert.equal(calls[0][3].groupCode,'3A');
  assert.equal(w.SchoolCharacters.frame(w.SchoolGame,calls[0][3],1).column,1);
@@ -601,6 +605,7 @@ test('sala: los NPC aparecen tras el acceso y se reemplazan por los jugadores co
   // With a newer room server, the same slots carry reviewed names in any order.
   for(const entry of sixth)entry.push('Luz');
   sixth[0][2]='Nube';sixth[1][2]='Nombre Apellido';sixth[2][2]='ID12345678';
+  sixth[0].push('Mar');sixth[5][2]='Nube';sixth[5].push('Azul');
   sixth[14][2]='Índigo';sixth.reverse();
   await logIn();
   assert.equal(w.SchoolSala.classmateName('s6b-02'),'');
@@ -608,8 +613,15 @@ test('sala: los NPC aparecen tras el acceso y se reemplazan por los jugadores co
   assert.equal(w.SchoolSala.classmateName('s6b-04'),'Luz 1');
   assert.equal(w.SchoolSala.classmateName('s6b-05'),'Luz 2');
   assert.equal(w.SchoolSala.classmateName('s6b-15'),'Índigo');
+  assert.equal(w.SchoolSala.classmateName('s6b-06'),'Nube Azul');
+  assert.equal(w.SchoolSala.identity(),'Nube Mar · 6.º B');
   const next=T.getState();next.scene='classroom6b';Object.assign(next.player,{x:638,y:376});
-  drawAt(1600);assert(texts.includes('Índigo'));assert(!texts.includes('6.º B'));
+  drawAt(1600);assert(texts.includes('Índigo · 6.º B'));assert(!texts.includes('6.º B'));
+  assert(texts.includes('Tú · Nube Mar · 6.º B ●'));
+  next.scene='outside';
+  const actor=next.classmates.find(a=>a.id==='oliver');
+  Object.assign(next.player,{x:actor.x,y:actor.y+50});
+  drawAt(1700);assert(texts.includes('Oliver · 3.º A'));
   w.SchoolSala.open();d.querySelector('[data-sala="leave"]').click();
   assert.equal(w.SchoolSala.classmateName('s6b-15'),'');
   assert.equal(w.SchoolSala.classmates().length,0);

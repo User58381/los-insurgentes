@@ -5,6 +5,7 @@
   // enables a second kind of login, and no credential crosses a frame URL.
   const cabinet = window.frameElement?.dataset?.maquinita === 'escolar';
   const groups = {'3A': '3.º A', '6B': '6.º B'};
+  const groupLabel = (name, group) => name + ' · ' + groups[group];
   const rooms = {outside: 'Patio', classroom: 'Salón de 3.º A', classroom6b: 'Salón de 6.º B'};
   const directions = ['down', 'left', 'right', 'up'];
   const pollMs = 900;
@@ -20,24 +21,32 @@
     // Names belong to the current session, never to saved games or the map.
     classmateNames.clear();
     classmates=[];
-    const seen=new Set(), sameName=new Map();
+    const seen=new Set(), sameName=new Map(), secondNames=new Map();
     for(const row of Array.isArray(rows)?rows:[]){
       if(!Array.isArray(row))continue;
-      const [id,style,value]=row;
+      const [id,style,value,second]=row;
       if(typeof id!=='string'||!sixthId.test(id)||seen.has(id))continue;
       seen.add(id);
       classmates.push({id,style:style===1?'girl':'boy'});
       const name=givenName(value);
       if(!name)continue;
       classmateNames.set(id,name);
+      const extra=givenName(second);
+      if(extra)secondNames.set(id,extra);
       const key=name.toLocaleLowerCase('es');
       if(!sameName.has(key))sameName.set(key,[]);
       sameName.get(key).push(id);
     }
-    // Two classmates can share a first name. Use only a stable game number.
+    // Only use a second given name supplied by the room for a complete set
+    // of namesakes. Older versions of the room may send only first names.
     for(const ids of sameName.values()){
       if(ids.length<2)continue;
-      ids.sort().forEach((id,i)=>classmateNames.set(id,classmateNames.get(id)+' '+(i+1)));
+      const distinct=new Set(ids.map(id=>secondNames.get(id)?.toLocaleLowerCase('es')));
+      if(!distinct.has(undefined) && distinct.size===ids.length){
+        for(const id of ids)classmateNames.set(id,classmateNames.get(id)+' '+secondNames.get(id));
+      }else{
+        ids.sort().forEach((id,i)=>classmateNames.set(id,classmateNames.get(id)+' '+(i+1)));
+      }
     }
   }
   let socketRetry = 0, wsDue = 0, httpDue = 0, inActivity = false;
@@ -329,7 +338,7 @@
     online = next;
     present = new Set([...next.values()].map(p=>p.characterId).filter(Boolean));
     if (session?.characterId) present.add(session.characterId);
-    const labels = newcomers.map(id => next.get(id).label);
+    const labels = newcomers.map(id => groupLabel(next.get(id).label,next.get(id).group));
     if (labels.length) announce(labels.length === 1 ? labels[0] + ' se conectó.' :
       labels.slice(0, 2).join(' y ') + (labels.length > 2 ? ' y ' + (labels.length - 2) + ' más' : '') + ' se conectaron.');
   }
@@ -339,9 +348,8 @@
     for (const member of rows) {
       const item = document.createElement('li');
       const name = document.createElement('b'), place = document.createElement('small');
-      name.textContent = member.playerId === session.playerId ? member.label + ' (tú)' : member.label;
-      const group = groups[member.group], room = rooms[member.room] || 'Entrando';
-      place.textContent = group + ' · ' + room;
+      name.textContent = groupLabel(member.label,member.group) + (member.playerId === session.playerId ? ' (tú)' : '');
+      place.textContent = rooms[member.room] || 'Entrando';
       item.dataset.group = member.group;
       item.dataset.here = String(member.room === here);
       item.append(name, place); list.push(item);
@@ -458,7 +466,7 @@
     }
     const mode = !session.live || !fresh ? '' : channelReady() ? ' · En vivo' :
       ' · Conexión lenta · cada ' + Math.ceil(httpPeriod() / 1000) + ' s';
-    ui.identity.textContent = (online.get(session.playerId)?.label || session.name) + ' · ' + groups[session.group] + mode;
+    ui.identity.textContent = groupLabel(online.get(session.playerId)?.label || session.name,session.group) + mode;
     sidebarLabel.textContent = fresh ? 'En línea · ' + online.size : 'Reconectando…';
     ui.greet.disabled = !fresh || nextGreeting > Date.now();
     if (lastPanel?.members === online && lastPanel.here === here && lastPanel.fresh === fresh) return;
@@ -710,8 +718,8 @@
     context.textAlign = 'center'; context.textBaseline = 'middle'; context.font = 'bold 11px Trebuchet MS, sans-serif';
     for (const {peer, x, y, self} of actors.reverse()) {
       const greeting = !self && peer.greeting > 0 && Math.abs(now - peer.greeting) < 7000;
-      const label = (self ? 'Tú · ' : greeting ? '¡Hola! · ' : '') + (online.get(peer.playerId)?.label || peer.name) + (peer.group === '3A' ? ' ◆' : ' ●');
-      const bounds = self && view;
+      const label = (self ? 'Tú · ' : greeting ? '¡Hola! · ' : '') + groupLabel(online.get(peer.playerId)?.label || peer.name,peer.group) + (peer.group === '3A' ? ' ◆' : ' ●');
+      const bounds = view && x>=view.left && x<=view.right;
       const width = Math.min(context.measureText(label).width + 14, bounds ? view.right-view.left-8 : Infinity);
       // Keep the local name inside the viewport, even at the corners of the field.
       const center = bounds ? Math.max(view.left+width/2+4, Math.min(view.right-width/2-4, x)) : x;
@@ -868,7 +876,7 @@
     classmates:()=>classmates, classmateName:id=>classmateNames.get(id)||'', activeCharacters:()=>present,
     prepareUpdate, cancelUpdate, isResuming: () => resuming,
     init, draw, open, refreshSidebar, isTeacher, verifyEditor, submitScore, wake: () => schedule(0), authenticated: () => Boolean(session), personalPoints: () => personal, isOpen: () => Boolean(dialog?.open), totals: () => totals, updatedAt: () => updatedAt,
-    identity: () => session ? (online.get(session.playerId)?.label || session.name) + ' · ' + groups[session.group] : '',
+    identity: () => session ? groupLabel(online.get(session.playerId)?.label || session.name,session.group) : '',
     pad(x, y, confirm, back, timestamp, menu) {
       if (back) dialog.close();
       else menu(dialog, x, y, confirm, timestamp, ui.close);
