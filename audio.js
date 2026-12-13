@@ -8,6 +8,7 @@
     football:'assets/audio/futbol.mp3',rope:'assets/audio/cuerda-dalila.mp3'
   };
   const PLAYLISTS={title:['patio1'],welcome:['patio1'],outside:['patio2','patio1'],classroom:['classroom'],trompo:['trompo'],cleanup:['cleanup'],football:['football'],rope:['rope']};
+  const SAMPLES=['start','throw','kick','cleanup-tick'];
   // Keep the existing short educational cues alongside the supplied samples.
   const EFFECTS={correct:[72,76],star:[72,76,79],victory:[72,76,79,84],goal:[67,72,79],try:[62,60]};
   const PAC_EFFECTS={
@@ -46,8 +47,9 @@
       try{
         if(this.Context&&!this.context){this.context=new this.Context();this.master=this.context.createGain();this.master.gain.value=.45;this.master.connect(this.context.destination);}
         if(this.context)await this.context.resume();
+        if(this.destroyed)return false;
         this.ready=this.context?.state==='running'||!!(this.music&&!this.music.paused);
-        if(this.context?.state==='running')for(const kind of ['start','throw','kick','cleanup-tick'])void this.loadBuffer(kind);
+        if(this.context?.state==='running')for(const kind of SAMPLES)void this.loadBuffer(kind);
         return this.ready;
       }catch(_){this.ready=!!(this.music&&!this.music.paused);return this.ready;}
     }
@@ -91,12 +93,15 @@
       if(this.musicOnlyPaused===!!paused)return;this.musicOnlyPaused=!!paused;
       if(this.musicOnlyPaused)this.pauseMusic();else{this.blocked=false;this.retryAt=0;this.startMusic();}
     }
-    async loadBuffer(kind){
-      if(!this.context?.decodeAudioData||!this.fetch)return null;
+    // Return the same promise for preloading, reactivation and playback.
+    // Do not schedule another decode if the page closed during a download.
+    loadBuffer(kind){
+      if(this.destroyed||!this.context?.decodeAudioData||!this.fetch)return Promise.resolve(null);
       if(!this.bufferPromises.has(kind)){
-        const request=Promise.resolve().then(()=>this.fetch(this.sources[kind])).then(response=>{
+        const request=Promise.resolve().then(()=>this.destroyed?null:this.fetch(this.sources[kind])).then(response=>{
+          if(this.destroyed)return null;
           if(!response.ok)throw new Error('Audio unavailable');return response.arrayBuffer();
-        }).then(bytes=>this.context.decodeAudioData(bytes)).catch(()=>null);
+        }).then(bytes=>this.destroyed?null:this.context.decodeAudioData(bytes)).catch(()=>null);
         this.bufferPromises.set(kind,request);
       }
       return this.bufferPromises.get(kind);
@@ -126,7 +131,7 @@
       // The media element can still play the supplied file directly.
       if(!this.Audio)return false;
       const media=new this.Audio();media.src=this.sources[sample];media.preload='auto';media.volume=.45;media.playbackRate=urgent?1.18:1;
-      const cleanup=()=>{this.voices.delete(voice);media.pause();media.removeAttribute('src');media.load();};
+      const cleanup=()=>{if(!this.voices.delete(voice))return;media.pause();media.removeAttribute('src');media.load();};
       const voice={stop:cleanup};this.voices.add(voice);
       media.addEventListener('ended',cleanup,{once:true});media.addEventListener('error',cleanup,{once:true});
       try{await media.play();if(epoch!==this.effectEpoch||!this.enabled||this.paused||this.destroyed){cleanup();return false;}return true;}
@@ -135,7 +140,7 @@
     async effect(kind){
       if(!this.ready||!this.enabled||this.paused||this.destroyed||this.context?.state!=='running')return false;
       if(PAC_EFFECTS[kind]){const cue=PAC_EFFECTS[kind],now=this.context.currentTime;cue.notes.forEach((midi,i)=>this.note(midi,now+i*cue.step,cue.length,cue.volume,'square'));return true;}
-      if(['start','throw','kick','cleanup-tick','cleanup-tick-urgent'].includes(kind)){
+      if(kind==='cleanup-tick-urgent'||SAMPLES.includes(kind)){
         const urgent=kind==='cleanup-tick-urgent',sample=urgent?'cleanup-tick':kind;
         const epoch=this.effectEpoch,buffer=await this.loadBuffer(sample);
         if(epoch!==this.effectEpoch||!this.enabled||this.paused||this.destroyed)return false;
@@ -148,7 +153,7 @@
       notes.forEach((midi,i)=>this.note(midi,now+i*.075,.16,.14));return true;
     }
     destroy(){
-      this.destroyed=true;this.pauseMusic();this.stopVoices();
+      this.destroyed=true;this.pauseMusic();this.stopVoices();this.bufferPromises.clear();
       if(this.music){this.music.removeAttribute('src');this.music.load();}
       if(this.context)void this.context.close();this.ready=false;
     }

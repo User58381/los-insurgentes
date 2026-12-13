@@ -102,6 +102,7 @@
       trigger.focus({preventScroll:true});
       return false;
     }
+    if(!mapImage.src)mapImage.src=window.SchoolAssets?.url(G.ASSET_PATHS.map)||G.ASSET_PATHS.map;
     returnFocus=origin;renderRows();
     dialog.showModal();window.dispatchEvent(new CustomEvent('school-editor-visibility',{detail:{open:true}}));
     window.SchoolKeyboard.focus($('school-editor-close'),false);return true;
@@ -160,6 +161,6 @@
   });
   store.subscribe(()=>{if(dialog.open){showStoredStatus();redrawMap();updateRoomHints();}});
   window.addEventListener('storage',event=>{if(event.key===S.STORAGE_KEY){store.receive(event.newValue);if(dialog.open)renderRows();}});
-  mapImage.onload=redrawMap;mapImage.src=window.SchoolAssets?.url(G.ASSET_PATHS.map)||G.ASSET_PATHS.map;
+  mapImage.onload=()=>{if(dialog.open)redrawMap();};
   window.SchoolEditor={open,close,isOpen:()=>dialog.open};
 })();

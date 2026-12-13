@@ -4,6 +4,7 @@
   const dialog=$('missions-dialog'),canvas=$('missions-canvas'),ctx=canvas.getContext('2d'),held=new Set(),touch=new Map();
   const touchInput=window.matchMedia('(pointer: coarse)');
   let opened=false,state=null,options={},padVector={x:0,y:0},selectedAnswer=0,questionKey='',phaseKey='',menuDirection='',menuAt=0,lastSound=null;
+  let paintedColor=-1,timerSecond=-1;
   function clear(){held.clear();touch.clear();padVector={x:0,y:0};document.querySelectorAll('[data-mission-direction]').forEach(button=>button.classList.remove('pressed'));}
   function text(id,value){const next=String(value);if($(id).textContent!==next)$(id).textContent=next;}
   function box(x,y,w,h,fill,stroke='#295448',radius=12){ctx.fillStyle=fill;ctx.strokeStyle=stroke;ctx.lineWidth=3;ctx.beginPath();ctx.roundRect(x,y,w,h,radius);ctx.fill();ctx.stroke();}
@@ -63,7 +64,7 @@
       C.draw(ctx,options.game,options.images,{kind:'student',style:'girl'},card.shownDay,470,374,275,'down',{ignoreWeather:true});
     }else if(card.picture==='clock')clock(card);else objectPicture(card.picture,card.color);
   }
-  function events(){for(const event of state.events.splice(0)){
+  function events(){if(!state.events.length)return;for(const event of state.events.splice(0)){
     if(event.type==='correct'&&!event.repaint&&window.SchoolSala?.repeatScores?.())window.SchoolGamePoints?.record('play:step:'+state.id);
     if(event.type==='complete'){if(event.won)options.onAward?.(state.id,state.score);options.sound?.(event.won?'victory':'try');}
     else if(event.type==='timer-tick')options.sound?.(event.urgent?'cleanup-tick-urgent':'cleanup-tick');
@@ -72,6 +73,14 @@
   function answer(index){selectedAnswer=index;M.answer(state,index);events();render();}
   function action(){if(!opened)return;if(state.phase==='complete'){close();return;}if(state.phase==='playing'&&state.type!=='drawing'&&!state.answered)M.answer(state,selectedAnswer);else M.action(state);events();render();}
   function pause(){if(!opened)return;if(state.phase==='paused')M.resume(state);else M.pause(state);clear();render();}
+  function syncTimer(){
+    const seconds=Math.max(0,Math.ceil(state.remaining-.000001));
+    if(timerSecond===seconds)return;
+    timerSecond=seconds;
+    text('missions-time',Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'));
+    $('missions-timer').classList.toggle('urgent',seconds<=10);
+    $('missions-time').setAttribute('aria-label','Tiempo restante: '+seconds+' segundos');
+  }
   function render(){
     if(!opened)return;const task=M.TASKS[state.id],drawingRound=state.type==='drawing',playing=state.phase==='playing';
     const feedback=$('missions-message'),touchScreen=touchInput.matches;
@@ -89,7 +98,7 @@
     text('missions-message',touchScreen && drawingRound?message.replace('rellena con Enter / A','toca la figura').replace('pulsa Enter / A','toca la figura'):message);
     $('missions-copy').hidden=state.phase!=='intro';$('missions-drawing-controls').hidden=!drawingRound||!playing;
     $('missions-questions').hidden=drawingRound||!playing;$('missions-timer').hidden=!drawingRound;
-    if(drawingRound){const seconds=Math.max(0,Math.ceil(state.remaining-.000001));text('missions-time',Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'));$('missions-timer').classList.toggle('urgent',seconds<=10);$('missions-time').setAttribute('aria-label','Tiempo restante: '+seconds+' segundos');}
+    if(drawingRound)syncTimer();
     const enabled=options.isSoundEnabled?.()!==false;lastSound=enabled;$('missions-sound').setAttribute('aria-pressed',String(enabled));text('missions-sound',enabled?'♫':'♪');$('missions-sound').setAttribute('aria-label',enabled?'Silenciar sonido':'Activar sonido');
     $('missions-pause').disabled=['intro','complete'].includes(state.phase);text('missions-pause',state.phase==='paused'?'▶ Continuar':touchScreen?'Pausa':'Ⅱ Pausa');
     const label=state.phase==='intro'?'Comenzar':state.phase==='paused'?'Continuar':state.phase==='complete'?'Volver':drawingRound?'Rellenar':state.answered?(state.index+1===state.cards.length?'Terminar misión':'Siguiente'):'Responder';
@@ -102,8 +111,11 @@
         if(state.answered)K.focus($('missions-action'));else K.focus($('missions-answers').children[selectedAnswer]);
       }
     }
-    for(const button of $('missions-palette').children)button.setAttribute('aria-pressed',String(Number(button.dataset.color)===state.selectedColor));
-    ctx.clearRect(0,0,M.WIDTH,M.HEIGHT);if(drawingRound)drawing();else questionPicture();
+    if(paintedColor!==state.selectedColor){
+      paintedColor=state.selectedColor;
+      for(const button of $('missions-palette').children)button.setAttribute('aria-pressed',String(Number(button.dataset.color)===state.selectedColor));
+    }
+    if(drawingRound)drawing();else questionPicture();
     if(!playing){
       ctx.fillStyle='#153d36bb';ctx.fillRect(0,0,M.WIDTH,M.HEIGHT);box(90,135,540,170,'#fff7e6','#e3c778');
       caption(state.phase==='intro'?(drawingRound?'¡Pinta nuestra escuela!':'¡Aprendemos juntos!'):state.phase==='paused'?'MISIÓN EN PAUSA':state.won?'¡MISIÓN CONSEGUIDA!':'¡Puedes volver a intentar!',360,198,29);
@@ -113,7 +125,7 @@
     if(phaseKey!==state.phase){phaseKey=state.phase;if(!playing){clear();K.focus($('missions-action'),false);}else if(drawingRound){K.clear();canvas.focus({preventScroll:true});}}
   }
   function open(config){
-    if(opened)return;options=config;state=M.createState(config.id,config.game,config.hostId);questionKey='';phaseKey='';selectedAnswer=0;menuDirection='';menuAt=0;clear();
+    if(opened)return;options=config;state=M.createState(config.id,config.game,config.hostId);questionKey='';phaseKey='';selectedAnswer=0;menuDirection='';menuAt=0;paintedColor=timerSecond=-1;clear();
     const task=M.TASKS[state.id],touchScreen=touchInput.matches;
     dialog.dataset.mission=state.id;
     const touchCopy={
@@ -129,8 +141,26 @@
     opened=true;dialog.showModal();render();
   }
   function close(){if(!opened)return;const report=M.snapshot(state);opened=false;clear();dialog.close();options.onClose?.(report);}
-  function tick(dt){if(!opened)return;let x=(held.has('arrowright')?1:0)-(held.has('arrowleft')?1:0),y=(held.has('arrowdown')?1:0)-(held.has('arrowup')?1:0);for(const direction of touch.values()){if(direction==='right')x++;if(direction==='left')x--;if(direction==='down')y++;if(direction==='up')y--;}
-    const animated=state.type==='drawing'&&state.phase==='playing';M.tick(state,dt,{x:padVector.x||x,y:padVector.y||y});events();if(animated||lastSound!==(options.isSoundEnabled?.()!==false))render();}
+  function tick(dt){
+    if(!opened)return;
+    const soundChanged=lastSound!==(options.isSoundEnabled?.()!==false);
+    if(state.phase!=='playing'||state.type!=='drawing'){
+      if(state.phase==='playing')M.tick(state,dt);
+      if(soundChanged)render();
+      return;
+    }
+    let x=(held.has('arrowright')?1:0)-(held.has('arrowleft')?1:0),y=(held.has('arrowdown')?1:0)-(held.has('arrowup')?1:0);
+    for(const direction of touch.values()){if(direction==='right')x++;if(direction==='left')x--;if(direction==='down')y++;if(direction==='up')y--;}
+    const beforeX=state.cursor.x,beforeY=state.cursor.y;
+    M.tick(state,dt,{x:padVector.x||x,y:padVector.y||y});events();
+    if(state.phase!=='playing'||paintedColor!==state.selectedColor||soundChanged){render();return;}
+    syncTimer();
+    // A still drawing needs only the clock. Moving the bucket repaints the
+    // canvas, but the controls, palette and live region do not change.
+    if(beforeX!==state.cursor.x||beforeY!==state.cursor.y)drawing();
+  }
+  canvas.addEventListener('contextrestored',render);
+  touchInput.addEventListener?.('change',render);
   function key(event){
     if(!opened)return false;const key=event.key.toLowerCase();
     if(K.isBack(event)){if(!event.repeat)close();return true;}

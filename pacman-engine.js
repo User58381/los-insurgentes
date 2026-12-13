@@ -177,28 +177,45 @@
     }
     for(let remaining=dt;remaining>1e-8&&state.phase==='playing';remaining-=Math.min(1/120,remaining))playStep(state,Math.min(1/120,remaining));
   }
-  function pixelPac(ctx,x,y,dir,frame,scale=1){
-    ctx.fillStyle='#ffe239';const vector=DIRS[dir],open=frame?.62:.16;
-    for(let py=0;py<16;py++)for(let px=0;px<16;px++){
-      const dx=px-7.5,dy=py-7.5,a=dx*vector.x+dy*vector.y,b=-dx*vector.y+dy*vector.x;
-      if(dx*dx+dy*dy<58&&!(a>0&&Math.abs(b)<a*open))ctx.fillRect(Math.round(x)+(px-8)*scale,Math.round(y)+(py-8)*scale,scale,scale);
+  // Store horizontal runs of the original pixels. Colors, animation and
+  // wrapped positions stay dynamic, without a draw command for each pixel.
+  function runs(inside){
+    const rows=[];
+    for(let y=0;y<16;y++){
+      let start=-1;
+      for(let x=0;x<=16;x++){
+        if(x<16&&inside(x,y)){if(start<0)start=x;}
+        else if(start>=0){rows.push(start-8,y-8,x-start);start=-1;}
+      }
     }
+    return rows;
+  }
+  const pacRuns=Object.fromEntries(Object.entries(DIRS).map(([dir,vector])=>[dir,[.16,.62].map(open=>runs((px,py)=>{
+    const dx=px-7.5,dy=py-7.5,a=dx*vector.x+dy*vector.y,b=-dx*vector.y+dy*vector.x;
+    return dx*dx+dy*dy<58&&!(a>0&&Math.abs(b)<a*open);
+  }))]));
+  const ghostRuns=[0,1].map(frame=>runs((px,py)=>{
+    const curve=py<6?(px-7.5)**2+(py-7.5)**2<58:px>0&&px<15;
+    const foot=py<13||(frame?(px<5||px>10||px===7||px===8):(px<3||px>12||px>5&&px<10));
+    return curve&&foot;
+  }));
+  function drawRuns(ctx,rows,x,y){
+    for(let i=0;i<rows.length;i+=3)ctx.fillRect(x+rows[i],y+rows[i+1],rows[i+2],1);
+  }
+  function pixelPac(ctx,x,y,dir,frame){
+    ctx.fillStyle='#ffe239';drawRuns(ctx,pacRuns[dir][frame?1:0],Math.round(x),Math.round(y));
   }
   function pixelGhost(ctx,x,y,ghost,time,power){
     const eyeOnly=ghost.mode==='returning',blue=ghost.mode==='frightened'&&power>0,flash=blue&&power<4&&Math.floor(time*6)%2===0;
-    if(!eyeOnly){ctx.fillStyle=blue?(flash?'#f5ead0':'#243feb'):ghost.color;const frame=Math.floor(time*8)%2;
-      for(let py=0;py<16;py++)for(let px=0;px<16;px++){
-        const curve=py<6?(px-7.5)**2+(py-7.5)**2<58:px>0&&px<15;
-        const foot=py<13||(frame?(px<5||px>10||px===7||px===8):(px<3||px>12||px>5&&px<10));
-        if(curve&&foot)ctx.fillRect(Math.round(x)+px-8,Math.round(y)+py-8,1,1);
-      }
+    if(!eyeOnly){
+      ctx.fillStyle=blue?(flash?'#f5ead0':'#243feb'):ghost.color;
+      drawRuns(ctx,ghostRuns[Math.floor(time*8)%2],x,y);
     }
     if(blue){ctx.fillStyle=flash?'#fa4c55':'#ffe8d5';ctx.fillRect(Math.round(x)-4,Math.round(y)-2,2,2);ctx.fillRect(Math.round(x)+2,Math.round(y)-2,2,2);for(let n=0;n<8;n++)ctx.fillRect(Math.round(x)-4+n,Math.round(y)+3+n%2,1,1);}
     else{const vector=DIRS[ghost.dir];ctx.fillStyle='#fff8e8';for(const offset of [-5,2]){ctx.fillRect(Math.round(x)+offset,Math.round(y)-4,4,5);ctx.fillStyle='#3d50e5';ctx.fillRect(Math.round(x)+offset+1+vector.x,Math.round(y)-2+vector.y,2,2);ctx.fillStyle='#fff8e8';}}
   }
-  function draw(state,ctx,{reducedMotion=false}={}){
-    ctx.save();ctx.imageSmoothingEnabled=false;ctx.fillStyle='#030815';ctx.fillRect(0,0,COLS*TILE,ROWS*TILE);
-    const glow=state.phase==='levelclear'&&!reducedMotion&&Math.floor(state.time*6)%2;
+  function drawMaze(state,ctx,glow){
+    ctx.fillStyle='#030815';ctx.fillRect(0,0,COLS*TILE,ROWS*TILE);
     for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){
       if(cell(x,y)==='#'){
         ctx.fillStyle='#09102a';ctx.fillRect(x*TILE,y*TILE,TILE,TILE);ctx.fillStyle=glow?'#e6f5ff':'#344afa';
@@ -207,10 +224,43 @@
         if(cell(x,y-1)!=='#')ctx.fillRect(x*TILE,y*TILE+2,TILE,2);
         if(cell(x,y+1)!=='#')ctx.fillRect(x*TILE,(y+1)*TILE-4,TILE,2);
       }else if(cell(x,y)==='='){ctx.fillStyle='#ff9ccd';ctx.fillRect(x*TILE,y*TILE+8,TILE,3);}
-      const food=state.food[y][x];ctx.fillStyle='#ffdbad';
-      if(food===1)ctx.fillRect(x*TILE+9,y*TILE+9,3,3);
-      if(food===2&&(reducedMotion||Math.floor(state.time*3)%2===0)){ctx.fillStyle='#fff5a4';ctx.fillRect(x*TILE+6,y*TILE+6,8,8);ctx.fillRect(x*TILE+4,y*TILE+8,12,4);}
+      if(state.food[y][x]===1){ctx.fillStyle='#ffdbad';ctx.fillRect(x*TILE+9,y*TILE+9,3,3);}
     }
+  }
+  // One native-size layer per live board. Only the walls and small dots are
+  // cached. A level reset replaces food, and every pellet increments foodEaten.
+  const layers=new WeakMap();
+  function drawBoard(state,ctx,reducedMotion){
+    const glow=!!(state.phase==='levelclear'&&!reducedMotion&&Math.floor(state.time*6)%2);
+    let layer=layers.get(state);
+    if(!layer&&ctx.canvas?.ownerDocument){
+      const surface=ctx.canvas.ownerDocument.createElement('canvas');
+      surface.width=COLS*TILE;surface.height=ROWS*TILE;
+      const brush=surface.getContext('2d',{alpha:false});
+      if(brush){
+        layer={surface,brush};
+        surface.addEventListener('contextrestored',()=>{layer.food=null;});
+        layers.set(state,layer);
+      }
+    }
+    if(!layer||layer.brush.isContextLost?.())drawMaze(state,ctx,glow);
+    else{
+      if(layer.food!==state.food||layer.eaten!==state.foodEaten||layer.glow!==glow){
+        drawMaze(state,layer.brush,glow);
+        layer.food=state.food;layer.eaten=state.foodEaten;layer.glow=glow;
+      }
+      ctx.drawImage(layer.surface,0,0);
+    }
+    if(reducedMotion||Math.floor(state.time*3)%2===0){
+      ctx.fillStyle='#fff5a4';
+      for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++)if(state.food[y][x]===2){
+        ctx.fillRect(x*TILE+6,y*TILE+6,8,8);ctx.fillRect(x*TILE+4,y*TILE+8,12,4);
+      }
+    }
+  }
+  function draw(state,ctx,{reducedMotion=false}={}){
+    ctx.save();ctx.imageSmoothingEnabled=false;
+    drawBoard(state,ctx,reducedMotion);
     if(state.fruit){const x=state.fruit.x*TILE,y=state.fruit.y*TILE;ctx.fillStyle='#55d87a';ctx.fillRect(x+8,y+4,2,6);ctx.fillRect(x+10,y+3,4,2);ctx.fillStyle='#ff475c';ctx.fillRect(x+3,y+9,6,6);ctx.fillRect(x+11,y+9,6,6);ctx.fillStyle='#fff4e4';ctx.fillRect(x+4,y+10,2,2);ctx.fillRect(x+12,y+10,2,2);}
     const labels=[];
     for(const ghost of state.ghosts){const p=position(ghost),x=Math.round((p.x+.5)*TILE),y=Math.round((p.y+.5)*TILE);pixelGhost(ctx,x,y,ghost,state.time,state.power);

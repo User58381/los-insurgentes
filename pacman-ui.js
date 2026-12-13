@@ -26,9 +26,9 @@
   function sound(kind){callbacks.sound?.(kind);}
   // Both pellet sizes count across levels, but a new game starts at zero.
   let pellets=0;
+  const tones={dot:'pac-dot',power:'pac-power',correct:'start',wrong:'try',death:'pac-hit',start:'pac-ready',level:'pac-ready',gameover:'pac-hit',fruit:'star','extra-life':'star'};
   function events(){
-    for(const event of state.events.splice(0)){
-      const tones={dot:'pac-dot',power:'pac-power',correct:'start',wrong:'try',death:'pac-hit',start:'pac-ready',level:'pac-ready',gameover:'pac-hit',fruit:'star','extra-life':'star'};
+    if(state.events.length)for(const event of state.events.splice(0)){
       if(tones[event.type])sound(tones[event.type]);
       if(event.type==='start')pellets=0;
       if(event.type==='dot'||event.type==='power'){
@@ -43,14 +43,31 @@
     }
     if(state.highScore>lastRecord&&(state.time-lastSavedAt>=5||['levelclear','gameover'].includes(state.phase)))saveRecord();
   }
+  let hud={};
   function render(){
     if(!state)return;
-    text('pacman-score',state.score.toLocaleString('es-MX'));text('pacman-record',state.highScore.toLocaleString('es-MX'));text('pacman-level',state.level);text('pacman-lives',state.lives>3?'♥ × '+state.lives:'♥'.repeat(state.lives)||'0');
-    text('pacman-operation',state.educational||state.phase==='levelclear'?state.question.text+' = ?':'Busca una bolita grande');
-    text('pacman-power',state.power>0?'PODER · '+Math.ceil(state.power)+' s':'SIN PODER');$('pacman-power').classList.toggle('pac-power-on',state.power>0);
-    text('pacman-message',state.message);$('pacman-answers').hidden=!state.educational;
-    for(const ghost of state.ghosts){const node=$('pacman-answer-'+ghost.id);node.style.setProperty('--ghost-color',ghost.color);node.title=ghost.name;text('pacman-answer-'+ghost.id,ghost.answer);}
-    const overlay=$('pacman-overlay'),stage=state.phase;overlay.hidden=stage==='playing'||stage==='dying';$('pacman-range-row').hidden=stage!=='intro'&&stage!=='gameover';
+    const stage=state.phase,seconds=Math.ceil(state.power);
+    if(hud.score!==state.score){hud.score=state.score;text('pacman-score',state.score.toLocaleString('es-MX'));}
+    if(hud.record!==state.highScore){hud.record=state.highScore;text('pacman-record',state.highScore.toLocaleString('es-MX'));}
+    if(hud.lives!==state.lives){hud.lives=state.lives;text('pacman-lives',state.lives>3?'♥ × '+state.lives:'♥'.repeat(state.lives)||'0');}
+    if(hud.seconds!==seconds){
+      hud.seconds=seconds;text('pacman-power',seconds>0?'PODER · '+seconds+' s':'SIN PODER');
+      $('pacman-power').classList.toggle('pac-power-on',seconds>0);
+    }
+    if(hud.message!==state.message){hud.message=state.message;text('pacman-message',state.message);}
+    if(hud.educational!==state.educational||hud.ghosts!==state.ghosts||uiPhase!==stage){
+      hud.educational=state.educational;
+      text('pacman-level',state.level);
+      text('pacman-operation',state.educational||stage==='levelclear'?state.question.text+' = ?':'Busca una bolita grande');
+      $('pacman-answers').hidden=!state.educational;
+    }
+    if(hud.ghosts!==state.ghosts){
+      hud.ghosts=state.ghosts;
+      for(const ghost of state.ghosts){const node=$('pacman-answer-'+ghost.id);node.style.setProperty('--ghost-color',ghost.color);node.title=ghost.name;text('pacman-answer-'+ghost.id,ghost.answer);}
+    }
+    P.draw(state,ctx,{reducedMotion});
+    if(uiPhase===stage)return;
+    const overlay=$('pacman-overlay');overlay.hidden=stage==='playing'||stage==='dying';$('pacman-range-row').hidden=stage!=='intro'&&stage!=='gameover';
     $('pacman-start').hidden=!['intro','paused','gameover'].includes(stage);$('pacman-pause').disabled=['intro','gameover'].includes(stage);text('pacman-pause',stage==='paused'?'▶ Continuar':'Pausa');
     if(stage==='intro'){
       text('pacman-overlay-title','Cómo jugar');
@@ -64,14 +81,11 @@
     else if(stage==='levelclear'){text('pacman-overlay-title','¡CORRECTO!');text('pacman-overlay-copy',state.question.text+' = '+state.question.answer+' · +500 puntos. ¡Vamos al siguiente nivel!');}
     else if(stage==='ready'){text('pacman-overlay-title','¡LISTO!');text('pacman-overlay-copy','Muévete por el laberinto. Evita a los fantasmas hasta tener poder.');}
     else if(stage==='gameover'){text('pacman-overlay-title','¡BUENA PARTIDA!');text('pacman-overlay-copy',state.score.toLocaleString('es-MX')+' puntos · '+state.correct+' '+(state.correct===1?'suma resuelta':'sumas resueltas')+'. Inténtalo de nuevo.');text('pacman-start','Volver a jugar');}
-    P.draw(state,ctx,{reducedMotion});
-    if(uiPhase!==stage){
-      uiPhase=stage;
-      dialog.classList.toggle('pac-menu',['intro','paused','gameover'].includes(stage));
-      guide.scrollTop=0;
-      if(['intro','paused','gameover'].includes(stage))keyboard.focus($('pacman-start'),false);
-      else if(['ready','playing'].includes(stage)){keyboard.clear();canvas.focus({preventScroll:true});}
-    }
+    uiPhase=stage;
+    dialog.classList.toggle('pac-menu',['intro','paused','gameover'].includes(stage));
+    guide.scrollTop=0;
+    if(['intro','paused','gameover'].includes(stage))keyboard.focus($('pacman-start'),false);
+    else if(['ready','playing'].includes(stage)){keyboard.clear();canvas.focus({preventScroll:true});}
   }
   function open(options={}){
     if(opened)return;callbacks=options;readRecord();state=P.createState({highScore:savedRecord.highScore,maxAddend:savedRecord.maxAddend});lastRecord=state.highScore;lastSavedAt=0;uiPhase='';
@@ -79,7 +93,7 @@
     opened=true;dialog.showModal();render();
   }
   function close(){
-    if(!opened)return;const report=P.snapshot(state);saveRecord();opened=false;if(dialog.open)dialog.close();callbacks.onClose?.(report);
+    if(!opened)return;const report=P.snapshot(state);saveRecord();opened=false;state=null;hud={};if(dialog.open)dialog.close();callbacks.onClose?.(report);
   }
   function confirm(){if(!opened)return;if(state.phase==='paused')P.pause(state);else P.start(state);events();render();}
   function togglePause(){if(!opened)return;if(state.phase==='intro'||state.phase==='gameover')confirm();else{P.pause(state);render();}}
@@ -106,7 +120,11 @@
     }
     return false;
   }
-  function tick(dt){if(!opened)return;P.tick(state,dt);events();render();}
+  function tick(dt){
+    if(!opened||state.phase==='intro'||state.phase==='paused'||state.phase==='gameover')return;
+    P.tick(state,dt);events();render();
+  }
+  canvas.addEventListener('contextrestored',()=>{if(opened)render();});
   function suspend(){if(opened&&state.phase!=='paused'&&P.pause(state))render();}
   $('pacman-start').addEventListener('click',confirm);$('pacman-close').addEventListener('click',close);$('pacman-pause').addEventListener('click',togglePause);
   $('pacman-range').addEventListener('change',()=>{P.setRange(state,Number($('pacman-range').value));saveRecord();render();});

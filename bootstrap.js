@@ -217,12 +217,26 @@
       }
     }
     window.SchoolAssets = {url, version: current.version, release: current.release, refresh};
-    document.getElementById('game-style').href = url('style.css');
+    function style(name, path){
+      const link=document.getElementById(name+'-style'), href=url(path);
+      // The HTML already contains the per-file hash on a normal load.
+      // Direct uploads and explicit refreshes still use the release URL.
+      if(link.href!==href)link.href=href;
+    }
+    style('game','style.css');
     window.INSURGENTES_SALA_URL ??= 'https://sala-los-insurgentes.mariposasamarillasmauriciobab1.workers.dev/api/sala';
-    for(const name of ['weather','controls','hide-seek','sala-online','pase-invitado','ruleta','pantallas','arcade','patio-responsive','ritmo-responsive','misiones-responsive','menus-responsive'])document.getElementById(name+'-style').href=url(name+'.css');
+    for(const name of ['weather','controls','hide-seek','sala-online','pase-invitado','ruleta','pantallas','arcade','patio-responsive','ritmo-responsive','misiones-responsive','menus-responsive'])style(name,name+'.css');
     const scripts = ['engine.js','weather.js','characters.js','adventure-save.js','cloud-save.js','update-runtime.js','audio.js','school-settings.js','keyboard.js','controls-ui.js','character-ui.js','playground-engine.js','playground-ui.js','missions-engine.js','missions-ui.js','pacman-engine.js','pacman-ui.js','theater-song.js','theater-engine.js','theater-ui.js','hide-seek-engine.js','hide-seek-ui.js','recordar-id.js','pase-invitado.js','ruleta.js','sala-online.js','juego-puntos.js','mundo-online.js','game.js','school-editor.js'];
     // Discover downloads together, execute strictly in dependency order.
     if (online && document.createElement('link').relList?.supports?.('preload')) {
+      // Prepare the cover while the scripts are evaluated, using the same
+      // image request the title and welcome screen will share.
+      if(!window.INSURGENTES_ASSETS){
+        const cover=document.createElement('link');
+        cover.rel='preload';cover.as='image';cover.href=url('assets/escuela-intro.png');
+        cover.fetchPriority='high';
+        document.head.append(cover);
+      }
       for (const path of scripts) {
         const link = document.createElement('link');
         link.rel = 'preload';

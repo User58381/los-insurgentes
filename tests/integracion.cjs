@@ -433,6 +433,10 @@ test('sala: un alumno remoto se dibuja con el contexto del juego y solo en su ub
  d.getElementById('world').getContext('2d').fillText=text=>tags.push(text);
  const calls=[],draw=w.SchoolCharacters.draw;
  w.SchoolCharacters.draw=(...args)=>{if(args[3].x===900&&args[3].y===748)calls.push(args);return draw(...args);};
+ T.frame(10950);assert.equal(calls.length,0,'un compañero fuera de la cámara no consume dibujo');
+ assert(d.getElementById('sala-sidebar').textContent.includes('Marcos'));
+ Object.assign(T.getState().player,{x:904,y:787});
+ w.dispatchEvent({type:'resize'});tags.length=0;
  T.frame(11000);assert.equal(calls.length,1);
  assert(tags.includes('Tú · Camila · 6.º B ●'));
  assert(tags.includes('Marcos · 3.º A ◆'));
@@ -591,16 +595,28 @@ test('sala: los NPC aparecen tras el acceso y se reemplazan por los jugadores co
   await logIn();
   assert.equal(T.getState().phase,'play');
   const s=T.getState();
+  function aim(x,y){
+    Object.assign(T.getState().player,{x,y});
+    w.dispatchEvent({type:'resize'});
+  }
   function drawAt(t){rendered.clear();texts.length=0;T.frame(t);}
-  drawAt(1200);
-  assert(rendered.has('s6b-02'));
-  assert(!rendered.has('s6b-01'));assert(!rendered.has('oliver'));assert(!rendered.has('romina'));
+  drawAt(1150);assert(!rendered.has('s6b-02'),'la cancha está fuera de cuadro desde el portón');
+  aim(425,270);drawAt(1200);
+  assert(rendered.has('s6b-02'));assert(!rendered.has('s6b-01'));
+  aim(475,820);drawAt(1250);
+  assert(!rendered.has('oliver'));assert(!rendered.has('romina'));
   assert(texts.includes('🌀'));assert(texts.includes('🔎'));
   active.delete('oliver');await sync();drawAt(1300);assert(rendered.has('oliver'));
-  s.scene='classroom6b';Object.assign(s.player,{x:638,y:376});
-  drawAt(1400);assert.equal(rendered.size,17);assert(!rendered.has('s6b-14'));
-  assert.equal(texts.filter(text=>text==='6.º B').length,1);
-  active.delete('s6b-14');await sync();drawAt(1500);assert.equal(rendered.size,18);assert(rendered.has('s6b-14'));
+  s.scene='classroom6b';aim(638,376);
+  drawAt(1350);assert.equal(texts.filter(text=>text==='6.º B').length,1);
+  // Collect all visible pupils while panning across the room, including
+  // both outer aisles. It no longer draws every desk in a single frame.
+  function scanRoom(t){
+    rendered.clear();
+    for(const x of [260,638,1040])for(const y of [380,625]){aim(x,y);T.frame(t++);}
+  }
+  scanRoom(1400);assert.equal(rendered.size,17);assert(!rendered.has('s6b-14'));
+  active.delete('s6b-14');await sync();scanRoom(1500);assert.equal(rendered.size,18);assert(rendered.has('s6b-14'));
   w.SchoolSala.open();d.querySelector('[data-sala="leave"]').click();
   // With a newer room server, the same slots carry reviewed names in any order.
   for(const entry of sixth)entry.push('Luz');
@@ -615,12 +631,12 @@ test('sala: los NPC aparecen tras el acceso y se reemplazan por los jugadores co
   assert.equal(w.SchoolSala.classmateName('s6b-15'),'Índigo');
   assert.equal(w.SchoolSala.classmateName('s6b-06'),'Nube Azul');
   assert.equal(w.SchoolSala.identity(),'Nube Mar · 6.º B');
-  const next=T.getState();next.scene='classroom6b';Object.assign(next.player,{x:638,y:376});
+  const next=T.getState();next.scene='classroom6b';aim(638,376);
   drawAt(1600);assert(texts.includes('Índigo · 6.º B'));assert(!texts.includes('6.º B'));
   assert(texts.includes('Tú · Nube Mar · 6.º B ●'));
   next.scene='outside';
   const actor=next.classmates.find(a=>a.id==='oliver');
-  Object.assign(next.player,{x:actor.x,y:actor.y+50});
+  aim(actor.x,actor.y+50);
   drawAt(1700);assert(texts.includes('Oliver · 3.º A'));
   w.SchoolSala.open();d.querySelector('[data-sala="leave"]').click();
   assert.equal(w.SchoolSala.classmateName('s6b-15'),'');
@@ -654,5 +670,24 @@ test('el avatar docente requiere rol, grupo y personaje concordantes',()=>{
    players.selectStudent(game,state,{...profile,role:'teacher'});
    assert.equal(state.player.kind,'staff');
    assert.equal(state.player.id,characterId);
+ }
+});
+
+
+test('rendimiento: la cámara descansa con una ventana abierta y vuelve a dibujar al salir o girar',async()=>{
+ const r=await runtime(),w=r.window,T=w.__test,d=r.document;
+ const ctx=d.getElementById('world').getContext('2d');
+ let draws=0;
+ ctx.drawImage=()=>draws++;
+ T.frame(10);T.frame(30);assert.equal(draws,0,'no hay patio animado tras el inicio');
+ beginAdventure(r);
+ T.frame(150);assert(draws>0);
+ for(const open of [()=>T.openMap(),()=>T.openPacman()]){
+   open();T.frame(200);draws=0;
+   T.frame(220);T.frame(240);assert.equal(draws,0);
+   w.dispatchEvent({type:'resize'});T.frame(260);assert(draws>0);
+   draws=0;T.frame(280);assert.equal(draws,0);
+   if(w.PacmanArcade.isOpen())w.PacmanArcade.close();else T.closeMap();
+   T.frame(300);assert(draws>0);
  }
 });

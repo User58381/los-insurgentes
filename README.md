@@ -148,3 +148,12 @@ Respeta silencio global, pausas y regreso a la música del patio.
 `node --test tests/*.cjs` ejecuta pruebas de lógica, integración, guardados,
 controles, clima, audio y escondidas. `python3 preparar_version.py` regenera los
 hashes de recursos y el identificador de publicación después de cualquier edición. La opción `--check` detecta archivos desactualizados sin escribir cambios.
+
+`node tools/medir-rendimiento.cjs` mide el inicio, el patio con 25 jugadores
+simulados, el laberinto y el regreso al patio. Usa Chromium y Playwright con
+una pantalla táctil emulada de 390 × 844 y la música desactivada. Todas las
+peticiones se resuelven localmente con datos ficticios. Para comparar otra
+versión, indica la carpeta de esa versión en `ROOT` y conserva la misma máquina
+y el mismo valor de `SLOWDOWN` (4 de forma predeterminada). Los valores P50
+y P95 se expresan en milisegundos. `handlerMs` mide el trabajo del código
+en cada fotograma. `frameMs` mide el intervalo entre fotogramas.

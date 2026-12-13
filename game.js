@@ -1,6 +1,15 @@
 (function () {
   'use strict';
   const G=window.SchoolGame;
+  // The existing character definitions own the labels. The renderer only
+  // needs the short display label of the character hosting each activity.
+  const guideName=id=>G.STUDENTS.find(actor=>actor.id===id)?.name||'Compañero';
+  const hostName=id=>G.TEACHERS.find(actor=>actor.id===id)?.name||'Docente';
+  const guides={
+    search:guideName('romina'),tops:guideName('oliver'),reading:guideName('lucia'),
+    cleanup:hostName('criss'),third:hostName('angel').replace(/^Maestro /,''),
+    sixth:hostName('emilio').replace(/^Maestro /,'')
+  };
   const keyboard=window.SchoolKeyboard,C=window.SchoolCharacters,P=window.SchoolPlayground,M=window.SchoolMissions,Save=window.SchoolAdventureSave;
   const $=id=>document.getElementById(id);
   const schoolStore=window.SchoolSettings.createStore(G,{getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value)});
@@ -29,7 +38,7 @@
   const eventParticles=[];
   let lastDayCheck=-Infinity;
   const overlays=new Map();
-  let headerHeight=0;
+  let headerHeight=0,backdrop=null;
   function measureInterface(){
     headerHeight=$('hud').getBoundingClientRect().height;
     for(const element of overlays.keys())overlays.set(element,element.getBoundingClientRect());
@@ -41,6 +50,7 @@
     const labelX=label && width/2+(label.x-camera.x)*scale;
     const labelY=label && height/2+(label.top-camera.y)*scale;
     for(const [element,box] of overlays){
+      if(!box)continue;
       const covers=box.width>0 && x+16*scale>box.left && x-16*scale<box.right &&
         y+5*scale>box.top && y-54*scale<box.bottom;
       const coversName=label && labelX+label.w*scale/2>box.left && labelX-label.w*scale/2<box.right &&
@@ -49,6 +59,7 @@
     }
   }
   function resize() {
+    backdrop=null;
     width=canvas.clientWidth||innerWidth; height=canvas.clientHeight||innerHeight;
     // Density changes sharpness, never how much of the school fits on screen.
     // Bound the backing buffer to one 4K frame on high-density displays.
@@ -130,7 +141,11 @@
   }
   function settingsOpen(){return !!(window.GuestPass?.isOpen()||window.SchoolWeather?.isOpen()||window.SchoolControls?.isOpen()||window.SchoolSala?.isOpen?.());}
   function settingsVisibility(){clearInput();enableWorldControls(!settingsOpen()&&!mapOpen&&!schoolEditorOpen&&state.phase==='play');syncMusic();}
-  function uniformDescription(){const w=window.SchoolWeather?.snapshot();const u=G.uniformDays(state.player.groupCode)[state.schoolDay];return w?.winter?'Invierno · Chamarra y pantalón del conjunto escolar: rojo para niñas y azul marino para niños, polo roja y tenis blancos.':w?.settings.peDay===state.schoolDay?'Educación Física · Polo escolar, short o bermuda azul marino, calcetas y tenis blancos.':u.name+' · '+u.uniform+'. '+u.description;}
+  function uniformDescription(){
+    if(window.SchoolWeather?.isWinter?.())return 'Invierno · Chamarra y pantalón del conjunto escolar: rojo para niñas y azul marino para niños, polo roja y tenis blancos.';
+    const u=G.uniformDays(state.player.groupCode)[state.schoolDay];
+    return u.name+' · '+u.uniform+'. '+u.description;
+  }
   function clearInput() {
     held.clear();touch.clear();
     document.querySelectorAll('[data-direction]').forEach(b=>b.classList.remove('pressed'));
@@ -144,6 +159,7 @@
     setTimeout(()=>$('fade').classList.remove('flash'),150);
   }
   function resetProfileState(saved){
+    backdrop=null;
     state=G.createState();
     if(saved)Save.restore(G,C,state,saved);
     if(studentProfile){
@@ -152,11 +168,12 @@
       if(saved)state.started=true;
     }
     const guest=studentProfile?.role==='guest';
+    clearDirectory();
     $('personal-saves').hidden=guest;
     $('guest-info').hidden=!guest;
     for(const section of document.querySelectorAll('.class-roster')){
       section.hidden=guest;
-      if(guest)section.open=false;
+      if(guest||!studentProfile)section.open=false;
     }
     characterConfirmed=Boolean(studentProfile||saved);
     syncUniformSchedule();
@@ -193,7 +210,7 @@
   function saveProgress(){
     if(!progressStore||(!state.started&&!characterConfirmed))return true;
     const result=progressStore.save(state);
-    $('adventure-save-status').textContent=progressStore.status()||'Se guarda automáticamente en este navegador.';
+    setText('adventure-save-status',progressStore.status()||'Se guarda automáticamente en este navegador.');
     $('adventure-save-status').classList.toggle('save-error',!result);
     if(!result&&!saveNotice){saveNotice=true;showToast(progressStore.status());}
     return result;
@@ -233,7 +250,7 @@
     if(!loaded||state.quiz||crissDialog.open||window.PlaygroundGames.isOpen())return;
     const criss=G.TEACHERS.find(actor=>actor.id==='criss').positions.outside;
     if(mapOpen)closeMap();
-    if(state.scene!=='outside'||Math.hypot(state.player.x-criss.x,state.player.y-criss.y)>=62){showToast('Busca a Criss a la derecha de la explanada. Acércate y pulsa Enter / A para hablar con ella.');return;}
+    if(state.scene!=='outside'||Math.hypot(state.player.x-criss.x,state.player.y-criss.y)>=62){showToast('Busca a '+guides.cleanup+' a la derecha de la explanada. Acércate y pulsa Enter / A para hablar con ella.');return;}
     clearInput();state.phase='criss-dialogue';enableWorldControls(false);
     $('criss-message').textContent='¡Hola, '+state.player.name+'! ¿Me ayudas a dejar limpia la explanada? Las cáscaras de fruta son orgánicas; las botellas y envolturas de plástico son inorgánicas. Usa los tres botes: Orgánica, Inorgánica: envases e Inorgánica: envolturas. Recoge y separa los nueve residuos en 90 segundos. ¡Hagamos que nuestra escuela brille!';
     const portrait=$('criss-portrait'),context=portrait.getContext('2d');context.clearRect(0,0,portrait.width,portrait.height);C.draw(context,G,images,C.find(G,'criss'),state.schoolDay,100,220,190);
@@ -256,7 +273,7 @@
   }
   function openMission(id,hostId){
     if(!loaded||!M.TASKS[id]||window.MissionActivities.isOpen()||state.quiz)return false;
-    if(id==='dibujo'&&state.scene!=='classroom'){if(mapOpen)closeMap();showToast('Entra a '+G.STATIONS.classroom.name+' y habla con el maestro Ángel para pintar.');return false;}
+    if(id==='dibujo'&&state.scene!=='classroom'){if(mapOpen)closeMap();showToast('Entra a '+G.STATIONS.classroom.name+' y habla con el maestro '+guides.third+' para pintar.');return false;}
     if(mapOpen)closeMap();clearInput();state.phase='mission';enableWorldControls(false);
     // The uniform quiz draws example pupils without an individual profile.
     const groupCode=state.player.groupCode;
@@ -280,10 +297,10 @@
     for(const [id,task] of Object.entries(P.TASKS).filter(([,task])=>!task.commission)){
       const button=document.createElement('button'),icon=document.createElement('span'),copy=document.createElement('span'),where=document.createElement('small');
       const won=state.challenges[id]?.won;button.type='button';button.classList.toggle('won',!!won);icon.textContent=won?'✓':task.type==='football'?'⚽':task.type==='rope'?'↻':'♻';copy.textContent=task.title;
-      const locked=id==='criss'&&!state.unlocks.cleanup;if(locked){icon.textContent='🔒';button.setAttribute('aria-label','Habla con Criss para desbloquear la limpieza');}
-      where.textContent=locked?'Habla con Criss · Explanada':(task.type==='football'?'Cancha':'Explanada')+(won?' · Conseguido':' · Jugar');copy.append(where);button.append(icon,copy);button.addEventListener('click',()=>openPlayground(id));$('challenge-list').append(button);
+      const locked=id==='criss'&&!state.unlocks.cleanup;if(locked){icon.textContent='🔒';button.setAttribute('aria-label','Habla con '+guides.cleanup+' para desbloquear la limpieza');}
+      where.textContent=locked?'Habla con '+guides.cleanup+' · Explanada':(task.type==='football'?'Cancha':'Explanada')+(won?' · Conseguido':' · Jugar');copy.append(where);button.append(icon,copy);button.addEventListener('click',()=>openPlayground(id));$('challenge-list').append(button);
     }
-    const rominaButton=document.createElement('button');rominaButton.type='button';rominaButton.classList.toggle('won',!!state.challenges.romina?.won);rominaButton.textContent=(state.challenges.romina?.won?'✓ ':'🔎 ')+'Escondidas con Romina · Busca la lupa junto al teatro';rominaButton.addEventListener('click',()=>{closeMap();openRomina();});$('challenge-list').append(rominaButton);
+    const rominaButton=document.createElement('button');rominaButton.type='button';rominaButton.classList.toggle('won',!!state.challenges.romina?.won);rominaButton.textContent=(state.challenges.romina?.won?'✓ ':'🔎 ')+'Escondidas con '+guides.search+' · Busca la lupa junto al teatro';rominaButton.addEventListener('click',()=>{closeMap();openRomina();});$('challenge-list').append(rominaButton);
     syncTeacherMissions();
   }
   function startGame() {
@@ -377,6 +394,7 @@
   }
   window.addEventListener('sala-score',()=>{if(victoryDialog.open)updateVictoryScore();});
   function drainEvents() {
+    if(!state.events.length)return;
     const events=state.events.splice(0);
     for(const event of events) {
       if(event.type==='correct')scoreActivity('quiz:'+event.station+':'+event.questionIndex);
@@ -445,7 +463,7 @@
     const oliver=state.classmates.find(actor=>actor.id==='oliver');
     C.draw(topCtx,G,images,oliver,state.schoolDay,538,246,54,'left');
     topCtx.font='bold 18px Trebuchet MS';topCtx.textAlign='center';topCtx.textBaseline='middle';
-    for(const [name,x] of [[state.player.name+' (tú)',184],['Oliver',538]]){
+    for(const [name,x] of [[state.player.name+' (tú)',184],[guides.tops,538]]){
       const labelWidth=Math.max(76,topCtx.measureText(name).width+18);
       topCtx.fillStyle='#fff4dfed';topCtx.fillRect(x-labelWidth/2,250,labelWidth,25);
       topCtx.fillStyle='#234a3b';topCtx.fillText(name,x,263);
@@ -453,18 +471,19 @@
   }
   function renderTrompo() {
     const game=state.trompo;if(!game||!loaded)return;
-    $('trompo-round').textContent='Ronda '+game.round+' de 3';
-    $('trompo-score').textContent='Tú '+game.wins+' · Oliver '+game.oliverWins;
+    setText('trompo-round','Ronda '+game.round+' de 3');
+    setText('trompo-score','Tú '+game.wins+' · '+guides.tops+' '+game.oliverWins);
     const message=trompoPaused?'Pausa. Pulsa E / START o Enter / A para continuar.':game.message;
     if($('trompo-message').textContent!==message)$('trompo-message').textContent=message;
-    $('trompo-pause').textContent=trompoPaused?'▶ Continuar':'Ⅱ Pausa';
-    $('trompo-pause').setAttribute('aria-pressed',String(trompoPaused));
+    setText('trompo-pause',trompoPaused?'▶ Continuar':'Ⅱ Pausa');
+    setAttribute($('trompo-pause'),'aria-pressed',String(trompoPaused));
     $('trompo-meter').style.visibility=game.stage==='aim'?'visible':'hidden';
     $('trompo-needle').style.left=(game.power*100)+'%';
     const wasDisabled=$('trompo-action').disabled;
-    $('trompo-action').disabled=!trompoPaused&&game.stage==='spin';
+    const disabled=!trompoPaused&&game.stage==='spin';
+    if(wasDisabled!==disabled)$('trompo-action').disabled=disabled;
     if(wasDisabled&&!$('trompo-action').disabled&&document.activeElement!==$('trompo-close'))keyboard.focus($('trompo-action'),false);
-    $('trompo-action').textContent=trompoPaused?'Enter / A · Continuar':game.stage==='aim'?'Enter / A · Lanzar trompo':game.stage==='spin'?'Girando…':game.stage==='complete'?'Enter / A · Volver al patio':game.round===3?'Enter / A · Ver resultado':'Enter / A · Siguiente ronda';
+    setText('trompo-action',trompoPaused?'Enter / A · Continuar':game.stage==='aim'?'Enter / A · Lanzar trompo':game.stage==='spin'?'Girando…':game.stage==='complete'?'Enter / A · Volver al patio':game.round===3?'Enter / A · Ver resultado':'Enter / A · Siguiente ronda');
     topCtx.imageSmoothingEnabled=false;
     topCtx.drawImage(images.map,327,699,630,194,0,0,720,280);
     topCtx.strokeStyle='#fff2c3';topCtx.lineWidth=4;topCtx.beginPath();topCtx.ellipse(360,142,98,89,0,0,Math.PI*2);topCtx.stroke();
@@ -518,7 +537,7 @@
   function openMap() {
     if(window.RominaHideSeek.isOpen()){window.RominaHideSeek.pause();return;}
     if(!loaded||state.phase!=='play'||state.quiz)return;
-    mapOpen=true;clearInput();syncChallengeList();saveProgress();
+    mapOpen=true;clearInput();syncChallengeList();showDirectory();saveProgress();
     const repeat=Boolean(window.SchoolSala?.repeatScores?.());
     $('score-help-repeat').hidden=!repeat;
     $('score-help-legacy').hidden=repeat;
@@ -536,7 +555,22 @@
     emilioPin.style.left=(G.EMILIO_DOOR.x/G.WORLD.outside.width*100)+'%';
     emilioPin.style.top=(G.EMILIO_DOOR.y/G.WORLD.outside.height*100)+'%';
     $('class-roster-title').textContent=classroomLabel()+' · '+G.STUDENTS.length+' alumnos';
+    clearDirectory();
+    if(mapOpen)showDirectory();
+  }
+  // Only populate the two optional lists once a signed-in member opens the
+  // map. Clear them on sign-out, including between turns on the cabinet.
+  function clearDirectory(){
+    $('class-list').replaceChildren();
     $('teacher-list').replaceChildren();
+  }
+  function showDirectory(){
+    if(!studentProfile||studentProfile.role==='guest'||!window.SchoolSala?.authenticated?.()||$('class-list').childElementCount)return;
+    for(const student of [...G.STUDENTS].sort((a,b)=>a.name.localeCompare(b.name,'es'))){
+      const item=document.createElement('li');
+      item.textContent=student.name;
+      $('class-list').append(item);
+    }
     for(const teacher of window.SchoolSettings.orderedTeachers(G)){
       const item=document.createElement('li'),name=document.createElement('span');
       name.textContent=teacherLabel(teacher);item.append(name);
@@ -544,33 +578,56 @@
       $('teacher-list').append(item);
     }
   }
+  // Setting textContent even to the same value replaces the text node. Keep
+  // the HUD and live regions stable while the player walks or a timer ticks.
+  function setText(id,value){
+    const el=$(id);
+    if(el.textContent!==value)el.textContent=value;
+  }
+  function setHidden(el,hidden){
+    if(el.hidden!==hidden)el.hidden=hidden;
+  }
+  function setAttribute(el,name,value){
+    if(el.getAttribute(name)!==value)el.setAttribute(name,value);
+  }
   function syncUI() {
     window.SchoolSala?.refreshSidebar?.();
-    $('uniform-title').textContent='Uniforme de '+(studentProfile?.groupLabel||classroomLabel());
-    $('player-name').textContent=window.SchoolSala?.identity?.()||state.player.name+' · '+(state.player.kind==='staff'?(C.find(G,state.player.id)?.group||'Personal'):classroomLabel());
-    $('player-name').title=window.SchoolSala?.identity?.()||'Juegas como '+state.player.name;
-    $('objective').textContent=window.RominaHideSeek.isOpen()?'Encuentra a los cinco compañeros escondidos en la explanada.':G.objective(state);
-    $('stars').textContent='★'.repeat(Object.values(state.completed).filter(Boolean).length)+'☆'.repeat(3-Object.values(state.completed).filter(Boolean).length);
+    const p=state.player,identity=window.SchoolSala?.identity?.();
+    setText('uniform-title','Uniforme de '+(studentProfile?.groupLabel||classroomLabel()));
+    setText('player-name',identity||p.name+' · '+(p.kind==='staff'?(C.find(G,p.id)?.group||'Personal'):classroomLabel()));
+    const title=identity||'Juegas como '+p.name;
+    if($('player-name').title!==title)$('player-name').title=title;
+    setText('objective',window.RominaHideSeek.isOpen()?'Encuentra a los cinco compañeros escondidos en la explanada.':G.objective(state));
+    const stars=Object.values(state.completed).filter(Boolean).length;
+    setText('stars','★'.repeat(stars)+'☆'.repeat(3-stars));
     const livePoints=window.SchoolSala?.personalPoints?.();
     const points=$('points'), score=Number.isFinite(livePoints)?livePoints:state.points;
-    points.textContent=score+(Number.isFinite(livePoints)?' puntos del juego':' puntos');
-    points.dataset.compact=score+' pts';
-    const p=state.player;
-    $('location-tag').textContent=state.scene==='classroom6b'?'Salón 6.º B · Maestro Emilio':state.scene==='classroom'?G.STATIONS.classroom.name:p.y>1150?'Entrada · Los Insurgentes':p.y<520?'Cancha de fútbol':Math.hypot(p.x-G.SCOREBOARD.x,p.y-G.SCOREBOARD.y)<65?'Marcador · Explanada':p.y>960?'Fuente y mural':'Patio de la escuela';
-    const target=G.nearby(state);
-    $('interaction').hidden=!target||state.phase!=='play'||!!state.quiz||mapOpen||schoolEditorOpen;
-    $('interaction-label').textContent=target?.label||'';
-    $('action-button').setAttribute('aria-label',target?.label||'Interactuar');
-    $('school-day').value=state.dayMode==='auto'?'auto':String(state.schoolDay);
-    $('uniform-summary').textContent=uniformDescription();
-    const weatherBadge=$('weather-badge');if(weatherBadge)weatherBadge.hidden=state.phase!=='play'||mapOpen||schoolEditorOpen||settingsOpen()||window.CharacterSelect.isOpen()||!!state.quiz;
+    setText('points',score+(Number.isFinite(livePoints)?' puntos del juego':' puntos'));
+    if(points.dataset.compact!==score+' pts')points.dataset.compact=score+' pts';
+    setText('location-tag',state.scene==='classroom6b'?'Salón 6.º B · Maestro '+guides.sixth:state.scene==='classroom'?G.STATIONS.classroom.name:p.y>1150?'Entrada · Los Insurgentes':p.y<520?'Cancha de fútbol':Math.hypot(p.x-G.SCOREBOARD.x,p.y-G.SCOREBOARD.y)<65?'Marcador · Explanada':p.y>960?'Fuente y mural':'Patio de la escuela');
+    const playing=state.phase==='play'&&!state.quiz&&!mapOpen&&!schoolEditorOpen;
+    const target=playing?G.nearby(state):null;
+    setHidden($('interaction'),!target);
+    setText('interaction-label',target?.label||'');
+    setAttribute($('action-button'),'aria-label',target?.label||'Interactuar');
+    const day=state.dayMode==='auto'?'auto':String(state.schoolDay);
+    if($('school-day').value!==day)$('school-day').value=day;
+    setText('uniform-summary',uniformDescription());
+    const weatherBadge=$('weather-badge');
+    if(weatherBadge)setHidden(weatherBadge,!playing||settingsOpen()||window.CharacterSelect.isOpen());
     if(state.trompo)renderTrompo();
   }
   function drawStar(x,y,color,size=12) {
     ctx.save();ctx.translate(x,y);ctx.fillStyle=color;ctx.strokeStyle='#173d3a';ctx.lineWidth=2;
     ctx.beginPath();for(let i=0;i<10;i++){const angle=-Math.PI/2+i*Math.PI/5,r=i%2?size*.45:size;const px=Math.cos(angle)*r,py=Math.sin(angle)*r;if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);}ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
   }
-  function marker(x,y,label,complete,time) {
+  // Bounds are in map coordinates, including the margins under the HUD.
+  // Test the entire sprite (including feet, shadows and sign above it).
+  function onScreen(view,x,y,halfWidth,above,below){
+    return x+halfWidth>=view.left&&x-halfWidth<=view.right&&y+below>=view.viewportTop&&y-above<=view.bottom;
+  }
+  function marker(view,x,y,label,complete,time) {
+    if(!onScreen(view,x,y,Math.max(64,label.length*10),80,10))return;
     const bob=media.matches?0:Math.sin(time*2.5)*3;
     ctx.save();ctx.translate(x,y-44+bob);
     ctx.fillStyle='#17473be8';ctx.strokeStyle=complete?'#9ee8b5':'#ffe09a';ctx.lineWidth=1.5;
@@ -588,23 +645,15 @@
     ctx.save();ctx.fillStyle='#142f2945';ctx.beginPath();ctx.ellipse(p.x,p.y-1,12,4.2,0,0,Math.PI*2);ctx.fill();
     if(p.kind==='staff')C.draw(ctx,G,images,p,state.schoolDay,p.x,p.y,53,p.facing,{walking:p.walking,time:p.time,reducedMotion:media.matches});else drawStudentSprite(ctx,p,45);ctx.restore();
   }
-  function placeOliverInvitation() {
-    const bubble=$('oliver-invitation'),oliver=G.classmateAnchor(state,'oliver');
-    const nearby=oliver&&!oliver.station&&Math.hypot(oliver.x-state.player.x,oliver.y-state.player.y)<180;
-    bubble.hidden=!nearby||state.scene!=='outside'||state.phase!=='play'||!!state.quiz||mapOpen;
-    if(bubble.hidden)return;
-    const x=width/2+(oliver.x-camera.x)*scale,y=height/2+(oliver.y-camera.y-48)*scale;
-    if(x<0||x>width||y<150||y>height-100){bubble.hidden=true;return;}
+  function placeInvitation(id,actor,offset) {
+    const bubble=$(id),p=state.player;
+    const x=actor&&width/2+(actor.x-camera.x)*scale,y=actor&&height/2+(actor.y-camera.y-offset)*scale;
+    const hidden=!actor||actor.station||state.scene!=='outside'||state.phase!=='play'||!!state.quiz||mapOpen||schoolEditorOpen||
+      x<0||x>width||y<150||y>height-100||Math.hypot(actor.x-p.x,actor.y-p.y)>=180;
+    setHidden(bubble,hidden);
+    if(hidden)return;
     bubble.style.left=Math.max(126,Math.min(width-126,x))+'px';
     bubble.style.top=y+'px';
-  }
-  function placeCrissInvitation(){
-    const bubble=$('criss-invitation'),criss=G.TEACHERS.find(actor=>actor.id==='criss').positions.outside;
-    bubble.hidden=state.scene!=='outside'||state.phase!=='play'||!!state.quiz||mapOpen||schoolEditorOpen||Math.hypot(criss.x-state.player.x,criss.y-state.player.y)>=180;
-    if(bubble.hidden)return;
-    const x=width/2+(criss.x-camera.x)*scale,y=height/2+(criss.y-camera.y-61)*scale;
-    if(x<0||x>width||y<150||y>height-100){bubble.hidden=true;return;}
-    bubble.style.left=Math.max(126,Math.min(width-126,x))+'px';bubble.style.top=y+'px';
   }
   function drawClassmate(student) {
     ctx.save();ctx.fillStyle='#142f293b';ctx.beginPath();ctx.ellipse(student.x,student.y-1,8,3,0,0,Math.PI*2);ctx.fill();
@@ -631,13 +680,13 @@
   function teacherLabel(teacher){return teacher.name+(teacher.group?' · '+teacher.group:'');}
   function drawActorNames(classmates,teachers,onlineNames=[]) {
     const range=state.scene==='classroom'?80:145,limit=state.scene==='classroom'?1:4;
-    const distance=actor=>Math.hypot(actor.x-state.player.x,actor.y-state.player.y);
+    const distance=actor=>(actor.x-state.player.x)**2+(actor.y-state.player.y)**2;
     // Resolve labels by character, not by position in the roster. Older room
     // servers may still provide only a sprite, so show a single fallback.
     const nearby=[];
     // Keep the school's directory out of the guest view. Quest markers still work.
     if(studentProfile?.role==='guest')classmates=[];
-    for(const {actor} of classmates.map(actor=>({actor,distance:distance(actor)})).filter(entry=>entry.distance<range).sort((a,b)=>a.distance-b.distance)){
+    for(const actor of classmates.filter(a=>distance(a)<range*range).sort((a,b)=>distance(a)-distance(b))){
       if(actor.groupCode==='6B'){
         const name=window.SchoolSala?.classmateName?.(actor.id);
         if(!name && nearby.some(other=>other.name==='6.º B'))continue;
@@ -645,7 +694,8 @@
       }else nearby.push({...actor,name:actor.name+' · 3.º A'});
       if(nearby.length>=limit)break;
     }
-    nearby.push(...teachers.filter(teacher=>distance(teacher)<145).map(teacher=>({...teacher,name:teacherLabel(teacher)})));
+    for(const teacher of teachers)if(distance(teacher)<145*145)nearby.push({...teacher,name:teacherLabel(teacher)});
+    if(!nearby.length)return;
     ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
     ctx.font='bold '+Math.max(10,14/scale)+'px Trebuchet MS';
     // Reserve live players and their tags before positioning nearby names.
@@ -688,7 +738,7 @@
   }
   function scoreboardSummary(){
     const [angel,emilio]=scoreLabels();
-    return 'Puntos ganados en el juego · 3.º A, maestro Ángel: '+angel+' · 6.º B, maestro Emilio: '+emilio;
+    return 'Puntos ganados en el juego · 3.º A, maestro '+guides.third+': '+angel+' · 6.º B, maestro '+guides.sixth+': '+emilio;
   }
   function drawScoreboard(x,y,zoom=1) {
     const scores=scoreLabels();
@@ -703,20 +753,28 @@
     for(let i=0;i<2;i++){
       const cx=i===0?-48:48;
       ctx.fillStyle=i===0?'#ffdba0':'#b7eadf';ctx.font='bold 11px Trebuchet MS';
-      ctx.fillText(i===0?'3.º A · Ángel':'6.º B · Emilio',cx,-49);
+      ctx.fillText(i===0?'3.º A · '+guides.third:'6.º B · '+guides.sixth,cx,-49);
       ctx.font=/^[0-9]/.test(scores[i])?'bold 22px Trebuchet MS':'bold 13px Trebuchet MS';
       ctx.fillStyle='#ffffff';ctx.fillText(scores[i],cx,-29,83);
     }
     ctx.restore();
   }
-  function drawMapLabels() {
+  // Cache the layout, not the artwork. Edits to a sign invalidate only that
+  // sign. Keep the original vector text at the current screen density.
+  const mapLayout=new WeakMap();
+  function drawMapLabels(view) {
     ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
     ctx.font='bold 14px Trebuchet MS';
     for(const label of G.MAP_LABELS){
-      const lines=label.text.split('\n');
       const labelY=label.y===938&&Math.abs(label.x-G.SCOREBOARD.x)<103?label.y-41:label.y;
-      const boxWidth=Math.max(...lines.map(line=>ctx.measureText(line).width))+14;
-      const boxHeight=lines.length*17+10;
+      let layout=mapLayout.get(label);
+      if(!layout||layout.text!==label.text){
+        const lines=label.text.split('\n');
+        layout={text:label.text,lines,boxWidth:Math.max(...lines.map(line=>ctx.measureText(line).width))+14,boxHeight:lines.length*17+10};
+        mapLayout.set(label,layout);
+      }
+      const {lines,boxWidth,boxHeight}=layout;
+      if(!onScreen(view,label.x,labelY,boxWidth/2+3,boxHeight/2+3,boxHeight/2+3))continue;
       ctx.fillStyle='#fff3dbe8';ctx.strokeStyle='#31594bc0';ctx.lineWidth=1;
       ctx.beginPath();ctx.roundRect(label.x-boxWidth/2,labelY-boxHeight/2,boxWidth,boxHeight,5);ctx.fill();ctx.stroke();
       ctx.fillStyle='#264b40';
@@ -724,70 +782,97 @@
     }
     ctx.restore();
   }
+  function advanceParticles(dt){
+    for(let i=eventParticles.length-1;i>=0;i--){
+      const e=eventParticles[i];e.life-=dt;e.x+=e.vx*dt;e.y+=e.vy*dt;e.vy+=150*dt;
+      if(e.life<=0){eventParticles.splice(i,1);continue;}
+    }
+  }
   function drawFrame(time,dt) {
-    ctx.fillStyle='#13382e';ctx.fillRect(0,0,width,height);
-    if(!loaded)return;
     const target=cameraTarget(),blend=media.matches?1:1-Math.exp(-9*dt);
     camera.x+=(target.x-camera.x)*blend;camera.y+=(target.y-camera.y)*blend;
-    placeOliverInvitation();placeCrissInvitation();
+    const halfW=width/(2*scale),halfH=height/(2*scale);
+    const view={left:camera.x-halfW,right:camera.x+halfW,viewportTop:camera.y-halfH,
+      bottom:camera.y+halfH,top:camera.y-halfH+headerHeight/scale};
+    const world=G.WORLD[state.scene];
+    // Clear at native resolution for consistent antialiasing on mobile GPUs.
+    ctx.fillStyle='#13382e';ctx.fillRect(0,0,width,height);
+    const oliver=G.classmateAnchor(state,'oliver');
+    placeInvitation('oliver-invitation',oliver,48);
+    placeInvitation('criss-invitation',G.TEACHERS.find(t=>t.id==='criss').positions.outside,61);
     ctx.save();ctx.translate(width/2,height/2);ctx.scale(scale,scale);ctx.translate(-camera.x,-camera.y);
     ctx.imageSmoothingEnabled=false;
-    const world=G.WORLD[state.scene];ctx.drawImage(state.scene==='outside'?images.map:images.room,0,0,world.width,world.height);
+    ctx.drawImage(state.scene==='outside'?images.map:images.room,0,0,world.width,world.height);
     if(state.scene==='outside'){
-      drawMapLabels();
-      drawScoreboard(G.SCOREBOARD.x,G.SCOREBOARD.y-37);
+      drawMapLabels(view);
+      if(onScreen(view,G.SCOREBOARD.x,G.SCOREBOARD.y-37,106,95,5))drawScoreboard(G.SCOREBOARD.x,G.SCOREBOARD.y-37);
       for(const actor of G.challengeActors(state)){
+        if(!onScreen(view,actor.x,actor.y,32,82,8))continue;
         const task=P.TASKS[actor.id],complete=state.challenges[actor.id]?.won;
         const icon=complete?'✓':task.type==='football'?'⚽':task.type==='rope'?'↻':'♻';
         if(actor.station){drawActivitySign(actor,icon);continue;}
         ctx.save();ctx.font='bold 19px Trebuchet MS';ctx.textAlign='center';ctx.fillStyle=complete?'#bce9a9':'#ffdd84';ctx.strokeStyle='#173c35';ctx.lineWidth=5;ctx.strokeText(icon,actor.x,actor.y-48);ctx.fillText(icon,actor.x,actor.y-48);ctx.restore();
       }
-      const oliver=G.classmateAnchor(state,'oliver');
-      if(oliver?.station)drawActivitySign(oliver,'🌀');
+      if(oliver?.station&&onScreen(view,oliver.x,oliver.y,22,42,6))drawActivitySign(oliver,'🌀');
       if(!window.RominaHideSeek.isOpen()){
-        const romina=G.classmateAnchor(state,'romina');
+        const anchor=G.classmateAnchor(state,'romina');
+        const romina=anchor&&onScreen(view,anchor.x,anchor.y,150,78,8)?anchor:null;
         if(romina?.station)drawActivitySign(romina,'🔎');
-        else if(romina){ctx.save();ctx.font='bold 13px Trebuchet MS';ctx.textAlign='center';ctx.strokeStyle='#173f3c';ctx.lineWidth=4;ctx.fillStyle='#ffe295';ctx.strokeText('🔎 Romina · Escondidas',romina.x,romina.y-47);ctx.fillText('🔎 Romina · Escondidas',romina.x,romina.y-47);ctx.restore();}
+        else if(romina){ctx.save();ctx.font='bold 13px Trebuchet MS';ctx.textAlign='center';ctx.strokeStyle='#173f3c';ctx.lineWidth=4;ctx.fillStyle='#ffe295';ctx.strokeText('🔎 '+guides.search+' · Escondidas',romina.x,romina.y-47);ctx.fillText('🔎 '+guides.search+' · Escondidas',romina.x,romina.y-47);ctx.restore();}
       }
-      marker(998,1016,'Sumas',state.completed.fountain,time);
-      marker(G.CLASSROOM_DOOR.x,G.CLASSROOM_DOOR.y-2,classroomLabel(),state.completed.classroom,time);
-      ctx.save();ctx.translate(G.EMILIO_DOOR.x,G.EMILIO_DOOR.y-49);
-      ctx.fillStyle='#173e42';ctx.fillRect(-28,-12,56,22);ctx.strokeStyle='#9ce0ca';ctx.lineWidth=2;ctx.strokeRect(-28,-12,56,22);
-      ctx.font='bold 12px Trebuchet MS';ctx.textAlign='center';ctx.fillStyle='#ffedce';ctx.fillText('Emilio',0,3);ctx.restore();
-      marker(643,413,'Números',state.completed.field,time);
+      marker(view,998,1016,'Sumas',state.completed.fountain,time);
+      marker(view,G.CLASSROOM_DOOR.x,G.CLASSROOM_DOOR.y-2,classroomLabel(),state.completed.classroom,time);
+      if(onScreen(view,G.EMILIO_DOOR.x,G.EMILIO_DOOR.y,33,68,0)){
+        ctx.save();ctx.translate(G.EMILIO_DOOR.x,G.EMILIO_DOOR.y-49);
+        ctx.fillStyle='#173e42';ctx.fillRect(-28,-12,56,22);ctx.strokeStyle='#9ce0ca';ctx.lineWidth=2;ctx.strokeRect(-28,-12,56,22);
+        ctx.font='bold 12px Trebuchet MS';ctx.textAlign='center';ctx.fillStyle='#ffedce';ctx.fillText(guides.sixth,0,3);ctx.restore();
+      }
+      marker(view,643,413,'Números',state.completed.field,time);
       const theater=G.THEATER,bob=media.matches?0:Math.sin(time*2.5)*3;
-      ctx.save();ctx.translate(theater.x,theater.y-46+bob);ctx.fillStyle='#173f3ce8';ctx.strokeStyle='#ffe09a';ctx.lineWidth=1.5;
-      ctx.beginPath();ctx.roundRect(-24,-26,48,40,9);ctx.fill();ctx.stroke();ctx.font='bold 27px Trebuchet MS';ctx.textAlign='center';ctx.fillStyle='#ffdf83';ctx.fillText('♫',0,4);
-      ctx.font='bold 12px Trebuchet MS';ctx.strokeStyle='#173f3c';ctx.lineWidth=4;ctx.strokeText('Ensayo',0,31);ctx.fillText('Ensayo',0,31);ctx.restore();
-      const b=state.ball;ctx.save();ctx.font='25px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#153b3140';ctx.beginPath();ctx.ellipse(b.x,b.y+7,11,4,0,0,Math.PI*2);ctx.fill();ctx.fillText('⚽',b.x,b.y);ctx.restore();
+      if(onScreen(view,theater.x,theater.y,48,84,10)){
+        ctx.save();ctx.translate(theater.x,theater.y-46+bob);ctx.fillStyle='#173f3ce8';ctx.strokeStyle='#ffe09a';ctx.lineWidth=1.5;
+        ctx.beginPath();ctx.roundRect(-24,-26,48,40,9);ctx.fill();ctx.stroke();ctx.font='bold 27px Trebuchet MS';ctx.textAlign='center';ctx.fillStyle='#ffdf83';ctx.fillText('♫',0,4);
+        ctx.font='bold 12px Trebuchet MS';ctx.strokeStyle='#173f3c';ctx.lineWidth=4;ctx.strokeText('Ensayo',0,31);ctx.fillText('Ensayo',0,31);ctx.restore();
+      }
+      const b=state.ball;
+      if(onScreen(view,b.x,b.y,25,25,25)){
+        ctx.save();ctx.font='25px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#153b3140';ctx.beginPath();ctx.ellipse(b.x,b.y+7,11,4,0,0,Math.PI*2);ctx.fill();ctx.fillText('⚽',b.x,b.y);ctx.restore();
+      }
     }else if(state.scene==='classroom6b'){
       drawScoreboard(614,167,1.39);
       ctx.save();ctx.textAlign='center';ctx.font='bold 19px Trebuchet MS';
       ctx.fillStyle='#173e42';ctx.fillRect(465,174,303,26);ctx.fillStyle='#fff2ca';
-      ctx.fillText('6.º B · Maestro Emilio',616,194);ctx.restore();
+      ctx.fillText('6.º B · Maestro '+guides.sixth,616,194);ctx.restore();
     }else{
-      marker(640,166,'Lectura',state.completed.classroom,time);
-      ctx.save();ctx.font='bold 17px Trebuchet MS';ctx.fillStyle='#28554d';ctx.textAlign='center';ctx.fillText(classroomLabel()+' · El cuaderno de Lucía',640,85);ctx.restore();
+      marker(view,640,166,'Lectura',state.completed.classroom,time);
+      ctx.save();ctx.font='bold 17px Trebuchet MS';ctx.fillStyle='#28554d';ctx.textAlign='center';ctx.fillText(classroomLabel()+' · El cuaderno de '+guides.reading,640,85);ctx.restore();
     }
-    const hiddenIds=window.RominaHideSeek.hiddenIds();
+    const hiddenIds=window.RominaHideSeek.isOpen()?window.RominaHideSeek.hiddenIds():null;
     const sixth=studentProfile?window.SchoolSala?.classmates?.()||[]:[];
-    const classmates=G.classmatesInScene(state,sixth,window.SchoolWorld?.time?.()??time).filter(a=>!hiddenIds.has(a.id)),teachers=G.teachersInScene(state);
-    const actors=[...classmates.map(student=>({student,y:student.y})),...teachers.map(teacher=>({teacher,y:teacher.y})),...(state.scene==='classroom'?[{arcade:true,y:G.ARCADE.y}]:[]),{player:true,y:state.player.y}].sort((a,b)=>a.y-b.y);
+    const seconds=window.SchoolWorld?.time?.()??time;
+    const students=G.classmatesInScene(state,sixth,seconds);
+    const classmates=hiddenIds?students.filter(actor=>!hiddenIds.has(actor.id)):students;
+    const teachers=G.teachersInScene(state);
+    // Keep name placement independent of sprite clipping, including names
+    // moved above a player near an edge. Sort only visible bodies by depth.
+    const actors=[];
+    for(const student of classmates)if(onScreen(view,student.x,student.y,35,58,12))actors.push({student,y:student.y});
+    for(const teacher of teachers)if(onScreen(view,teacher.x,teacher.y,50,75,12))actors.push({teacher,y:teacher.y});
+    if(state.scene==='classroom'&&onScreen(view,G.ARCADE.x,G.ARCADE.y,40,G.ARCADE.height+3,9))actors.push({arcade:true,y:G.ARCADE.y});
+    actors.push({player:true,y:state.player.y});
+    actors.sort((a,b)=>a.y-b.y);
     for(const actor of actors){if(actor.student)drawClassmate(actor.student);else if(actor.teacher)drawTeacher(actor.teacher);else if(actor.arcade)drawArcade();else drawPlayer();}
-    const onlineNames=state.phase==='play'?window.SchoolSala?.draw?.(ctx,state.scene,time,media.matches,drawStudentSprite,{
-      left:camera.x-width/(2*scale),right:camera.x+width/(2*scale),
-      top:camera.y+(headerHeight-height/2)/scale
-    }):undefined;
+    const onlineNames=state.phase==='play'?window.SchoolSala?.draw?.(ctx,state.scene,time,media.matches,drawStudentSprite,view):undefined;
     drawActorNames(classmates,teachers,onlineNames);
     keepPlayerVisible(onlineNames?.[0]);
     if(state.scene==='outside')window.RominaHideSeek.draw(ctx,time);
+    advanceParticles(dt);
     for(let i=eventParticles.length-1;i>=0;i--){
-      const e=eventParticles[i];e.life-=dt;e.x+=e.vx*dt;e.y+=e.vy*dt;e.vy+=150*dt;
-      if(e.life<=0){eventParticles.splice(i,1);continue;}
+      const e=eventParticles[i];
       ctx.globalAlpha=Math.min(1,e.life*2);ctx.fillStyle=e.color;ctx.fillRect(e.x,e.y,4,4);
     }
     ctx.restore();
-    if(['play','hide-seek'].includes(state.phase))window.SchoolWeather?.draw(ctx,width,height,window.SchoolWorld?.time?.()??time,{scene:state.scene,reducedMotion:media.matches});
+    if(['play','hide-seek'].includes(state.phase))window.SchoolWeather?.draw(ctx,width,height,seconds,{scene:state.scene,reducedMotion:media.matches});
   }
   function chooseAnswer(direction) {
     if(!state.quiz||state.quiz.correct)return;
@@ -956,7 +1041,7 @@
     const dt=Math.min(.05,lastTime?(timestamp-lastTime)/1000:1/60);lastTime=timestamp;
     if(timestamp-lastDayCheck>30000){G.refreshSchoolDay(state);lastDayCheck=timestamp;}
     if(document.hasFocus?.())windowActive=true;
-    const sharedWorld=Boolean(window.SchoolSala?.identity?.());
+    const sharedWorld=Boolean(window.SchoolSala?.authenticated?.()&&studentProfile);
     if(studentProfile){
       const active=window.SchoolSala?.activeCharacters?.()||new Set();
       const self=studentProfile.characterId;
@@ -974,7 +1059,29 @@
       else if(window.PacmanArcade.isOpen())window.PacmanArcade.tick(dt);
       else if(!mapOpen&&!schoolEditorOpen&&!trompoPaused)G.tick(state,dt,{...inputVector(controller),sharedWorld});
     }
-    drainEvents();if(state.started&&timestamp-lastAutosave>2000){saveProgress();lastAutosave=timestamp;}syncUI();syncMusic();drawFrame(timestamp/1000,dt);animationHandle=requestAnimationFrame(frame);
+    drainEvents();
+    if(state.started&&timestamp-lastAutosave>2000){saveProgress();lastAutosave=timestamp;}
+    syncUI();
+    syncMusic();
+    // A modal takes a still background, never a second running canvas. Input,
+    // network, music, timers and saves keep their original clocks. Hide-and-seek
+    // is played in the world itself and needs every frame.
+    const covered=mapOpen||schoolEditorOpen||settingsOpen()||!!state.quiz||window.CharacterSelect.isOpen()||
+      window.PacmanArcade.isOpen()||window.TheaterRehearsal.isOpen()||window.PlaygroundGames.isOpen()||
+      window.MissionActivities.isOpen()||(state.phase!=='play'&&state.phase!=='hide-seek');
+    if(covered&&backdrop===state.phase&&eventParticles.length){
+      // Effects hidden by a long activity must not reappear minutes later.
+      advanceParticles(dt);
+    }
+    if(loaded&&!document.hidden&&(!covered||backdrop!==state.phase)){
+      if(state.phase==='title'){
+        // Clear the previous player's name and position on shared devices.
+        ctx.fillStyle='#13382e';ctx.fillRect(0,0,width,height);
+        setHidden($('oliver-invitation'),true);setHidden($('criss-invitation'),true);
+      }else drawFrame(timestamp/1000,dt);
+      backdrop=covered?state.phase:null;
+    }
+    animationHandle=requestAnimationFrame(frame);
   }
   $('criss-accept').addEventListener('click',acceptCrissDialogue);
   $('criss-later').addEventListener('click',closeCrissDialogue);$('criss-close').addEventListener('click',closeCrissDialogue);
@@ -1106,17 +1213,29 @@
   document.addEventListener('visibilitychange',()=>{clearInput();lastTime=0;if(document.hidden){window.PacmanArcade.suspend();window.TheaterRehearsal.suspend();window.PlaygroundGames.suspend();window.MissionActivities.suspend();window.RominaHideSeek.suspend();saveProgress();}G.refreshSchoolDay(state);syncUI();syncMusic();});
   window.addEventListener('pagehide',()=>{saveProgress();clearInput();window.TheaterRehearsal.destroy();music.destroy();cancelAnimationFrame(animationHandle);},{once:true});
   window.addEventListener('resize',resize);
+  canvas.addEventListener('contextrestored',resize);
   window.addEventListener('school-controls-change',measureInterface);
   function loadImage(key,path) {
     return new Promise((resolve,reject)=>{
-      const img=new Image();img.onload=()=>{images[key]=img;resolve();};img.onerror=()=>reject(new Error('No se pudo cargar '+key));img.src=window.INSURGENTES_ASSETS?.[key]||window.SchoolAssets?.url(path)||path;
+      const img=new Image();
+      img.decoding='async';
+      if(key==='introBg')img.fetchPriority='high';
+      img.onload=()=>{
+        images[key]=img;
+        if(key==='introBg')$('title-school').src=img.src;
+        resolve();
+      };
+      img.onerror=()=>reject(new Error('No se pudo cargar '+key));
+      img.src=window.INSURGENTES_ASSETS?.[key]||window.SchoolAssets?.url(path)||path;
     });
   }
   const teacherAssets=new Map(G.TEACHERS.filter(teacher=>teacher.assetKey&&teacher.assetPath).map(teacher=>[teacher.assetKey,teacher.assetPath]));
-  Promise.all([...Object.entries(G.ASSET_PATHS).map(([key,path])=>loadImage(key,path)),...Array.from(teacherAssets,([key,path])=>loadImage(key,path))]).then(()=>{
+  // The old single-character image was replaced by the uniform sheet.
+  const artwork=Object.entries(G.ASSET_PATHS).filter(([key])=>key!=='player');
+  Promise.all([...artwork.map(([key,path])=>loadImage(key,path)),...Array.from(teacherAssets,([key,path])=>loadImage(key,path))]).then(()=>{
     loaded=true;$('start-button').disabled=false;$('guest-start').disabled=!window.GuestPass;$('title-character').hidden=true;$('title-character').disabled=true;
     $('start-button').textContent='ENTRAR CON MI ID';$('load-status').textContent='3.º A y 6.º B · Turno matutino';
-    for(const [id,key] of [['title-school','introBg'],['welcome-school','introBg'],['director-portrait','directorPortrait'],['uniform-director-portrait','directorPortrait'],['uniform-poster','uniformGuide'],['overview-image','map']])$(id).src=images[key].src;
+    for(const [id,key] of [['welcome-school','introBg'],['director-portrait','directorPortrait'],['uniform-director-portrait','directorPortrait'],['uniform-poster','uniformGuide'],['overview-image','map']])$(id).src=images[key].src;
     if(window.SchoolSala?.authenticated?.()&&state.phase==='title'&&window.SchoolSala?.identity?.())startGame();
     else if(window.SchoolSala?.isResuming?.()){
       $('load-status').textContent='Juego actualizado. Recuperando tu partida…';
@@ -1173,7 +1292,6 @@
     for(const item of [tool,startTool]){try{void Promise.resolve(model.registerTool(item,{signal:lifecycle.signal})).catch(error=>console.warn('No se pudo registrar la herramienta del juego',error));}catch(error){console.warn('Herramientas del juego no disponibles',error);}}
     window.addEventListener('pagehide',()=>lifecycle.abort(),{once:true});
   }
-  for(const student of [...G.STUDENTS].sort((a,b)=>a.name.localeCompare(b.name,'es'))){const item=document.createElement('li');item.textContent=student.name;$('class-list').append(item);}
   schoolStore.subscribe(()=>{syncSchoolNames();syncUI();});
   syncSchoolNames();syncChallengeList();
   function syncUniformSchedule(){

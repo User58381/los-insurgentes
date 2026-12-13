@@ -33,6 +33,9 @@ source=json.dumps(assets,sort_keys=True)+normalized
 version='v26-'+hashlib.sha256(source.encode()).hexdigest()[:16]
 html=re.sub(r'data-version="[^"]+"','data-version="'+version+'"',html)
 html=re.sub(r'\?v=[A-Za-z0-9._-]+','?v='+version,html)
+# La primera petición de cada estilo coincide con la que resuelve bootstrap.
+html=re.sub(r'href="([a-z0-9-]+\.css)\?v=[A-Za-z0-9._-]+"',
+    lambda m: 'href="'+m[1]+'?v='+assets[m[1]]+'"',html)
 manifest=ROOT/'version.json'
 data=json.dumps({'version':version,'assets':assets},ensure_ascii=False,indent=2)+'\n'
 if args.check:

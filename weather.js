@@ -13,7 +13,11 @@ function winter(current,options){if(options.uniform==='winter')return true;if(op
 function createController({fetch:fetcher,storage,now=()=>Date.now(),timeout=10000,setTimer=setTimeout,clearTimer=clearTimeout}={}){
  let preferences={...DEFAULTS},current=null,demo=null,shared=null,inRoom=false,busy=false,failed=false,listeners=new Set(),lastAttempt=0;
  try{preferences=settings(JSON.parse(storage?.getItem(SETTINGS)||'null'));const cached=JSON.parse(storage?.getItem(KEY)||'null');if(validateCache(cached,now()))current=cached;}catch(_){}
- function snapshot(){const data=demo||(inRoom?shared:current),age=data?Math.max(0,now()-data.receivedAt):null;return {data,inRoom,condition:data?condition(data.code,data.precipitation,data.cloud):null,source:demo?'demo':data?((!inRoom&&failed)||age>STALE?'cached':'live'):'unavailable',age,busy,failed,settings:{...preferences},winter:winter(data,preferences),lastAttempt};}
+ function observation(){return demo||(inRoom?shared:current);}
+ // Every student sprite needs the outfit, but only the weather panel needs
+ // the age, condition, settings copy and connection details.
+ function isWinter(){return winter(observation(),preferences);}
+ function snapshot(){const data=observation(),age=data?Math.max(0,now()-data.receivedAt):null;return {data,inRoom,condition:data?condition(data.code,data.precipitation,data.cloud):null,source:demo?'demo':data?((!inRoom&&failed)||age>STALE?'cached':'live'):'unavailable',age,busy,failed,settings:{...preferences},winter:winter(data,preferences),lastAttempt};}
  function emit(){for(const fn of listeners)fn(snapshot());}
  async function refresh(){if(inRoom||busy||!fetcher)return false;busy=true;lastAttempt=now();emit();const abort=new AbortController(),timer=setTimer(()=>abort.abort(),timeout);try{const response=await fetcher(URL,{signal:abort.signal,cache:'no-store'});if(!response.ok)throw Error('HTTP '+response.status);current=normalize(await response.json(),now());failed=false;try{storage?.setItem(KEY,JSON.stringify(current));}catch(_){}return true;}catch(_){failed=true;return false;}finally{clearTimer(timer);busy=false;emit();}}
  function setSettings(value){preferences=settings({...preferences,...value});try{storage?.setItem(SETTINGS,JSON.stringify(preferences));}catch(_){}emit();}
@@ -23,7 +27,7 @@ function createController({fetch:fetcher,storage,now=()=>Date.now(),timeout=1000
   if(inRoom===active&&shared?.receivedAt===next?.receivedAt)return;
   inRoom=active;shared=next;emit();
  }
- return {snapshot,refresh,setSettings,setDemo,setShared,isWinter:()=>snapshot().winter,subscribe(fn){listeners.add(fn);return()=>listeners.delete(fn);},uniformColumn(actor,day,fallback,alternate){
+ return {snapshot,refresh,setSettings,setDemo,setShared,isWinter,subscribe(fn){listeners.add(fn);return()=>listeners.delete(fn);},uniformColumn(actor,day,fallback,alternate){
   const offset=actor.style==='girl'?1:0;
   const regular=actor.groupCode==='6B'?preferences.regular6B:preferences.regular3A;
   return regular&&alternate?alternate.column+offset:fallback;
@@ -165,7 +169,14 @@ function createBrowser(root){
   }
  }
  const $=id=>doc.getElementById(id);
- function update(){if(!initialized)return;const s=controller.snapshot(),d=s.data,source=s.source==='demo'?'DEMOSTRACIÓN':s.source==='cached'?'Último dato':s.source==='live'?(s.inRoom?'Clima de la sala':'Nuevo Laredo'):'Sin conexión';
+ // All changes of observation emit a snapshot, including demos and room
+ // transitions. The canvas only uses these two fields, never the cached age.
+ let view=controller.snapshot();
+ controller.subscribe(update);
+ function update(s=controller.snapshot()){
+ view=s;
+ if(!initialized)return;
+ const d=s.data,source=s.source==='demo'?'DEMOSTRACIÓN':s.source==='cached'?'Último dato':s.source==='live'?(s.inRoom?'Clima de la sala':'Nuevo Laredo'):'Sin conexión';
  badge.innerHTML='';const icon=doc.createElement('span'),body=doc.createElement('span'),strong=doc.createElement('strong'),small=doc.createElement('small');icon.textContent=s.condition?.icon||'🌡';icon.setAttribute('aria-hidden','true');strong.textContent=d?formatTemperature(d.temperature):'— °C';small.textContent=source;body.append(strong,small);badge.append(icon,body);badge.classList.toggle('weather-demo',s.source==='demo');badge.setAttribute('aria-label',(d?d.temperature+' grados Celsius. '+s.condition.label+'. ':'Clima sin datos. ')+source+'. Abrir ajustes de clima y uniforme');
  $('weather-temperature').textContent=d?formatTemperature(d.temperature):'— °C';$('weather-condition').textContent=s.condition?.label||'Clima no disponible';
  $('weather-details').textContent=s.source==='demo'?'Modo de demostración: esta temperatura y estos efectos no son el clima actual.':d?`${s.source==='cached'?'Último dato guardado; no se pudo confirmar el clima actual. ':''}Consulta: ${new Date(d.receivedAt).toLocaleString('es-MX',{timeZone:'America/Matamoros',dateStyle:'short',timeStyle:'short'})}. ${d.feelsLike===null?'':'Sensación: '+formatTemperature(d.feelsLike)+'.'}`:'Conéctate a internet para consultar el clima. No se ha recibido ninguna temperatura; se conserva el uniforme del día.';
@@ -193,7 +204,7 @@ function createBrowser(root){
  $('weather-uniform-mode').addEventListener('change',e=>controller.setSettings({uniform:e.target.value}));$('weather-threshold').addEventListener('change',e=>{if(e.target.value.trim()!==''&&Number.isFinite(e.target.valueAsNumber))controller.setSettings({threshold:e.target.valueAsNumber});else update();});
  for(const [,,id,preference] of peDays)$(id).addEventListener('change',e=>controller.setSettings({[preference]:e.target.value==='regular'}));
  $('weather-demo-mode').addEventListener('change',e=>controller.setDemo(e.target.value));
- controller.subscribe(update);update();void controller.refresh();root.setInterval(()=>{if(!doc.hidden)void controller.refresh();},REFRESH);root.addEventListener('online',()=>void controller.refresh());doc.addEventListener('visibilitychange',()=>{if(!doc.hidden&&Date.now()-controller.snapshot().lastAttempt>=REFRESH)void controller.refresh();});
+ update();void controller.refresh();root.setInterval(()=>{if(!doc.hidden)void controller.refresh();},REFRESH);root.addEventListener('online',()=>void controller.refresh());doc.addEventListener('visibilitychange',()=>{if(!doc.hidden&&Date.now()-controller.snapshot().lastAttempt>=REFRESH)void controller.refresh();});
  }
  // When the map is still open, closing the weather sheet must leave gameplay
  // paused. Recompute the controls once the parent dialog also closes.
@@ -211,7 +222,7 @@ function createBrowser(root){
  let mistArtwork;
  function draw(ctx,width,height,time,{scene='outside',reducedMotion=false}={}){
   if(scene!=='outside'||!(width>0&&height>0))return;
-  const {data,condition:current}=controller.snapshot();
+  const {data,condition:current}=view;
   if(!data||current.id==='clear')return;
   const id=current.id,t=reducedMotion?0:(Number(time)||0);
   const wet=id==='rain'||id==='storm';

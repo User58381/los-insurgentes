@@ -152,8 +152,12 @@
   let timer, requestInFlight = false, sendSoon = false, greetingQueued = false, nextGreeting = 0;
   let joining = false, joinAttempt = 0, retryDelay = 0;
   let resuming = false, updateDeadline = 0;
-  let online = new Map(), rosterKey = '', personal = null, noticeUntil = 0, lastRoom = '';
+  let online = new Map(), personal = null, noticeUntil = 0, lastRoom = '';
   let lastRoster = null, lastPanel = null;
+  let panelRows = new Map();
+  const nameOrder = new Intl.Collator('es');
+  const tagWidths = new Map();
+  let tagContext;
   let sidebar, sidebarLabel, sidebarPeople, sidebarNotice;
   let connectionText = '', lastResponse = 0;
 
@@ -310,13 +314,31 @@
 
   function clearOnline() {
     online.clear();
+    tagWidths.clear();
     lastRoster = lastPanel = null;
+  }
+
+  // HTTPS includes the whole roster even when only coordinates changed.
+  // Keep both its order and the fields used for names, roles and rooms.
+  function sameRoster(list) {
+    if (!Array.isArray(list) || !lastRoster || list.length !== lastRoster.length) return false;
+    for (let i = 0; i < list.length; i++) {
+      const a = list[i], b = lastRoster[i];
+      if (!a || !b || a.playerId !== b.playerId || a.characterId !== b.characterId ||
+          a.displayName !== b.displayName || a.group !== b.group || a.room !== b.room ||
+          a.role !== b.role || a.joinedAt !== b.joinedAt) return false;
+    }
+    return true;
   }
 
   function applyOnline(list, announceChanges) {
     // Compact WebSocket frames reuse the roster object until a member changes.
     // Movement still goes through updatePeers on every frame.
-    if (list && list === lastRoster) return;
+    if (list && (list === lastRoster || sameRoster(list))) {
+      lastRoster = list;
+      return;
+    }
+    tagWidths.clear();
     lastRoster = list;
     const next = new Map();
     for (const item of Array.isArray(list) ? list : []) {
@@ -347,18 +369,41 @@
       labels.slice(0, 2).join(' y ') + (labels.length > 2 ? ' y ' + (labels.length - 2) + ' más' : '') + ' se conectaron.');
   }
 
-  function roomList(rows, here) {
-    const list = [];
+  function setText(node, text) {
+    if (node.textContent !== text) node.textContent = text;
+  }
+
+  function roomRow() {
+    const item = document.createElement('li');
+    const name = document.createElement('b'), place = document.createElement('small');
+    item.append(name, place);
+    return {item, name, place};
+  }
+
+  // Changes to one player's room or name should not recreate every child in
+  // both lists. Each row lives only for the duration of this player's stay.
+  function showRows(rows, here) {
+    const next = new Map();
+    let reorder = rows.length !== panelRows.size;
     for (const member of rows) {
-      const item = document.createElement('li');
-      const name = document.createElement('b'), place = document.createElement('small');
-      name.textContent = groupLabel(member.label,member.group) + (member.playerId === session.playerId ? ' (tú)' : '');
-      place.textContent = rooms[member.room] || 'Entrando';
-      item.dataset.group = member.group;
-      item.dataset.here = String(member.room === here);
-      item.append(name, place); list.push(item);
+      const row = panelRows.get(member.playerId) || {pair: [roomRow(), roomRow()], index: -1};
+      const label = groupLabel(member.label,member.group) + (member.playerId === session.playerId ? ' (tú)' : '');
+      const location = rooms[member.room] || 'Entrando', nearby = String(member.room === here);
+      for (const {item, name, place} of row.pair) {
+        setText(name, label);
+        setText(place, location);
+        if (item.dataset.group !== member.group) item.dataset.group = member.group;
+        if (item.dataset.here !== nearby) item.dataset.here = nearby;
+      }
+      if (row.index !== next.size) reorder = true;
+      row.index = next.size;
+      next.set(member.playerId, row);
     }
-    return list;
+    if (reorder) {
+      sidebarPeople.replaceChildren(...Array.from(next.values(), row => row.pair[0].item));
+      ui.roster.replaceChildren(...Array.from(next.values(), row => row.pair[1].item));
+    }
+    panelRows = next;
   }
 
   // Measure on layout changes, not on movement packets or animation frames.
@@ -399,8 +444,11 @@
     const show = Boolean(session && hooks.isPlaying());
     if (show && inActivity) schedule(0);
     inActivity = Boolean(session && !show);
-    sidebar.hidden = !show;
-    if (sidebarNotice.textContent && Date.now() > noticeUntil) sidebarNotice.textContent = '';
+    if (sidebar.hidden !== !show) sidebar.hidden = !show;
+    if (noticeUntil && Date.now() > noticeUntil) {
+      sidebarNotice.textContent = '';
+      noticeUntil = 0;
+    }
     if (show && lastRoom !== hooks.position().room) updatePanel();
   }
 
@@ -437,7 +485,7 @@
     disconnect(); nextSocket=socketRetry=wsDue=httpDue=0; inActivity=false; setClassmates([]); present=new Set();
     clearOnline();
     personal = null;
-    rosterKey = '';
+    noticeUntil = 0;
     if (sidebarNotice) sidebarNotice.textContent = '';
     if (signedIn) {
       // Stop play immediately. Keep only the previous token for the last
@@ -498,39 +546,34 @@
 
   function updatePanel() {
     const joined = Boolean(session), reachable = Boolean(endpoint());
-    ui.form.hidden = joined;
-    ui.connected.hidden = !joined;
-    ui.join.disabled = joining || !reachable;
-    ui.status.textContent = connectionText || (reachable ? '' : 'La sala no está disponible. Intenta conectarte más tarde.');
-    ui.mapButton.textContent = 'Ver jugadores en línea';
+    if (ui.form.hidden !== joined) ui.form.hidden = joined;
+    if (ui.connected.hidden !== !joined) ui.connected.hidden = !joined;
+    const disableJoin = joining || !reachable;
+    if (ui.join.disabled !== disableJoin) ui.join.disabled = disableJoin;
+    setText(ui.status, connectionText || (reachable ? '' : 'La sala no está disponible. Intenta conectarte más tarde.'));
     const here = hooks.position().room;
     lastRoom = here;
-    sidebar.hidden = !joined || !hooks.isPlaying();
+    const hidden = !joined || !hooks.isPlaying();
+    if (sidebar.hidden !== hidden) sidebar.hidden = hidden;
     const fresh = joined && !retryDelay;
-    ui.hudButton.textContent = joined ? (fresh ? 'Sala · ' + online.size : 'Sala · …') : 'Sala';
-    ui.hudButton.setAttribute('aria-label', 'Abrir sala de la escuela');
+    setText(ui.hudButton, joined ? (fresh ? 'Sala · ' + online.size : 'Sala · …') : 'Sala');
     if (!joined) {
-      sidebarPeople.replaceChildren(); ui.roster.replaceChildren();
-      ui.identity.textContent = ''; ui.location.textContent = ''; return;
+      if (panelRows.size) showRows([], here);
+      setText(ui.identity, ''); setText(ui.location, ''); return;
     }
     const mode = !session.live || !fresh ? '' : channelReady() ? ' · En vivo' :
       ' · Conexión lenta · cada ' + Math.ceil(httpPeriod() / 1000) + ' s';
-    ui.identity.textContent = groupLabel(online.get(session.playerId)?.label || session.name,session.group) + mode;
-    sidebarLabel.textContent = fresh ? 'En línea · ' + online.size : 'Reconectando…';
-    ui.greet.disabled = !fresh || nextGreeting > Date.now();
+    setText(ui.identity, groupLabel(online.get(session.playerId)?.label || session.name,session.group) + mode);
+    setText(sidebarLabel, fresh ? 'En línea · ' + online.size : 'Reconectando…');
+    const disableGreet = !fresh || nextGreeting > Date.now();
+    if (ui.greet.disabled !== disableGreet) ui.greet.disabled = disableGreet;
     if (lastPanel?.members === online && lastPanel.here === here && lastPanel.fresh === fresh) return;
     lastPanel = {members:online, here, fresh};
     const rows = Array.from(online.values()).map(member => member.playerId === session.playerId ? {...member, room: here} : member);
-    rows.sort((a, b) => Number(b.room === here) - Number(a.room === here) || a.name.localeCompare(b.name, 'es'));
+    rows.sort((a, b) => Number(b.room === here) - Number(a.room === here) || nameOrder.compare(a.name, b.name));
     const hereCount = rows.filter(item => item.room === here).length;
-    ui.location.textContent = fresh ? (rooms[here] || 'Escuela') + ' · ' + hereCount + ' aquí de ' + online.size + ' en línea' : 'Buscando conexión…';
-    const key = JSON.stringify([fresh, here, rows]);
-    if (key !== rosterKey) {
-      rosterKey = key;
-      sidebarPeople.replaceChildren();
-      ui.roster.replaceChildren();
-      if (fresh) { sidebarPeople.append(...roomList(rows, here)); ui.roster.append(...roomList(rows, here)); }
-    }
+    setText(ui.location, fresh ? (rooms[here] || 'Escuela') + ' · ' + hereCount + ' aquí de ' + online.size + ' en línea' : 'Buscando conexión…');
+    showRows(fresh ? rows : [], here);
     ui.empty.hidden = rows.length > 0 || !fresh;
   }
 
@@ -658,14 +701,16 @@
     timer = setTimeout(sync, delay);
   }
 
-  function positionAt(peer, time) {
-    const t = Math.min(1, Math.max(0, (time - peer.start) / (channelReady() ? socketPeriod() + 10 : 850)));
+  function interpolationPeriod() { return channelReady() ? socketPeriod() + 10 : 850; }
+
+  function positionAt(peer, time, period) {
+    const t = Math.min(1, Math.max(0, (time - peer.start) / period));
     return {x: peer.fromX + (peer.x - peer.fromX) * t, y: peer.fromY + (peer.y - peer.fromY) * t,
-      walking: t < 1 && Math.hypot(peer.x - peer.fromX, peer.y - peer.fromY) > 2};
+      walking: t < 1 && peer.moving, peer};
   }
 
   function updatePeers(list, self) {
-    const updated = new Map(), time = performance.now();
+    const updated = new Map(), time = performance.now(), period = interpolationPeriod();
     for (const p of list) {
       if (!p || typeof p.playerId !== 'string' || p.playerId === self ||
           !Object.hasOwn(groups, p.group) || !Object.hasOwn(rooms, p.room) || !directions.includes(p.dir) ||
@@ -673,11 +718,11 @@
       const previous = peers.get(p.playerId);
       let from = {x: p.x, y: p.y};
       if (previous?.room === p.room && Math.hypot(previous.x - p.x, previous.y - p.y) < 450) {
-        from = positionAt(previous, time);
+        from = positionAt(previous, time, period);
       }
       updated.set(p.playerId, {playerId: p.playerId, name: displayName(p), group: p.group, room: p.room,
         x: p.x, y: p.y, dir: p.dir, avatar: typeof p.avatar === 'string' ? p.avatar : 'boy',
-        fromX: from.x, fromY: from.y, start: time,
+        fromX: from.x, fromY: from.y, start: time, moving: Math.hypot(p.x - from.x, p.y - from.y) > 2,
         greeting: p.greeting === 'hola' && Number.isFinite(p.greetedAt) ? p.greetedAt : 0});
     }
     peers = updated;
@@ -734,15 +779,34 @@
     updatePanel();
   }
 
+  // Tags only move upwards in 18-unit steps. Visit lower tags first so a
+  // crowded spawn doesn't rescan the whole stack after every single step.
+  function stackTag(ordered, local, self, center, width, top, actorX, actorY) {
+    const nearPlayer = !self && Math.abs(center - local.x) < width / 2 + 16;
+    for (let i = 0; ; i++) {
+      if (nearPlayer) while (top > local.y - 72 && top < local.y + 8) top -= 18;
+      const box = ordered[i];
+      if (!box || top - box.top >= 18) break;
+      if (Math.abs(center - box.x) < (width + box.w) / 2 + 2) {
+        while (Math.abs(top - box.top) < 18) top -= 18;
+      }
+    }
+    const tag = {x:center, w:width, top, actorX, actorY};
+    let index = ordered.length;
+    while (index && ordered[index-1].top < top) index--;
+    if (index === ordered.length) ordered.push(tag);
+    else ordered.splice(index, 0, tag);
+    return tag;
+  }
+
   function draw(context, scene, time, reducedMotion, sprite, view) {
     if (!session) return;
-    const now = Date.now(), ms = performance.now();
+    const now = Date.now(), ms = performance.now(), period = interpolationPeriod();
     const actors = [], local = hooks.position();
     if (now - lastResponse <= 35000 && !retryDelay) {
       for (const peer of peers.values()) {
         if (peer.room !== scene) continue;
-        const motion = reducedMotion ? {x: peer.x, y: peer.y, walking: false} : positionAt(peer, ms);
-        actors.push({...motion, peer});
+        actors.push(reducedMotion ? {x: peer.x, y: peer.y, walking: false, peer} : positionAt(peer, ms, period));
       }
     }
     actors.sort((a, b) => a.y - b.y);
@@ -757,6 +821,10 @@
     actors.push({peer: session, x: local.x, y: local.y, self: true});
     context.save();
     for (const {peer, x, y, walking, self} of actors) {
+      // Include the complete walking silhouette and ring. Offscreen players
+      // still participate in interpolation, tile offsets and tag placement.
+      if (view && (x + 32 < view.left || x - 32 > view.right ||
+                   y + 12 < view.viewportTop || y - 60 > view.bottom)) continue;
       const accent = peer.group === 'G' ? '#ffacda' : peer.group === '3A' ? '#ffd459' : '#6eebff';
       context.lineWidth = 4;
       context.strokeStyle = '#183434';
@@ -774,26 +842,36 @@
     }
 
     // Stack tags when two children meet at exactly the same map coordinate.
-    const placed = [];
+    const placed = [], ordered = [];
     context.textAlign = 'center'; context.textBaseline = 'middle'; context.font = 'bold 11px Trebuchet MS, sans-serif';
+    if (tagContext !== context) { tagWidths.clear(); tagContext = context; }
     for (const {peer, x, y, self} of actors.reverse()) {
       const greeting = !self && peer.greeting > 0 && Math.abs(now - peer.greeting) < 7000;
-      const label = (self ? 'Tú · ' : greeting ? '¡Hola! · ' : '') + groupLabel(online.get(peer.playerId)?.label || peer.name,peer.group) + (peer.group === 'G' ? '' : peer.group === '3A' ? ' ◆' : ' ●');
+      const member = online.get(peer.playerId);
+      const label = (self ? 'Tú · ' : greeting ? '¡Hola! · ' : '') + groupLabel(member?.label || peer.name,peer.group) + (peer.group === 'G' ? '' : peer.group === '3A' ? ' ◆' : ' ●');
       const bounds = view && x>=view.left && x<=view.right;
-      const width = Math.min(context.measureText(label).width + 14, bounds ? view.right-view.left-8 : Infinity);
+      // Only the intrinsic width is stable. Clamp it to the current camera
+      // every frame, including immediately after a rotation or zoom.
+      let natural = tagWidths.get(label);
+      if (natural === undefined) {
+        natural = context.measureText(label).width + 14;
+        if (member || self) tagWidths.set(label, natural);
+      }
+      const width = Math.min(natural, bounds ? view.right-view.left-8 : Infinity);
       // Keep the local name inside the viewport, even at the corners of the field.
       const center = bounds ? Math.max(view.left+width/2+4, Math.min(view.right-width/2-4, x)) : x;
-      const above = y - (teacherProfile(online.get(peer.playerId)) ? 77 : 69);
+      const above = y - (teacherProfile(member) ? 77 : 69);
       const labelTop = bounds && above < view.top+3 ? y+11 : above;
-      let top = labelTop;
-      while ((!self && Math.abs(center-local.x)<width/2+16 && top>local.y-72 && top<local.y+8) ||
-        placed.some(box => Math.abs(center - box.x) < (width + box.w) / 2 + 2 && Math.abs(top - box.top) < 18)) top -= 18;
-      placed.push({x:center, w:width, top, actorX:x, actorY:y});
+      const tag = stackTag(ordered, local, self, center, width, labelTop, x, y);
+      placed.push(tag);
+      const top = tag.top;
+      if (view && (center + width / 2 + 2 < view.left || center - width / 2 - 2 > view.right)) continue;
       const accent = peer.group === 'G' ? '#ffacda' : peer.group === '3A' ? '#ffd459' : '#6eebff';
       if (top < labelTop) {
         context.strokeStyle = accent; context.lineWidth = 1;
         context.beginPath(); context.moveTo(x, top + 16); context.lineTo(x, y - 46); context.stroke();
       }
+      if (view && (top + 20 < view.viewportTop || top - 4 > view.bottom)) continue;
       context.fillStyle = '#18343e'; context.strokeStyle = accent; context.lineWidth = 1.5;
       context.beginPath(); context.roundRect(center - width / 2, top, width, 16, 5); context.fill(); context.stroke();
       context.fillStyle = greeting ? '#ffe68f' : '#fff'; context.fillText(label, center, top + 8, width - 13);
@@ -844,7 +922,8 @@
     sidebarNotice = sidebar.querySelector('[data-online-notice]');
     fitOnlineList();
     ui.hudButton = labelButton(document.querySelector('.hud-actions'), 'sala-hud-button', 'Sala', 'square-button');
-    ui.mapButton = labelButton(document.querySelector('.map-guide'), 'sala-map-button', 'Entrar a la sala con mi ID', 'uniform-button');
+    ui.hudButton.setAttribute('aria-label', 'Abrir sala de la escuela');
+    ui.mapButton = labelButton(document.querySelector('.map-guide'), 'sala-map-button', 'Ver jugadores en línea', 'uniform-button');
     if(cabinet){
       // A shared machine never reads or changes a family device's saved ID.
       for(const id of ['title-controls-settings','adventure-import','adventure-export','adventure-import-file']){

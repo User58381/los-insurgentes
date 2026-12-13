@@ -11,23 +11,32 @@
     return {x: part.x + part.vx * travel, y: part.y + part.vy * travel};
   }
 
-  function moveClassmates(actors, seconds, canStand) {
-    for (const [index, actor] of actors.entries()) {
+  function moveClassmates(actors, seconds, canStand, stops) {
+    const time = seconds % 60;
+    for (let index = 0; index < actors.length; index++) {
+      const actor = actors[index];
       const wait = 1.5 + index % 3, speed = 18 + index % 4 * 2;
       const travel = 28 / speed, cycle = 2 * (wait + travel);
       const tick = (seconds + index * 1.67) % cycle;
       const right = tick < wait + travel, phase = right ? tick : tick - wait - travel;
       const offset = right ? -14 : 14;
       const x = actor.homeX + offset + (right ? 1 : -1) * speed * Math.max(0, phase - wait);
-      const clear = canStand('outside', x, actor.y);
+      // The courtyard has fixed obstacles. While a pupil waits at a turn,
+      // the same point need not be tested against every wall on every frame.
+      const waiting = phase <= wait && stops;
+      const stop = waiting && stops.get(actor);
+      const reuse = stop && stop.x === x && stop.y === actor.y && stop.check === canStand;
+      const clear = reuse ? stop.clear : canStand('outside', x, actor.y);
+      if (waiting && !reuse) stops.set(actor, {x, y: actor.y, check: canStand, clear});
       actor.x = clear ? x : actor.homeX;
       actor.walking = clear && phase > wait;
       actor.facing = actor.walking ? (right ? 'right' : 'left') : 'down';
-      actor.time = seconds % 60;
+      actor.time = time;
     }
   }
 
   function create(clock, wake, shareWeather) {
+    const stops = new WeakMap();
     let ball = null, offset = 0, pending = null, lastGoal = 0, goal = null;
     function reset() {
       ball = null; offset = 0; pending = null; goal = null; lastGoal = 0;
@@ -60,7 +69,7 @@
       const now = clock() + offset;
       if (state.scene === 'outside') {
         Object.assign(state.ball, position(ball, now), {vx: 0, vy: 0});
-        moveClassmates(state.classmates, now / 1000, canStand);
+        moveClassmates(state.classmates, now / 1000, canStand, stops);
       }
       if (goal) {
         if (goal.own) state.goals++;

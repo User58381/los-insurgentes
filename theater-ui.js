@@ -9,6 +9,17 @@
   let padHeld=Array(4).fill(false),menuDirection=0,menuAt=0;
   audio.preload='metadata';audio.loop=false;audio.volume=.48;
   scene.width=960;scene.height=640;laneCanvas.width=360;laneCanvas.height=420;
+  // The narrow layout can hide the entire stage. Observe its actual size
+  // rather than asking for layout in the animation loop or on every tap.
+  let stageVisible=true,hud={};
+  const progress=$('theater-progress');
+  if(window.ResizeObserver){
+    new ResizeObserver(([entry])=>{
+      const visible=entry.contentRect.width>0&&entry.contentRect.height>0;
+      if(visible&&!stageVisible&&opened)drawScene();
+      stageVisible=visible;
+    }).observe(scene);
+  }
   function text(id,value){const node=$(id),next=String(value);if(node.textContent!==next)node.textContent=next;}
   function timeLabel(seconds){seconds=Math.max(0,Math.floor(seconds));return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');}
   function readRecord(){
@@ -22,12 +33,15 @@
     if(state){record[state.mode]=Math.max(record[state.mode],state.highScore,state.score);record.mode=state.mode;record.offsetMs=state.offsetMs;}
     try{callbacks.recordStore?.writeRecord(RECORD_KEY,JSON.stringify(record));}catch(_){}
   }
-  function resetState(mode=record.mode){state=R.createState(song,{mode,offsetMs:record.offsetMs,highScore:record[mode],finishAtDuration:false});if(Number.isFinite(audio.duration)&&audio.duration>song.beats.at(-1)+.3)state.duration=audio.duration;uiPhase='';}
+  function resetState(mode=record.mode){state=R.createState(song,{mode,offsetMs:record.offsetMs,highScore:record[mode],finishAtDuration:false});if(Number.isFinite(audio.duration)&&audio.duration>song.beats.at(-1)+.3)state.duration=audio.duration;uiPhase='';hud={};}
   function buildCast(){
     const students=callbacks.students||[],player=callbacks.player||students[0];
     const choir=player?[player,...students.filter(actor=>actor.id!==player.id).slice(0,5)]:[];
     const choirIds=new Set(choir.map(actor=>actor.id));
-    return {choir,audience:students.filter(actor=>!choirIds.has(actor.id)),staff:(callbacks.teachers||[]).filter(actor=>actor.id!=='angel'&&actor.id!==player?.id&&actor.assetKey&&actor.frames)};
+    const staff=(callbacks.teachers||[]).filter(actor=>actor.id!=='angel'&&actor.id!==player?.id&&actor.assetKey&&actor.frames);
+    const director=staff.find(actor=>actor.id==='guadalupe'),admin=staff.find(actor=>actor.id==='mauricio');
+    return {choir,audience:students.filter(actor=>!choirIds.has(actor.id)),staff,director,admin,
+      seated:staff.filter(actor=>actor!==director&&actor!==admin),captions:new Map()};
   }
   function drawStudent(student,row,x,y,height){
     if(student.kind==='staff'&&student.frames&&student.assetKey){drawStaff(student,row,x,y,height);return;}
@@ -44,7 +58,9 @@
     stageCtx.fillRect(0,9,7,5);stageCtx.fillRect(3,7,5,6);stageCtx.fillRect(6,-5,3,17);stageCtx.fillRect(8,-5,6,3);stageCtx.fillRect(11,-2,3,4);stageCtx.restore();
   }
   function caption(label,x,y,color='#fff0c9'){
-    stageCtx.font='bold 14px Trebuchet MS';stageCtx.textAlign='center';const width=stageCtx.measureText(label).width+18;
+    stageCtx.font='bold 14px Trebuchet MS';stageCtx.textAlign='center';
+    let width=cast.captions.get(label);
+    if(width===undefined){width=stageCtx.measureText(label).width+18;cast.captions.set(label,width);}
     stageCtx.fillStyle='#143e37e8';stageCtx.fillRect(x-width/2,y-13,width,22);stageCtx.fillStyle=color;stageCtx.fillText(label,x,y+3);
   }
   function drawScene(){
@@ -67,10 +83,10 @@
     caption('Maestro Ángel · guitarra',480,348);
     if(performing)for(let i=0;i<3;i++){const age=reducedMotion?.5:(time*.7+i*.65)%1.9;stageCtx.globalAlpha=reducedMotion?.85:1-age/1.9;note(459+i*23,196-age*24,['#ffc747','#87d9fb','#f997b1'][i],1.2);stageCtx.globalAlpha=1;}
     cast.audience.forEach((student,i)=>{const x=245+(i%7)*75,y=428+Math.floor(i/7)*49;drawStudent(student,3,x,y+(performing&&!reducedMotion?Math.sin(beat*Math.PI+i)*.55:0),43);});
-    const director=cast.staff.find(actor=>actor.id==='guadalupe'),admin=cast.staff.find(actor=>actor.id==='mauricio');
+    const {director,admin}=cast;
     if(director){drawStaff(director,1,836,434,62);caption('Director José Guadalupe',829,450);}
     if(admin)drawStaff(admin,2,121,435,52);
-    cast.staff.filter(actor=>actor!==director&&actor!==admin).forEach((teacher,i)=>drawStaff(teacher,3,222+(i%7)*83,584+Math.floor(i/7)*48,53));
+    cast.seated.forEach((teacher,i)=>drawStaff(teacher,3,222+(i%7)*83,584+Math.floor(i/7)*48,53));
     const hit=state.lastJudgment&&['perfect','good','ok'].includes(state.lastJudgment.kind),age=hit?state.judgeTime-state.lastJudgment.at:2;
     if(hit&&age>=0&&age<.6&&!reducedMotion){
       stageCtx.globalAlpha=1-age/.6;for(let i=0;i<8;i++){stageCtx.fillStyle=R.COLORS[i%4];const x=176+i*87,y=367-Math.sin(i+age*5)*6-age*17;stageCtx.fillRect(x,y,4,4);}stageCtx.globalAlpha=1;
@@ -82,6 +98,7 @@
   }
   let notesHit=0;
   function events(){
+    if(!state.events.length)return;
     for(const event of state.events.splice(0)){
       if(event.type==='start')notesHit=0;
       if(event.type==='hit'){
@@ -107,10 +124,27 @@
   }
   function render(){
     if(!state||!opened)return;
-    const report=R.snapshot(state);text('theater-score',state.score.toLocaleString('es-MX'));text('theater-record',Math.max(record[state.mode],state.highScore).toLocaleString('es-MX'));
-    text('theater-combo',state.combo);text('theater-accuracy',report.hits+state.misses?report.accuracy+'%':'—');
-    text('theater-time',timeLabel(state.elapsed)+' / '+timeLabel(state.duration));$('theater-progress').value=state.elapsed;$('theater-progress').max=state.duration;
-    const stage=state.phase,menu=['intro','paused','complete','audioerror'].includes(stage);
+    const stage=state.phase,changed=uiPhase!==stage,second=Math.floor(state.elapsed);
+    const report=changed||hud.judgment!==state.lastJudgment?R.snapshot(state):null;
+    if(report){
+      hud.judgment=state.lastJudgment;
+      text('theater-score',state.score.toLocaleString('es-MX'));text('theater-record',Math.max(record[state.mode],state.highScore).toLocaleString('es-MX'));
+      text('theater-combo',state.combo);text('theater-accuracy',report.hits+state.misses?report.accuracy+'%':'—');
+    }
+    if(hud.second!==second||hud.duration!==state.duration){
+      text('theater-time',timeLabel(state.elapsed)+' / '+timeLabel(state.duration));
+      if(hud.duration!==state.duration)progress.max=state.duration;
+      hud.second=second;hud.duration=state.duration;
+    }
+    if(hud.elapsed!==state.elapsed){hud.elapsed=state.elapsed;progress.value=state.elapsed;}
+    if(changed||hud.buffering!==buffering){
+      hud.buffering=buffering;
+      text('theater-now',stage==='playing'?(buffering?'Cargando la canción…':'Pulsa la flecha cuando coincida con la de arriba'):stage==='complete'?'¡Canción completa!':stage==='paused'?'Música y flechas detenidas':'Flechas para elegir · Enter para confirmar');
+    }
+    if(stageVisible)drawScene();
+    R.draw(state,laneCtx,{reducedMotion});
+    if(!changed)return;
+    const menu=['intro','paused','complete','audioerror'].includes(stage);
     dialog.dataset.phase=stage;dialog.classList.toggle('theater-compact',!['intro','audioerror'].includes(stage));
     $('theater-overlay').hidden=!menu;$('theater-mode-row').hidden=!['intro','complete','audioerror'].includes(stage);$('theater-offset-row').hidden=!menu;
     $('theater-play').hidden=!menu;$('theater-pause').disabled=!['playing','paused'].includes(stage);text('theater-pause',stage==='paused'?'▶ Continuar':'Ⅱ Pausa');
@@ -126,9 +160,8 @@
     else if(stage==='paused'){text('theater-overlay-title','Ensayo en pausa');text('theater-overlay-copy','La canción y las flechas te esperan. Elige continuar o volver a la explanada.');text('theater-play','Enter / A · Continuar ensayo');}
     else if(stage==='complete'){text('theater-overlay-title','¡Bravo, '+(callbacks.player?.name||'artista')+'!');text('theater-overlay-copy','Ensayaron toda la canción. '+report.hits+' de '+report.notes+' flechas · '+report.accuracy+'% de precisión · mejor racha: '+report.bestCombo+'. ¡El director José Guadalupe y toda la escuela los aplauden!');text('theater-play','Enter / A · Ensayar otra vez');}
     else if(stage==='audioerror'){text('theater-overlay-title','La canción no se pudo cargar');text('theater-overlay-copy','Vuelve a intentarlo o actualiza el juego con el paquete completo. También puedes regresar a la explanada.');text('theater-play','Enter / A · Volver a intentar');}
-    text('theater-now',stage==='playing'?(buffering?'Cargando la canción…':'Pulsa la flecha cuando coincida con la de arriba'):stage==='complete'?'¡Canción completa!':stage==='paused'?'Música y flechas detenidas':'Flechas para elegir · Enter para confirmar');
-    drawScene();R.draw(state,laneCtx,{reducedMotion});
-    if(uiPhase!==stage){uiPhase=stage;if(menu)K.focus($('theater-play'));else{dialog.scrollTop=0;K.clear();laneCanvas.focus({preventScroll:true});}}
+    uiPhase=stage;
+    if(menu)K.focus($('theater-play'));else{dialog.scrollTop=0;K.clear();laneCanvas.focus({preventScroll:true});}
   }
   function setEnabled(value){enabled=!!value;audio.muted=!enabled;const button=$('theater-sound');button.setAttribute('aria-pressed',String(enabled));button.setAttribute('aria-label',enabled?'Silenciar ensayo':'Activar sonido del ensayo');button.textContent=enabled?'♫':'♪';}
   function open(options={}){
@@ -180,7 +213,12 @@
     }
     padHeld=down;
   }
-  function tick(){if(!opened)return;if(state.phase==='playing'&&!audio.paused&&!buffering)R.advance(state,audio.currentTime);events();render();}
+  function tick(){
+    if(!opened||state.phase!=='playing'||audio.paused||buffering)return;
+    const time=audio.currentTime;
+    if(time===state.elapsed&&hud.buffering===buffering)return;
+    R.advance(state,time);events();render();
+  }
   function suspend(){if(opened&&state.phase==='playing')togglePause();heldKeys.clear();padHeld.fill(false);}
   function snapshot(){return opened?{...R.snapshot(state),roster:{choir:cast.choir.map(actor=>actor.id),audience:cast.audience.map(actor=>actor.id),staff:cast.staff.map(actor=>actor.id),guitarist:'angel'}}:null;}
   $('theater-play').addEventListener('click',begin);$('theater-close').addEventListener('click',close);$('theater-pause').addEventListener('click',togglePause);
@@ -192,7 +230,11 @@
     button.addEventListener('click',event=>{if(event.detail===0)hit(Number(button.dataset.theaterDirection));});
   }
   window.addEventListener('keyup',event=>heldKeys.delete(event.key.toLowerCase()));
-  audio.addEventListener('durationchange',()=>{if(opened&&Number.isFinite(audio.duration)&&audio.duration>song.beats.at(-1)+.3)state.duration=audio.duration;});
+  audio.addEventListener('durationchange',()=>{
+    if(opened&&Number.isFinite(audio.duration)&&audio.duration>song.beats.at(-1)+.3){state.duration=audio.duration;render();}
+  });
+  scene.addEventListener('contextrestored',render);laneCanvas.addEventListener('contextrestored',render);
+  document.addEventListener?.('school-weather-change',()=>{if(opened&&stageVisible&&state.phase!=='playing')drawScene();});
   audio.addEventListener('waiting',()=>{if(opened){buffering=true;render();}});audio.addEventListener('playing',()=>{buffering=false;});
   audio.addEventListener('error',failAudio);
   audio.addEventListener('ended',()=>{if(opened&&state.phase==='playing'){R.advance(state,audio.currentTime);R.finish(state);events();render();}});
