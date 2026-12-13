@@ -118,7 +118,7 @@
     const playground=window.PlaygroundGames.isOpen()?window.PlaygroundGames.snapshot():null;
     const mission=window.MissionActivities.isOpen()?window.MissionActivities.snapshot():null,activity=hiding||playground||mission;
     const miniMusic=hiding?'cleanup':playground?({football:'football',rope:'rope',cleanup:'cleanup'}[playground.type]||null):mission?.type==='drawing'?'cleanup':null;
-    music.setMusicPaused(!!(window.PacmanArcade.isOpen()||window.TheaterRehearsal.isOpen()||(miniMusic&&activity.phase!=='playing')));
+    music.setMusicPaused(!!(window.SaltosArcade?.isOpen()||window.PacmanArcade.isOpen()||window.TheaterRehearsal.isOpen()||(miniMusic&&activity.phase!=='playing')));
     const scene=state.phase==='uniform'&&state.uniformReturnPhase==='welcome'?'welcome':state.phase;
     music.setScene(miniMusic||(['title','welcome','trompo'].includes(scene)?scene:state.scene));
     music.setPaused(!!(document.hidden||!windowActive||schoolEditorOpen||settingsOpen()||trompoPaused||mission?.phase==='paused'||hiding?.phase==='paused'||(miniMusic&&activity.phase==='paused')));
@@ -346,11 +346,27 @@
     trompoPaused=!trompoPaused;clearInput();renderTrompo();syncMusic();
     keyboard.focus($('trompo-action').disabled?$('trompo-pause'):$('trompo-action'),false);
   }
-  function openPacman(){
+  function openArcade(selected='mario'){
+    if(state.phase!=='play'||state.quiz||window.SaltosArcade.isOpen())return;
+    if(mapOpen)closeMap();
+    clearInput();state.phase='arcade';enableWorldControls(false);
+    window.SaltosArcade.open({
+      selected,recordStore:studentProfile?.role==='guest'?null:progressStore,
+      sound:playTone,music,playMaze:()=>openPacman(true),
+      onClose(){
+        music.stopVoices();state.phase='play';clearInput();enableWorldControls(true);
+        resumeWorldMusic();syncUI();canvas.focus({preventScroll:true});
+      }
+    });
+    syncMusic();syncUI();
+  }
+  function openPacman(fromMenu=false){
     if(window.PacmanArcade.isOpen())return;
     clearInput();state.phase='pacman';enableWorldControls(false);
     window.PacmanArcade.open({recordStore:progressStore,playerName:state.player.name,group:studentProfile?.groupLabel||classroomLabel(),sound:playTone,
-      onClose(report){music.stopVoices();state.phase='play';clearInput();enableWorldControls(true);resumeWorldMusic();syncUI();canvas.focus({preventScroll:true});
+      onClose(report){music.stopVoices();state.phase='play';clearInput();
+        if(fromMenu===true&&window.SchoolSala?.authenticated?.()){openArcade('pacman');return;}
+        enableWorldControls(true);resumeWorldMusic();syncUI();canvas.focus({preventScroll:true});
         showToast(report.score?'Puntaje de Pac-Man · '+report.score+' · '+report.correct+' '+(report.correct===1?'suma resuelta':'sumas resueltas'):'Volviste al salón. ¡La aventura continúa!');}
     });syncMusic();syncUI();
   }
@@ -372,6 +388,7 @@
     if(window.CharacterSelect.isOpen())window.CharacterSelect.close();
     if(window.TheaterRehearsal.isOpen())window.TheaterRehearsal.close();
     if(window.PacmanArcade.isOpen())window.PacmanArcade.close();
+    if(window.SaltosArcade?.isOpen())window.SaltosArcade.close();
     if(victoryDialog.open) victoryDialog.close();
     if(quizDialog.open) quizDialog.close();
     if(mapDialog.open) mapDialog.close();
@@ -415,7 +432,7 @@
       if(event.type==='romina-talk')openRomina();
       if(event.type==='criss-talk')openCrissDialogue();
       if(event.type==='playground-open')openPlayground(event.id);
-      if(event.type==='arcade')openPacman();
+      if(event.type==='arcade')openArcade();
       if(event.type==='theater-open')openTheater();
       if(['correct','try','kick'].includes(event.type))playTone(event.type==='correct'?'start':event.type);
       if(event.type==='trompo-open'){
@@ -608,8 +625,9 @@
     const playing=state.phase==='play'&&!state.quiz&&!mapOpen&&!schoolEditorOpen;
     const target=playing?G.nearby(state):null;
     setHidden($('interaction'),!target);
-    setText('interaction-label',target?.label||'');
-    setAttribute($('action-button'),'aria-label',target?.label||'Interactuar');
+    const actionLabel=target?.id==='arcade'?'Maquinita · Mario 1 y Pac-Man':target?.label;
+    setText('interaction-label',actionLabel||'');
+    setAttribute($('action-button'),'aria-label',actionLabel||'Interactuar');
     const day=state.dayMode==='auto'?'auto':String(state.schoolDay);
     if($('school-day').value!==day)$('school-day').value=day;
     setText('uniform-summary',uniformDescription());
@@ -977,7 +995,7 @@
   }
   function controllerInput(timestamp) {
     const controller=readController();
-    if(!controller){if(window.PlaygroundGames.isOpen())window.PlaygroundGames.pad({x:0,y:0});if(window.MissionActivities.isOpen())window.MissionActivities.pad({x:0,y:0});return {x:0,y:0,run:false};}
+    if(!controller){if(window.SaltosArcade?.isOpen())window.SaltosArcade.pad({});if(window.PlaygroundGames.isOpen())window.PlaygroundGames.pad({x:0,y:0});if(window.MissionActivities.isOpen())window.MissionActivities.pad({x:0,y:0});return {x:0,y:0,run:false};}
     const pressed=controller.pressed,{x,y}=controller;
     const edge=index=>!!pressed[index]&&!gamepadButtons[index];
     if(window.GuestPass?.isOpen()){
@@ -1001,6 +1019,10 @@
     if(window.PlaygroundGames.isOpen()){window.PlaygroundGames.pad({x,y,confirm:edge(0),pause:edge(9),back:edge(1)});gamepadButtons=pressed.slice();return {x:0,y:0,run:false};}
     if(window.TheaterRehearsal.isOpen()){
       window.TheaterRehearsal.pad({x,y,confirm:edge(0),pause:edge(9),back:edge(1),timestamp});
+      gamepadButtons=pressed.slice();return {x:0,y:0,run:false};
+    }
+    if(window.SaltosArcade?.isOpen()){
+      window.SaltosArcade.pad({x,y,confirm:edge(0),jump:!!pressed[0],pause:edge(9),back:edge(1),timestamp});
       gamepadButtons=pressed.slice();return {x:0,y:0,run:false};
     }
     if(window.PacmanArcade.isOpen()){
@@ -1056,6 +1078,7 @@
       else if(window.MissionActivities.isOpen())window.MissionActivities.tick(dt);
       else if(window.PlaygroundGames.isOpen())window.PlaygroundGames.tick(dt);
       else if(window.TheaterRehearsal.isOpen())window.TheaterRehearsal.tick();
+      else if(window.SaltosArcade?.isOpen())window.SaltosArcade.tick(dt);
       else if(window.PacmanArcade.isOpen())window.PacmanArcade.tick(dt);
       else if(!mapOpen&&!schoolEditorOpen&&!trompoPaused)G.tick(state,dt,{...inputVector(controller),sharedWorld});
     }
@@ -1125,6 +1148,7 @@
   $('restart-button').addEventListener('click',restart);
   $('sound-button').addEventListener('click',()=>setSound(!soundOn));
   $('map-sound').addEventListener('click',()=>setSound(!soundOn));
+  $('map-arcade').addEventListener('click',()=>openArcade());
   $('map-run').addEventListener('click',()=>{
     keyboardRun=!keyboardRun;$('map-run').setAttribute('aria-pressed',String(keyboardRun));
     $('map-run').textContent=keyboardRun?'Paso: correr':'Paso: caminar';
@@ -1144,6 +1168,7 @@
     if(window.MissionActivities.isOpen()){if(window.MissionActivities.key(event))event.preventDefault();return;}
     if(window.PlaygroundGames.isOpen()){if(window.PlaygroundGames.key(event))event.preventDefault();return;}
     if(window.TheaterRehearsal.isOpen()){if(window.TheaterRehearsal.key(event))event.preventDefault();return;}
+    if(window.SaltosArcade?.isOpen()){if(window.SaltosArcade.key(event))event.preventDefault();return;}
     if(window.PacmanArcade.isOpen()){if(window.PacmanArcade.key(event))event.preventDefault();return;}
     const key=event.key.toLowerCase();
     if(schoolEditorOpen){
@@ -1192,6 +1217,7 @@
   });
   window.addEventListener('keyup',event=>{
     const key=event.key.toLowerCase();held.delete(key);
+    if(window.SaltosArcade?.isOpen())window.SaltosArcade.release(key);
     if(key===' '&&!keyboard.isEditing(event))event.preventDefault();
   });
   window.addEventListener('school-controls-visibility',settingsVisibility);
@@ -1208,9 +1234,9 @@
     if(event.gamepad){gamepadSamples.delete(gamepadKey(event.gamepad));if(event.gamepad.index===gamepadIndex){resetController();clearInput();}}
     readController();
   });
-  window.addEventListener('blur',()=>{windowActive=false;clearInput();gamepadButtons=[];menuDirection=0;window.PacmanArcade.suspend();window.TheaterRehearsal.suspend();window.PlaygroundGames.suspend();window.MissionActivities.suspend();window.RominaHideSeek.suspend();saveProgress();music.setPaused(true);});
+  window.addEventListener('blur',()=>{windowActive=false;clearInput();gamepadButtons=[];menuDirection=0;window.SaltosArcade?.suspend();window.PacmanArcade.suspend();window.TheaterRehearsal.suspend();window.PlaygroundGames.suspend();window.MissionActivities.suspend();window.RominaHideSeek.suspend();saveProgress();music.setPaused(true);});
   window.addEventListener('focus',()=>{windowActive=true;lastTime=0;resumeWorldMusic();});
-  document.addEventListener('visibilitychange',()=>{clearInput();lastTime=0;if(document.hidden){window.PacmanArcade.suspend();window.TheaterRehearsal.suspend();window.PlaygroundGames.suspend();window.MissionActivities.suspend();window.RominaHideSeek.suspend();saveProgress();}G.refreshSchoolDay(state);syncUI();syncMusic();});
+  document.addEventListener('visibilitychange',()=>{clearInput();lastTime=0;if(document.hidden){window.SaltosArcade?.suspend();window.PacmanArcade.suspend();window.TheaterRehearsal.suspend();window.PlaygroundGames.suspend();window.MissionActivities.suspend();window.RominaHideSeek.suspend();saveProgress();}G.refreshSchoolDay(state);syncUI();syncMusic();});
   window.addEventListener('pagehide',()=>{saveProgress();clearInput();window.TheaterRehearsal.destroy();music.destroy();cancelAnimationFrame(animationHandle);},{once:true});
   window.addEventListener('resize',resize);
   canvas.addEventListener('contextrestored',resize);
@@ -1324,7 +1350,7 @@
     },
     onLeft(pagehide){
       // Finish activity-specific cleanup while the outgoing profile still owns its record store.
-      for(const module of [window.RominaHideSeek,window.CharacterSelect,window.MissionActivities,window.PlaygroundGames,window.TheaterRehearsal,window.PacmanArcade,window.SchoolEditor,window.SchoolControls,window.SchoolWeather]){
+      for(const module of [window.RominaHideSeek,window.CharacterSelect,window.MissionActivities,window.PlaygroundGames,window.TheaterRehearsal,window.PacmanArcade,window.SaltosArcade,window.SchoolEditor,window.SchoolControls,window.SchoolWeather]){
         if(module?.isOpen?.())module.close?.();
       }
       for(const popup of [welcomeDialog,trompoDialog,quizDialog,victoryDialog,uniformDialog,crissDialog,mapDialog]){

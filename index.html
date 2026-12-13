@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es" data-version="v26-447006a03e2bd8e0">
+<html lang="es" data-version="v26-f9165e077e2012c3">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
@@ -21,7 +21,8 @@
   <link id="ritmo-responsive-style" rel="stylesheet" href="ritmo-responsive.css?v=0de5a51c3db6f67f3fbc">
   <link id="misiones-responsive-style" rel="stylesheet" href="misiones-responsive.css?v=3aa13f0c3ce113a44aa4">
   <link id="menus-responsive-style" rel="stylesheet" href="menus-responsive.css?v=2ab671dad703cb0c37df">
-  <script defer src="bootstrap.js?v=v26-447006a03e2bd8e0"></script>
+  <link id="saltos-style" rel="stylesheet" href="saltos.css?v=a40da0f2cfc64c5cfff0">
+  <script defer src="bootstrap.js?v=v26-f9165e077e2012c3"></script>
 </head>
 <body>
   <main id="game-shell" aria-label="Aventura en la escuela Los Insurgentes">
@@ -169,6 +170,7 @@
     <dialog id="map-dialog" aria-labelledby="map-title">
       <div class="dialog-top"><h2 id="map-title">Pausa · Tu escuela</h2><button id="close-map" class="uniform-button" type="button" aria-label="Volver al juego">Volver al juego</button></div>
       <p class="menu-keyboard-help">Flechas · Elegir &nbsp; Enter / A · Confirmar &nbsp; E / START o Espacio / B · Volver</p>
+      <button class="uniform-button" type="button" id="map-arcade">★ Maquinita · Mario 1 y Pac-Man</button>
       <div class="map-layout">
         <div class="map-image-wrap"><img id="overview-image" alt="Plano de Los Insurgentes: salones al norte; teatro al oeste del patio y sala de usos múltiples al este con el mural unido. La plazuela de la fuente tiene cercas fijas y una reja con puerta central al patio; entrada azul al sureste y portón Bicentenario al suroeste."><span id="map-player" aria-label="Tu posición"></span><span class="map-pin pin-fountain">1</span><span class="map-pin pin-room">2</span><span class="map-pin pin-field">3</span><span id="map-emilio-pin" class="map-pin" title="Salón del maestro Emilio">6B</span></div>
         <div class="map-guide"><p>Consigue una estrella en cada lugar. Puedes hacerlo en el orden que prefieras.</p><ol><li><b>La fuente</b><span>Resuelve dos sumas.</span></li><li><b id="map-classroom-name">Salón 3.º A</b><span>Entra por la puerta azul y lee en el pizarrón.</span></li><li><b>La cancha</b><span>Descubre números y patea el balón con Enter o A.</span></li></ol><p><b>Salón del maestro Emilio.</b> Busca la puerta de 6.º B. Su pizarrón y el cartel de la explanada muestran los puntos ganados en el juego. Los puntos de alumnos van a su grupo. Con pase de invitado, cada premio se sortea entre 3.º A y 6.º B a partes iguales.</p><p id="map-group-scores" aria-live="polite"></p>
@@ -178,6 +180,7 @@
             <p><b>+10</b> por cada respuesta correcta en la fuente, el salón y la cancha.</p>
             <p><b>+5</b> por cada gol o atajada en los duelos, salto de cuerda, residuo bien separado, compañero encontrado, respuesta de misión o zona nueva bien pintada.</p>
             <p><b>+80 extra</b> cada vez que superes uno de los 12 retos.</p>
+            <p><b>Mario 1</b> · +10 por cada suma correcta y +5 por cada 25 monedas. Los puntos del nivel se cuentan aparte.</p>
             <p><b>Laberinto</b> · +5 por cada 25 bolitas y +10 por cada suma resuelta en la partida.</p>
             <p><b>Teatro</b> · +5 por cada 10 flechas acertadas. Al terminar la canción, ganas un solo bono de +10, +20 o +30 al alcanzar 50 %, 75 % o 90 % de precisión.</p>
             <p>El récord del laberinto y el del teatro se muestran por separado. El cartel suma estos premios.</p>
@@ -206,8 +209,68 @@
         </section>
       </div>
     </dialog>
+    <dialog id="arcade-dialog" aria-labelledby="arcade-title">
+      <header><span>★ &nbsp; LA MAQUINITA &nbsp; ★</span><h2 id="arcade-title">Elige tu juego</h2></header>
+      <div class="arcade-options">
+        <button id="arcade-mario" type="button">
+          <canvas id="mario-cover" width="256" height="132" aria-hidden="true"></canvas>
+          <span><strong>Mario 1</strong><small>Corre, salta y suma</small></span>
+        </button>
+        <button id="arcade-pacman" type="button">
+          <canvas id="pac-cover" width="256" height="132" aria-hidden="true"></canvas>
+          <span><strong>Pac-Man</strong><small>Atrapa la respuesta</small></span>
+        </button>
+      </div>
+      <p id="arcade-notice" role="status">Flechas para elegir · Enter o A para jugar</p>
+      <button type="button" id="arcade-exit">Volver a la escuela</button>
+    </dialog>
+    <dialog id="saltos-dialog" aria-label="Mario 1 educativo">
+      <header class="sal-top">
+        <button id="saltos-back" type="button" aria-label="Volver a elegir juego">‹ Juegos</button>
+        <div class="sal-score"><b id="sal-level">1-1</b><span id="sal-lives" aria-label="Vidas"></span><span id="sal-coins"></span><strong id="sal-points"></strong></div>
+        <button id="saltos-pause" type="button" aria-label="Pausa"></button>
+      </header>
+      <div class="sal-route">
+        <div><strong id="sal-stage-name"></strong><span id="sal-sums"></span></div>
+        <div id="sal-stages" aria-hidden="true"><i>1-1</i><i>1-2</i><i>1-3</i><i>1-4</i></div>
+      </div>
+      <div class="sal-board" id="sal-board">
+        <canvas id="saltos-canvas" tabindex="0" width="480" height="270" aria-label="Mario. Muévete con las flechas. Usa Enter, espacio o arriba para saltar."></canvas>
+        <div id="sal-powers" aria-live="off" hidden></div>
+      </div>
+      <div id="sal-prizes"><span>Poderes sorpresa</span><canvas id="sal-collection" width="218" height="32" aria-label="Champiñón, flor de fuego, Yoshi, estrella, ala, imán y vida extra"></canvas></div>
+      <section id="sal-panel" aria-labelledby="sal-heading">
+        <div class="sal-intro">
+          <h2 id="sal-heading">Mario 1</h2>
+          <p id="sal-copy"></p>
+          <p id="sal-extra"></p>
+        </div>
+        <div class="sal-actions">
+          <button type="button" id="saltos-start">Jugar</button>
+          <button type="button" id="sal-reset" hidden>Desde 1-1</button>
+        </div>
+      </section>
+      <div id="sal-pad" hidden>
+        <div class="sal-walk">
+          <button id="saltos-left" type="button" aria-label="Correr a la izquierda" data-sal-key="left"></button>
+          <button id="saltos-right" type="button" aria-label="Correr a la derecha" data-sal-key="right"></button>
+        </div>
+        <div class="sal-lesson">
+          <p id="sal-tip" role="status">Mantén la flecha para correr</p>
+          <div id="sal-quiz" hidden>
+            <div><b id="sal-math" aria-live="polite"></b><span id="sal-countdown"></span></div>
+            <div id="sal-answers">
+              <button type="button" data-saltos-answer="0"></button>
+              <button type="button" data-saltos-answer="1"></button>
+              <button type="button" data-saltos-answer="2"></button>
+            </div>
+          </div>
+        </div>
+        <button id="saltos-jump" type="button" data-sal-key="jump">Saltar</button>
+      </div>
+    </dialog>
     <dialog id="pacman-dialog" aria-labelledby="pacman-title">
-      <header class="pac-header"><div><p id="pacman-player" class="pac-player"></p><h2 id="pacman-title">PAC-MAN <span>EDUCATIVO</span></h2></div><div class="pac-top-buttons"><button id="pacman-pause" type="button">Pausa</button><button id="pacman-close" type="button" aria-label="Volver al salón">✕ Salón</button></div></header>
+      <header class="pac-header"><div><p id="pacman-player" class="pac-player"></p><h2 id="pacman-title">PAC-MAN <span>EDUCATIVO</span></h2></div><div class="pac-top-buttons"><button id="pacman-pause" type="button">Pausa</button><button id="pacman-close" type="button" aria-label="Volver a elegir juego">‹ Juegos</button></div></header>
       <div class="pac-stats"><div><small>PUNTOS</small><strong id="pacman-score">0</strong></div><div><small>RÉCORD</small><strong id="pacman-record">0</strong></div><div><small>NIVEL</small><strong id="pacman-level">1</strong></div><div><small>VIDAS</small><strong id="pacman-lives" aria-label="Vidas restantes">♥♥♥</strong></div></div>
       <div class="pac-lesson"><p id="pacman-operation">Busca una bolita grande</p><span id="pacman-power">SIN PODER</span><div id="pacman-answers" class="pac-answers" aria-label="Respuestas en los fantasmas" hidden><span id="pacman-answer-0"></span><span id="pacman-answer-1"></span><span id="pacman-answer-2"></span><span id="pacman-answer-3"></span></div></div>
       <div class="pac-board"><canvas id="pacman-canvas" tabindex="0" width="420" height="460" aria-label="Laberinto de Pac-Man. Flechas para moverte, Enter para jugar, E para pausar y espacio para volver al salón. Come una bolita grande y alcanza al fantasma que lleva la respuesta correcta."></canvas>
@@ -230,7 +293,7 @@
         </div>
       </div>
       <p id="pacman-message" class="pac-message" role="status" aria-live="polite"></p>
-      <footer class="pac-footer"><div class="pac-dpad" aria-label="Movimiento de Pac-Man"><button type="button" data-pac-direction="up" aria-label="Pac-Man hacia arriba">▲</button><button type="button" data-pac-direction="left" aria-label="Pac-Man hacia la izquierda">◀︎</button><span></span><button type="button" data-pac-direction="right" aria-label="Pac-Man hacia la derecha">▶︎</button><button type="button" data-pac-direction="down" aria-label="Pac-Man hacia abajo">▼</button></div><p>Flechas · Mover o elegir<br>Enter / A · Jugar o confirmar<br>En el menú: ← → cambia las sumas<br>E / START · Pausa &nbsp; Espacio / B · Salón</p></footer>
+      <footer class="pac-footer"><div class="pac-dpad" aria-label="Movimiento de Pac-Man"><button type="button" data-pac-direction="up" aria-label="Pac-Man hacia arriba">▲</button><button type="button" data-pac-direction="left" aria-label="Pac-Man hacia la izquierda">◀︎</button><span></span><button type="button" data-pac-direction="right" aria-label="Pac-Man hacia la derecha">▶︎</button><button type="button" data-pac-direction="down" aria-label="Pac-Man hacia abajo">▼</button></div><p>Flechas · Mover o elegir<br>Enter / A · Jugar o confirmar<br>En el menú: ← → cambia las sumas<br>E / START · Pausa &nbsp; Espacio / B · Juegos</p></footer>
     </dialog>
     <dialog id="school-editor" aria-labelledby="school-editor-title">
       <div class="school-editor-heading"><div><p class="eyebrow">TU ESCUELA, A TU MANERA</p><h2 id="school-editor-title">Editar escuela</h2></div><button id="school-editor-close" class="close-button" type="button" aria-label="Cerrar editor de la escuela">✕</button></div>
