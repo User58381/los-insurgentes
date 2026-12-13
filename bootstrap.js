@@ -219,8 +219,8 @@
     window.SchoolAssets = {url, version: current.version, release: current.release, refresh};
     document.getElementById('game-style').href = url('style.css');
     window.INSURGENTES_SALA_URL ??= 'https://sala-los-insurgentes.mariposasamarillasmauriciobab1.workers.dev/api/sala';
-    for(const name of ['weather','controls','hide-seek','sala-online'])document.getElementById(name+'-style').href=url(name+'.css');
-    const scripts = ['engine.js','weather.js','characters.js','adventure-save.js','cloud-save.js','update-runtime.js','audio.js','school-settings.js','keyboard.js','controls-ui.js','character-ui.js','playground-engine.js','playground-ui.js','missions-engine.js','missions-ui.js','pacman-engine.js','pacman-ui.js','theater-song.js','theater-engine.js','theater-ui.js','hide-seek-engine.js','hide-seek-ui.js','recordar-id.js','sala-online.js','juego-puntos.js','mundo-online.js','game.js','school-editor.js'];
+    for(const name of ['weather','controls','hide-seek','sala-online','pase-invitado','ruleta'])document.getElementById(name+'-style').href=url(name+'.css');
+    const scripts = ['engine.js','weather.js','characters.js','adventure-save.js','cloud-save.js','update-runtime.js','audio.js','school-settings.js','keyboard.js','controls-ui.js','character-ui.js','playground-engine.js','playground-ui.js','missions-engine.js','missions-ui.js','pacman-engine.js','pacman-ui.js','theater-song.js','theater-engine.js','theater-ui.js','hide-seek-engine.js','hide-seek-ui.js','recordar-id.js','pase-invitado.js','ruleta.js','sala-online.js','juego-puntos.js','mundo-online.js','game.js','school-editor.js'];
     // Discover downloads together, execute strictly in dependency order.
     if (online && document.createElement('link').relList?.supports?.('preload')) {
       for (const path of scripts) {

@@ -15,7 +15,7 @@
     }
     return false;
   }
-  let profile, timer, sending = false, retryDelay = 1000, database;
+  let profile, guest=false, timer, sending = false, retryDelay = 1000, database;
   const table = 'pending';
   function openDatabase() {
     if (!database) {
@@ -58,7 +58,7 @@
         try {
           await window.SchoolSala.submitScore(item.key, item.eventId);
           // The active profile may have changed while the request was in flight.
-          if (milestones.test(item.key)) {
+          if ((!item.guest || item.profile===profile) && milestones.test(item.key)) {
             if (!confirmed.has(item.profile)) confirmed.set(item.profile, new Set());
             confirmed.get(item.profile).add(item.key);
           }
@@ -71,7 +71,7 @@
         }
         pending.delete(item.eventId);
         // A failed delete is safe. On the next visit the same UUID is replayed.
-        await transact('readwrite', store => store.delete(item.eventId)).catch(() => {});
+        if (!item.guest) await transact('readwrite', store => store.delete(item.eventId)).catch(() => {});
         retryDelay = 1000;
       }
     } finally {
@@ -85,10 +85,10 @@
     // Leave an existing pending event intact, including its UUID and retry timer.
     if (milestones.test(key) && alreadyQueued(profile, key)) return;
     const item = {profile, key, eventId: crypto.randomUUID()};
-    const current = {...item, ready: false};
+    const current = {...item, guest, ready: false};
     pending.set(item.eventId, current);
     // If the browser blocks storage, the session still sends its events from memory.
-    await transact('readwrite', store => store.put(item)).catch(() => {});
+    if (!guest) await transact('readwrite', store => store.put(item)).catch(() => {});
     current.ready = true;
     schedule();
   }
@@ -99,6 +99,8 @@
     profile = event.detail.profileKey;
     const owner = profile;
     retryDelay = 1000;
+    guest = event.detail.role==='guest';
+    if (guest) return;
     const saved = await transact('readonly', store => store.index('profile').getAll(owner)).catch(() => []);
     if (profile !== owner) return;
     for (const item of saved) {
@@ -107,6 +109,11 @@
     schedule();
   });
   window.addEventListener('sala-left', () => {
+    if (guest) {
+      for (const [id,item] of pending) if (item.profile===profile) pending.delete(id);
+      confirmed.delete(profile);
+      guest=false;
+    }
     profile = null;
     clearTimeout(timer);
   });

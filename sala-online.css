@@ -309,3 +309,24 @@
   #saved-id-options button { padding-inline: 12px; }
   #start-button { font-size: 16px; letter-spacing: 1px; }
 }
+
+/* Leave both ways to enter visible, including on a short phone with a saved ID. */
+@media (max-height:520px) and (min-width:455px) {
+  #start-screen #guest-start, #start-screen #start-button {
+    display:inline-flex; vertical-align:middle; align-items:center; justify-content:center;
+    min-height:44px; margin:0 4px; padding:8px 12px; font-size:15px; letter-spacing:.3px;
+  }
+  #start-screen #saved-id-options:not([hidden]) { display:flex; margin:10px auto 0; }
+  #start-screen #saved-id-options button { padding-block:6px; min-height:38px; }
+  #start-screen .title-composition { padding-block:6px; }
+  #start-screen .title-composition:has(#saved-id-options:not([hidden])) #load-status { display:none; }
+  #start-screen .adventure-title { display:block; width:fit-content; margin:4px auto 12px; }
+  #start-screen .title-stars { display:none; }
+  #start-screen #start-title { font-size:clamp(38px,14dvh,62px); }
+}
+#guest-info { border-color:#edbc54; background:#fff3cc; }
+#guest-info p { margin:8px 0 0; line-height:1.45; }
+
+@media (max-height:480px) and (max-width:470px) {
+  #start-screen #start-title { font-size:clamp(42px,14.4vw,65px); }
+}

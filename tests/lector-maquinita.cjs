@@ -133,3 +133,33 @@ test('borrar y cancelar invalidan el envío anterior sin interferir en la siguie
   assert.deepEqual(l.leidos, [B]);
   assert.equal(l.errores(), 0);
 });
+
+test('el lector distingue un pase de invitado de una tarjeta de alumno y entrega solo el último QR completo', () => {
+  const l = preparar(), pase = 'INV-001ABCD9';
+  l.escribir(A + '\r' + pase.toLowerCase() + '\t');
+  l.avanzar(250);
+  l.escribir(pase + B + '\n');
+  l.avanzar(250);
+  l.escribir(pase);
+  l.borrar();
+  l.terminar();
+  l.avanzar(500);
+  l.escribir('f');
+  l.avanzar(250);
+  l.escribir(pase);
+  l.avanzar(900);
+  assert.deepEqual(l.leidos, [pase, B, 'INV-001ABCDF', pase]);
+  assert.equal(l.errores(), 0);
+});
+
+test('se rechazan pases incompletos, sin guion, alterados o demasiado largos', () => {
+  const l = preparar();
+  for (const texto of ['IN', 'INV', 'INV-', 'INV-ABCDEF0', 'INVABCDEF12', 'INV-ABCDEF0Z', 'INV-ABCDEF0123']) {
+    l.escribir(texto);
+    l.terminar();
+    l.avanzar(4000);
+  }
+  assert.deepEqual(l.leidos, []);
+  assert.equal(l.errores(), 7);
+  assert.ok(l.largos.every(n => n <= 13));
+});

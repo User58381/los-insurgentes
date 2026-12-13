@@ -8,9 +8,11 @@
   <meta name="referrer" content="no-referrer">
   <title>Maquinita · Los Insurgentes</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230c3840'/%3E%3Cpath d='M32 10l6 14 15 2-11 10 3 16-13-8-13 8 3-16-11-10 15-2z' fill='%23ffd168'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="maquinita.css?v=6386bc5d2accb2ef9b56">
-  <script defer src="lector-maquinita.js?v=8b949a6123df6280e635"></script>
-  <script defer src="maquinita.js?v=4bdc84f527d3355a0531"></script>
+  <link rel="stylesheet" href="maquinita.css?v=e5c16df085a8102ace06">
+  <link rel="stylesheet" href="pase-invitado.css?v=81b37e1bc07d9ff4277f">
+  <script defer src="lector-maquinita.js?v=5148de762a18f2272409"></script>
+  <script defer src="pase-invitado.js?v=158306debc2ce1198762"></script>
+  <script defer src="maquinita.js?v=cb6873ac01c522c243cf"></script>
 </head>
 <body data-estado="cargando">
   <svg aria-hidden="true" width="0" height="0" style="position:absolute">
@@ -47,6 +49,7 @@
         <div class="turno"><svg aria-hidden="true"><use href="#tiempo"/></svg><strong>3 min</strong><span>POR TURNO</span></div>
       </div>
       <p id="pie">Continúa la misma partida que juegas en casa.</p>
+      <button type="button" class="guest-launch" id="guest-button" aria-haspopup="dialog" hidden>Jugar como invitado</button>
       <button type="button" id="reintentar" hidden>Volver a cargar</button>
       <noscript>Activa JavaScript para usar el lector.</noscript>
     </section>

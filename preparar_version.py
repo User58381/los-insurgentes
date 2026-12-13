@@ -26,7 +26,7 @@ for path in sorted(ROOT.rglob('*')):
     if path.suffix.lower() not in ('.js','.css','.png','.jpg','.webp','.svg','.mp3','.ogg','.wav','.m4a','.html'):continue
     assets[relative]=hashlib.sha256(path.read_bytes()).hexdigest()[:20]
 cabinet=ROOT/'maquinita.html'
-cabinet_html=re.sub(r'(?:maquinita\.css|maquinita\.js|lector-maquinita\.js|assets/escuela-intro\.png)\?v=[A-Za-z0-9._-]+',
+cabinet_html=re.sub(r'(?:pase-invitado\.(?:js|css)|maquinita\.css|maquinita\.js|lector-maquinita\.js|assets/escuela-intro\.png)\?v=[A-Za-z0-9._-]+',
     lambda m: m.group().split('?')[0]+'?v='+assets[m.group().split('?')[0]],cabinet.read_text(encoding='utf-8'))
 assets[cabinet.name]=hashlib.sha256(cabinet_html.encode()).hexdigest()[:20]
 source=json.dumps(assets,sort_keys=True)+normalized

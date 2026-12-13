@@ -2,6 +2,7 @@
   'use strict';
   const $=id=>document.getElementById(id);
   const frame=$('juego'), body=document.body, screenButton=$('pantalla');
+  const guestButton=$('guest-button'), pass=window.GuestPass;
   const duration=180000;
   const state=()=>body.dataset.estado;
   const clock=new Intl.DateTimeFormat('es-MX',{hour:'2-digit',minute:'2-digit',hour12:true});
@@ -20,12 +21,13 @@
   function show(mode,text){
     const playing=mode==='jugando';
     body.dataset.estado=mode;
-    frame.dataset.turno=['jugando','validando','cerrando'].includes(mode)?'activo':'libre';
+    frame.dataset.turno=['invitado','jugando','validando','cerrando'].includes(mode)?'activo':'libre';
     frame.inert=!playing;
     frame.setAttribute('aria-hidden',String(!playing));
     $('espera').hidden=playing;
     $('partida').hidden=!playing;
     $('reintentar').hidden=true;
+    guestButton.hidden=mode!=='listo' || !pass || typeof game?.enterGuest!=='function';
     if(text)status(text);
   }
   function hint(){
@@ -137,21 +139,65 @@
     stop();
     try{game.leaveCabinet();}finally{if(!closing)load();}
   }
-  async function read(id){
-    if(state()!=='listo')return;
+  // The pin stays in the dialog. The turn starts only after choosing an avatar
+  // and a successful join, just as a pupil's turn starts after validation.
+  let guestTimer;
+  function guestActivity(){
+    clearTimeout(guestTimer);
+    if(state()==='invitado')guestTimer=setTimeout(()=>pass.close(),60000);
+  }
+  function guest(code=''){
+    if(state()!=='listo'||!available()||guestButton.hidden)return;
+    scanner.limpiar();unlock();
+    show('invitado','Elige tu personaje');
+    guestActivity();
+    pass.open({code,
+      submit:(id,avatar)=>read(id,avatar),
+      close(){
+        clearTimeout(guestTimer);
+        if(state()==='jugando')focusGame();
+        else if(state()==='invitado')idle();
+        else if(state()==='validando'){
+          ++attempt;
+          game?.leaveCabinet();
+          if(state()==='validando')idle();
+        }
+      }
+    });
+  }
+  guestButton.onclick=()=>guest();
+  window.addEventListener('pointerdown',guestActivity,true);
+  window.addEventListener('input',guestActivity,true);
+  async function read(id,avatar){
+    const visiting=avatar!==undefined;
+    if(state()!==(visiting?'invitado':'listo'))return;
     if(!available()){load();return;}
     if(document.hidden){idle();return;}
-    if(!navigator.onLine){status('Sin conexión. Vuelve a escanear cuando haya internet.',true);return;}
+    if(!visiting && id.startsWith('INV-')){
+      if(guestButton.hidden){status('Actualiza la maquinita para usar invitados.',true);return;}
+      return guest(id);
+    }
+    if(!navigator.onLine){
+      if(visiting)return 'Sin conexión. Revisa internet y vuelve a intentar.';
+      status('Sin conexión. Vuelve a escanear cuando haya internet.',true);return;
+    }
     const seq=++attempt;
-    show('validando','Validando tu tarjeta…');
+    show('validando',visiting?'Validando tu pase…':'Validando tu tarjeta…');
+    clearTimeout(guestTimer);
     const target=game;
+    function failed(message){
+      beep([293,220]);
+      if(!visiting){idle(message);return;}
+      show('invitado','Elige tu personaje');
+      guestActivity();
+      return message;
+    }
     try {
-      const error=await target.enterCabinet(id);
+      const error=visiting?await target.enterGuest(id,avatar):await target.enterCabinet(id);
       if(attempt!==seq || target!==game)return;
       if(document.hidden && target.authenticated()){target.leaveCabinet();return;}
       if(error || !target.authenticated()){
-        idle(error || 'Vuelve a escanear tu tarjeta.');
-        beep([293,220]);return;
+        return failed(error || (visiting?'Revisa tu pase.':'Vuelve a escanear tu tarjeta.'));
       }
       // Start only after validation and automatic welcome, never at first scan.
       joinedAt=Date.now();joinedMono=performance.now();lastSecond=0;
@@ -162,7 +208,7 @@
     }catch{
       if(attempt!==seq)return;
       if(target.authenticated())target.leaveCabinet();
-      else idle('No pudimos entrar. Escanea de nuevo.');
+      else return failed('No pudimos entrar. Vuelve a intentar.');
     }
   }
   const scanner=window.LectorMaquinita.crear({
@@ -177,6 +223,7 @@
   });
   function consume(e){e.preventDefault();e.stopImmediatePropagation();}
   function onKey(e){
+    if(pass?.isOpen()){guestActivity();return;}
     const key=e.key, end=key==='Enter'||key==='Tab'||e.code==='NumpadEnter';
     if(e.altKey || e.metaKey || e.ctrlKey || key==='F11')return;
     if(state()==='jugando'){
@@ -205,7 +252,7 @@
     scanner.escribir(key);
   }
   function paste(e){
-    if(state()!=='listo')return;
+    if(pass?.isOpen() || state()!=='listo')return;
     consume(e);unlock();scanner.escribir(e.clipboardData?.getData('text/plain')||'');
   }
   window.addEventListener('keydown',onKey,true);
@@ -214,6 +261,7 @@
   window.addEventListener('online',()=>{if(state()==='listo'&&!readLength)status(readyText);});
   window.addEventListener('offline',()=>{if(state()==='listo')status('Sin conexión a internet');});
   document.addEventListener('visibilitychange',()=>{
+    if(document.hidden && state()==='invitado')pass.close();
     if(document.hidden && state()==='listo')scanner.limpiar();
     if(!document.hidden){tick();focusGame();}
   });
@@ -225,6 +273,7 @@
     game=null;closing=false;
     clearInterval(timer);clearInterval(readyTimer);clearTimeout(durationTimer);
     scanner.limpiar();hint();show('cargando','Preparando la escuela…');
+    pass?.close();
     frame.src='index.html?maquinita=1';
     waitForGame();
   }
@@ -250,6 +299,7 @@
     ++attempt;
     clearInterval(timer);clearTimeout(durationTimer);
     game=null;scanner.limpiar();hint();show('cargando','Preparando la escuela…');
+    pass?.close();
     w.addEventListener('maquinita-fin',onClosed);
     w.addEventListener('keydown',onKey,true);
     w.addEventListener('paste',paste,true);

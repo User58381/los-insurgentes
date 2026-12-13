@@ -4,8 +4,8 @@
   // A same-origin cabinet hosts this very game. A query string alone never
   // enables a second kind of login, and no credential crosses a frame URL.
   const cabinet = window.frameElement?.dataset?.maquinita === 'escolar';
-  const groups = {'3A': '3.º A', '6B': '6.º B'};
-  const groupLabel = (name, group) => name + ' · ' + groups[group];
+  const groups = {'3A': '3.º A', '6B': '6.º B', G: 'Invitado'};
+  const groupLabel = (name, group) => group === 'G' ? name : name + ' · ' + groups[group];
   const rooms = {outside: 'Patio', classroom: 'Salón de 3.º A', classroom6b: 'Salón de 6.º B'};
   const directions = ['down', 'left', 'right', 'up'];
   const pollMs = 900;
@@ -167,6 +167,7 @@
        (profile.group === '6B' && profile.characterId === 'emilio'));
   }
   function isTeacher() { return teacherProfile(session); }
+  function isGuest() { return session?.role === 'guest' && session.group === 'G'; }
   function showEditorAccess() {
     const tools=document.getElementById('teacher-tools'), button=document.getElementById('teacher-edit');
     const allowed=isTeacher();
@@ -256,7 +257,7 @@
     if (!value) return;
     let changed = false;
     const normalized = {};
-    for (const key of Object.keys(groups)) {
+    for (const key of ['3A','6B']) {
       if (dates) {
         const date = Number.isFinite(dates[key]) ? dates[key] : null;
         if (date !== updatedAt[key]) changed = true;
@@ -291,7 +292,10 @@
     if (isTeacher()) return {added:0, personalPoints:0};
     try {
       const result = await post({action: 'score', token: owner.token, key, eventId});
-      if (session === owner) applyScore(result);
+      if (session === owner) {
+        applyScore(result);
+        if (isGuest() && result.spin) window.SchoolRoulette?.show(result.spin);
+      }
       return result;
     } catch (error) {
       if (session === owner && (error.status === 401 || error.code === 'expired')) expire();
@@ -318,7 +322,7 @@
     for (const item of Array.isArray(list) ? list : []) {
       if (!item || typeof item.playerId !== 'string' || !Object.hasOwn(groups, item.group)) continue;
       next.set(item.playerId, {playerId: item.playerId, characterId:item.characterId, name: displayName(item), group: item.group,
-        role: teacherProfile(item) ? 'teacher' : 'student',
+        role: teacherProfile(item) ? 'teacher' : item.group==='G' ? 'guest' : 'student',
         room: Object.hasOwn(rooms, item.room) ? item.room : null, joinedAt: item.joinedAt || 0});
     }
     const newcomers = [];
@@ -369,7 +373,7 @@
 
   async function flushCloud(keepalive=false) {
     const owner=session;
-    if(!owner)return;
+    if(!owner || isGuest())return;
     const save=window.SchoolCloud?.packet(true,hooks.position());
     if(!save)return;
     if(owner.flushing===save)return;
@@ -405,9 +409,10 @@
     if (signedIn) {
       window.dispatchEvent(new CustomEvent('sala-left'));
       window.SchoolWorld?.reset?.();
+      window.SchoolRoulette?.reset();
       hooks.onLeft(pagehide);
       // onLeft closes activities and captures their last records before departure.
-      const finalSave=window.SchoolCloud?.packet(true);
+      const finalSave=signedIn.role==='guest'?null:window.SchoolCloud?.packet(true);
       if(cabinet && !pagehide) {
         // One request finishes the turn and commits the last snapshot. Do
         // not let a late acknowledgement touch the next student's profile.
@@ -497,8 +502,8 @@
   function updateCredentialForm() {
     if(!ui.remember)return;
     const teacherInput=/^DOC/i.test(ui.id.value.trim());
-    ui.remember.disabled=teacherInput;
-    if(teacherInput)ui.remember.checked=false;
+    ui.remember.disabled=teacherInput || /^INV/i.test(ui.id.value.trim());
+    if(ui.remember.disabled)ui.remember.checked=false;
     if(ui.teacherNote)ui.teacherNote.hidden=!teacherInput;
     ui.form.dataset.privateId=teacherInput?'true':'false';
     return teacherInput;
@@ -509,6 +514,12 @@
     if (cabinet || joining || resuming || session || !endpoint() || !ui.form.reportValidity()) return;
     const id = ui.id.value.trim();
     if (!id) { ui.id.focus(); return; }
+    if (/^INV-?[0-9A-F]{8}$/i.test(id) && window.GuestPass) {
+      ui.id.value='';
+      dialog.close();
+      window.GuestPass.open({code:id,submit:enterGuest,close:hooks.onModalChange});
+      return;
+    }
     const privateId=updateCredentialForm();
     if(privateId)ui.id.value='';
     return enter({action:'join',studentId:id},privateId?'private':ui.remember?.checked?'remember':'manual');
@@ -534,12 +545,14 @@
       const sent = performance.now();
       const data = await post(request);
       if (attempt !== joinAttempt) { release(data.token); return; }
-      if (!data.token || !data.playerId || !/^[a-f0-9]{64}$/i.test(data.profileKey) || !Object.hasOwn(groups, data.group)) {
+      const guest = data.role === 'guest' && data.group === 'G';
+      if ((guest !== (data.group === 'G')) || (!restoring && guest !== (source === 'guest')) ||
+          !data.token || !data.playerId || !/^[a-f0-9]{64}$/i.test(data.profileKey) || !Object.hasOwn(groups, data.group)) {
         release(data.token); throw new Error();
       }
-      setClassmates(data.classmates);
+      setClassmates(guest ? [] : data.classmates);
       session = {token:data.token, playerId:data.playerId, name:displayName(data), group:data.group,
-        characterId:data.characterId, live:data.transport==='ws', role:teacherProfile(data)?'teacher':'student'};
+        characterId:data.characterId, live:data.transport==='ws', role:guest?'guest':teacherProfile(data)?'teacher':'student'};
       showEditorAccess();
       applyOnline(data.online, false);
       ui.id.value = '';
@@ -547,14 +560,14 @@
       applyScore(data);
       lastResponse = Date.now();
       if (dialog.open) dialog.close();
-      window.SchoolCloud?.begin(data.profileKey,data.cloud,personal);
+      if (!guest) window.SchoolCloud?.begin(data.profileKey,data.cloud,personal);
       window.dispatchEvent(new CustomEvent('sala-joined', {detail: {profileKey: data.profileKey, group: data.group, role:session.role, personalPoints: personal}}));
       hooks.onJoined(data.profileKey, restoring, {
         displayName: session.name, group: session.group, groupLabel: groups[session.group],
-        characterId: data.characterId, avatar: data.avatar, ...(isTeacher()?{role: 'teacher'}:{})
+        characterId: data.characterId, avatar: data.avatar, ...(guest?{role:'guest'}:isTeacher()?{role: 'teacher'}:{})
       });
       if (data.world) window.SchoolWorld?.receive?.(data.world, session.playerId, sent);
-      if(!isTeacher() && (source==='remember' || source==='manual')) {
+      if(!guest && !isTeacher() && (source==='remember' || source==='manual')) {
         void remembered?.accept(request.studentId,source==='remember').then(ok=>{
           if(!ok && session?.playerId===data.playerId)hooks.notify('Revisa el acceso guardado al salir del juego.');
         });
@@ -569,7 +582,7 @@
           ? 'Tu sesión terminó. Entra de nuevo con tu ID.'
           : 'No pudimos recuperar la sesión. Revisa tu conexión y entra con tu ID.';
       } else if (error.status === 429 || error.code === 'rate_limited') connectionText = 'Espera un momento antes de volver a intentar.';
-      else if ([400, 401, 403].includes(error.status) || error.code === 'invalid_id') connectionText = source==='private'?'Revisa tu ID docente y vuelve a intentar.':'Revisa tu ID de Aula Digital QR y vuelve a intentar.';
+      else if ([400, 401, 403].includes(error.status) || error.code === 'invalid_id') connectionText = source==='guest'?'Revisa tu pase de invitado y vuelve a intentar.':source==='private'?'Revisa tu ID docente y vuelve a intentar.':'Revisa tu ID de Aula Digital QR y vuelve a intentar.';
       else connectionText = 'No pudimos conectar con la sala. Revisa tu conexión y vuelve a intentar.';
     } finally {
       if (attempt === joinAttempt) {
@@ -629,7 +642,7 @@
     if (requestInFlight || !session || document.hidden) return;
     requestInFlight = true;
     const current = session, greeting = greetingQueued;
-    const save=window.SchoolCloud?.packet();
+    const save=isGuest()?null:window.SchoolCloud?.packet();
     greetingQueued = false;
     try {
       const worldRequest = window.SchoolWorld?.request?.() || {};
@@ -639,6 +652,8 @@
       if(save)window.SchoolCloud.acknowledge(save,data.saved);
       if (!Array.isArray(data.players)) throw new Error();
       if (data.world) window.SchoolWorld?.receive?.(data.world, current.playerId, sent, worldRequest);
+      const goal = data.world?.lastGoal;
+      if (isGuest() && goal?.by === current.playerId && goal.spin) window.SchoolRoulette?.show(goal.spin);
       updatePeers(data.players, current.playerId);
       applyOnline(data.online, retryDelay === 0);
       applyScore(data);
@@ -697,7 +712,7 @@
     actors.push({peer: session, x: local.x, y: local.y, self: true});
     context.save();
     for (const {peer, x, y, walking, self} of actors) {
-      const accent = peer.group === '3A' ? '#ffd459' : '#6eebff';
+      const accent = peer.group === 'G' ? '#ffacda' : peer.group === '3A' ? '#ffd459' : '#6eebff';
       context.lineWidth = 4;
       context.strokeStyle = '#183434';
       context.beginPath(); context.ellipse(x, y, 16, 6, 0, 0, Math.PI * 2); context.stroke();
@@ -718,7 +733,7 @@
     context.textAlign = 'center'; context.textBaseline = 'middle'; context.font = 'bold 11px Trebuchet MS, sans-serif';
     for (const {peer, x, y, self} of actors.reverse()) {
       const greeting = !self && peer.greeting > 0 && Math.abs(now - peer.greeting) < 7000;
-      const label = (self ? 'Tú · ' : greeting ? '¡Hola! · ' : '') + groupLabel(online.get(peer.playerId)?.label || peer.name,peer.group) + (peer.group === '3A' ? ' ◆' : ' ●');
+      const label = (self ? 'Tú · ' : greeting ? '¡Hola! · ' : '') + groupLabel(online.get(peer.playerId)?.label || peer.name,peer.group) + (peer.group === 'G' ? '' : peer.group === '3A' ? ' ◆' : ' ●');
       const bounds = view && x>=view.left && x<=view.right;
       const width = Math.min(context.measureText(label).width + 14, bounds ? view.right-view.left-8 : Infinity);
       // Keep the local name inside the viewport, even at the corners of the field.
@@ -729,7 +744,7 @@
       while ((!self && Math.abs(center-local.x)<width/2+16 && top>local.y-72 && top<local.y+8) ||
         placed.some(box => Math.abs(center - box.x) < (width + box.w) / 2 + 2 && Math.abs(top - box.top) < 18)) top -= 18;
       placed.push({x:center, w:width, top, actorX:x, actorY:y});
-      const accent = peer.group === '3A' ? '#ffd459' : '#6eebff';
+      const accent = peer.group === 'G' ? '#ffacda' : peer.group === '3A' ? '#ffd459' : '#6eebff';
       if (top < labelTop) {
         context.strokeStyle = accent; context.lineWidth = 1;
         context.beginPath(); context.moveTo(x, top + 16); context.lineTo(x, y - 46); context.stroke();
@@ -856,6 +871,15 @@
 
   // Only the cabinet page controls this clock. All authorization, profile
   // recovery, world updates and rewards still go through the regular room.
+  async function enterGuest(code, avatar) {
+    if (!ui || !endpoint() || joining || resuming || session || document.getElementById('start-button').disabled)
+      return 'Espera a que termine de cargar la escuela.';
+    if (!/^INV-[A-F0-9]{8}$/.test(code) || !['boy','girl'].includes(avatar)) return 'Revisa tu pase y elige un personaje.';
+    await enter({action:'join', studentId:code, avatar}, 'guest');
+    if (!isGuest()) return connectionText || 'Vuelve a intentar con tu pase.';
+    if (cabinet && document.getElementById('welcome-dialog')?.open) document.getElementById('welcome-continue').click();
+    return '';
+  }
   async function enterCabinet(id){
     if(!/^ID[0-9A-F]{8}$/.test(id) || !ui || !endpoint() || joining || session ||
         document.getElementById('start-button').disabled)return 'El lector aún no está listo.';
@@ -875,7 +899,7 @@
     ...(cabinet ? {enterCabinet,leaveCabinet} : {}),
     classmates:()=>classmates, classmateName:id=>classmateNames.get(id)||'', activeCharacters:()=>present,
     prepareUpdate, cancelUpdate, isResuming: () => resuming,
-    init, draw, open, refreshSidebar, isTeacher, verifyEditor, submitScore, wake: () => schedule(0), authenticated: () => Boolean(session), personalPoints: () => personal, isOpen: () => Boolean(dialog?.open), totals: () => totals, updatedAt: () => updatedAt,
+    init, draw, open, refreshSidebar, isTeacher, isGuest, enterGuest, verifyEditor, submitScore, wake: () => schedule(0), authenticated: () => Boolean(session), personalPoints: () => personal, isOpen: () => Boolean(dialog?.open), totals: () => totals, updatedAt: () => updatedAt,
     identity: () => session ? groupLabel(online.get(session.playerId)?.label || session.name,session.group) : '',
     pad(x, y, confirm, back, timestamp, menu) {
       if (back) dialog.close();

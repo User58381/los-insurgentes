@@ -5,8 +5,9 @@
   else root.LectorMaquinita = build();
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
-  const COMPLETO = /^ID[0-9A-F]{8}$/;
-  const FRAGMENTO = /^(?:I|ID[0-9A-F]{0,7})$/;
+  const COMPLETO = /^(?:ID|INV-)[0-9A-F]{8}$/;
+  const FRAGMENTO = /^(?:I|IN|INV|(?:ID|INV-)[0-9A-F]{0,7})$/;
+  const largo = texto => texto.startsWith('INV-') ? 12 : 10;
   const REPOSO = 250, SIN_ENTER = 900, INACTIVIDAD = 4000;
 
   function crear({leer, parcial = () => {}, error = () => {}}) {
@@ -52,10 +53,10 @@
           continue; // Los botones de la maquinita también emiten 1 y 5.
         } else if (tecla === '\r' || tecla === '\n' || tecla === '\t') {
           terminado = true;
-        } else if (texto.length < 11) {
-          // No filtrar símbolos ni truncar a diez caracteres. Un código
+        } else if (texto.length <= largo(texto)) {
+          // Conservar un carácter de exceso para rechazar la lectura. Un código
           // mal formado o demasiado largo no debe convertirse en otro válido.
-          texto += /^[a-f]$/.test(tecla) ? tecla.toUpperCase() : tecla;
+          texto += /^[a-fnv]$/.test(tecla) ? tecla.toUpperCase() : tecla;
         }
       }
       if (texto) {
@@ -66,7 +67,7 @@
 
     function borrar() {
       if (!texto) return;
-      if (texto.length > 10) return limpiar();
+      if (texto.length > largo(texto)) return limpiar();
       texto = texto.slice(0, -1);
       terminado = false;
       programar();

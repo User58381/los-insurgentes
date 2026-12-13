@@ -100,7 +100,7 @@ async function check(browser, sizes, touch) {
     }
     assert(!await page.locator('#title-music').isVisible());
     assert.equal(await page.locator('#start-screen [data-open-school-editor]').count(),0);
-    await scan('Inicio',['#start-button','#title-controls-settings']);
+    await scan('Inicio',['#start-button','#guest-start','#title-controls-settings'],[['#start-button','#guest-start']]);
     await press('#start-button');
     const remember=page.locator('[data-sala=remember]');
     await remember.waitFor({state:'visible'});
@@ -140,7 +140,7 @@ async function check(browser, sizes, touch) {
     await page.reload();
     await page.waitForFunction(()=>document.querySelector('#start-button').innerText==='USAR EL MISMO ID');
     assert.equal(logins.length,1);
-    await scan('Acceso recordado',['#start-button','#change-id','#forget-id','#title-controls-settings'],
+    await scan('Acceso recordado',['#start-button','#guest-start','#change-id','#forget-id','#title-controls-settings'],
       [['#start-button','#change-id'],['#start-button','.adventure-title'],['#change-id','#forget-id']]);
     await press('#change-id');
     assert.equal(await page.locator('[data-sala=id]').inputValue(),'');

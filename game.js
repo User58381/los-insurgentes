@@ -88,6 +88,7 @@
   }
   function snapCamera(){camera=cameraTarget();}
   function playTone(kind) {music.effect(kind);}
+  window.SchoolRoulette?.setSound(playTone);
   async function activateSound(effect) {
     if(!soundOn||document.hidden)return;
     syncMusic();
@@ -127,7 +128,7 @@
     $('toast').textContent=message;$('toast').classList.add('visible');
     clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('visible'),4200);
   }
-  function settingsOpen(){return !!(window.SchoolWeather?.isOpen()||window.SchoolControls?.isOpen()||window.SchoolSala?.isOpen?.());}
+  function settingsOpen(){return !!(window.GuestPass?.isOpen()||window.SchoolWeather?.isOpen()||window.SchoolControls?.isOpen()||window.SchoolSala?.isOpen?.());}
   function settingsVisibility(){clearInput();enableWorldControls(!settingsOpen()&&!mapOpen&&!schoolEditorOpen&&state.phase==='play');syncMusic();}
   function uniformDescription(){const w=window.SchoolWeather?.snapshot();const u=G.uniformDays(state.player.groupCode)[state.schoolDay];return w?.winter?'Invierno · Chamarra y pantalón del conjunto escolar: rojo para niñas y azul marino para niños, polo roja y tenis blancos.':w?.settings.peDay===state.schoolDay?'Educación Física · Polo escolar, short o bermuda azul marino, calcetas y tenis blancos.':u.name+' · '+u.uniform+'. '+u.description;}
   function clearInput() {
@@ -150,6 +151,13 @@
       // A previous sign-in may have been interrupted at the welcome screen.
       if(saved)state.started=true;
     }
+    const guest=studentProfile?.role==='guest';
+    $('personal-saves').hidden=guest;
+    $('guest-info').hidden=!guest;
+    for(const section of document.querySelectorAll('.class-roster')){
+      section.hidden=guest;
+      if(guest)section.open=false;
+    }
     characterConfirmed=Boolean(studentProfile||saved);
     syncUniformSchedule();
     saveNotice=false;
@@ -168,11 +176,12 @@
   }
   function loadStudentProfile(profileKey,student){
     if(!profileKey)throw new Error('Falta el perfil de alumno.');
-    const nextStore=Save.createStore(G,C,progressStorage,profileKey);
+    // One guest pass can be shared. Never restore or write another person's adventure.
+    const nextStore=student?.role==='guest'?null:Save.createStore(G,C,progressStorage,profileKey);
     if(progressStore)saveProgress();
     progressStore=nextStore;
     studentProfile=student;
-    resetProfileState(progressStore.load());
+    resetProfileState(progressStore?.load());
     if(studentProfile)saveProgress();
   }
   function closeStudentProfile(){
@@ -274,7 +283,9 @@
     if(state.started){state.phase='play';$('start-screen').hidden=true;clearInput();enableWorldControls(true);if(state.quiz){renderQuestion();quizDialog.showModal();}else canvas.focus({preventScroll:true});syncMusic();syncUI();void activateSound();return G.snapshot(state);}
     if(!G.start(state))return G.snapshot(state);
     $('start-screen').hidden=true;clearInput();
-    $('director-message').textContent=G.WELCOME_TEXT;
+    $('director-message').textContent=studentProfile?.role==='guest'
+      ? '¡Te damos la bienvenida a Los Insurgentes! Explora la escuela y gana puntos. La ruleta los entregará a 3.º A o a 6.º B. Tus puntos se quedan en el marcador, pero tu aventura termina cuando sales.'
+      : G.WELCOME_TEXT;
     welcomeDialog.showModal();keyboard.focus($('welcome-continue'),false);
     syncMusic();
     void activateSound('start');
@@ -363,7 +374,7 @@
         $('final-score').textContent=state.points+' puntos · '+state.goals+' '+(state.goals===1?'gol':'goles');
         victoryDialog.showModal();clearInput();playTone('victory');
       }
-      if(event.type==='goal'){showToast(event.text);particles();playTone('goal');}
+      if(event.type==='goal'){showToast(studentProfile?.role==='guest' && event.text.includes('+20')?'¡Gooool! +20 puntos a la ruleta':event.text);particles();playTone('goal');}
       if(event.type==='toast')showToast(event.text);
       if(event.type==='scoreboard')showToast(scoreboardSummary());
       if(event.type==='romina-talk')openRomina();
@@ -602,6 +613,8 @@
     // Resolve labels by character, not by position in the roster. Older room
     // servers may still provide only a sprite, so show a single fallback.
     const nearby=[];
+    // Keep the school's directory out of the guest view. Quest markers still work.
+    if(studentProfile?.role==='guest')classmates=[];
     for(const {actor} of classmates.map(actor=>({actor,distance:distance(actor)})).filter(entry=>entry.distance<range).sort((a,b)=>a.distance-b.distance)){
       if(actor.groupCode==='6B'){
         const name=window.SchoolSala?.classmateName?.(actor.id);
@@ -860,6 +873,10 @@
     if(!controller){if(window.PlaygroundGames.isOpen())window.PlaygroundGames.pad({x:0,y:0});if(window.MissionActivities.isOpen())window.MissionActivities.pad({x:0,y:0});return {x:0,y:0,run:false};}
     const pressed=controller.pressed,{x,y}=controller;
     const edge=index=>!!pressed[index]&&!gamepadButtons[index];
+    if(window.GuestPass?.isOpen()){
+      window.GuestPass.pad(x,y,edge(0),edge(1)||edge(9));
+      gamepadButtons=pressed.slice();return {x:0,y:0,run:false};
+    }
     if(window.SchoolSala?.isOpen?.()){
       window.SchoolSala.pad(x,y,edge(0),edge(1)||edge(9),timestamp,controllerMenu);
       gamepadButtons=pressed.slice();return {x:0,y:0,run:false};
@@ -941,6 +958,11 @@
   $('criss-later').addEventListener('click',closeCrissDialogue);$('criss-close').addEventListener('click',closeCrissDialogue);
   crissDialog.addEventListener('cancel',event=>{event.preventDefault();closeCrissDialogue();});
   $('start-button').addEventListener('click',startGame);
+  $('guest-start').addEventListener('click',()=>{
+    if(!loaded || !window.GuestPass || !window.SchoolSala || window.SchoolSala.authenticated() || window.SchoolSala.isResuming?.())return;
+    window.GuestPass.open({submit:window.SchoolSala.enterGuest,close:settingsVisibility});
+    settingsVisibility();
+  });
   $('title-character').addEventListener('click',()=>openCharacters(false));
   $('map-character').addEventListener('click',()=>openCharacters(false));
   if(window.SchoolSala){
@@ -985,7 +1007,7 @@
   }
   window.addEventListener('keydown',event=>{
     if(event.defaultPrevented||event.altKey||event.ctrlKey||event.metaKey)return;
-    if(window.SchoolSala?.isOpen?.())return;
+    if(window.GuestPass?.isOpen() || window.SchoolSala?.isOpen?.())return;
     if(window.SchoolWeather?.isOpen()){if(window.SchoolWeather.key(event))event.preventDefault();return;}
     if(window.SchoolControls?.isOpen())return;
     if(window.RominaHideSeek.isOpen()&&window.RominaHideSeek.key(event)){event.preventDefault();return;}
@@ -1070,7 +1092,7 @@
   }
   const teacherAssets=new Map(G.TEACHERS.filter(teacher=>teacher.assetKey&&teacher.assetPath).map(teacher=>[teacher.assetKey,teacher.assetPath]));
   Promise.all([...Object.entries(G.ASSET_PATHS).map(([key,path])=>loadImage(key,path)),...Array.from(teacherAssets,([key,path])=>loadImage(key,path))]).then(()=>{
-    loaded=true;$('start-button').disabled=false;$('title-character').hidden=true;$('title-character').disabled=true;
+    loaded=true;$('start-button').disabled=false;$('guest-start').disabled=!window.GuestPass;$('title-character').hidden=true;$('title-character').disabled=true;
     $('start-button').textContent='ENTRAR CON MI ID';$('load-status').textContent='3.º A y 6.º B · Turno matutino';
     for(const [id,key] of [['title-school','introBg'],['welcome-school','introBg'],['director-portrait','directorPortrait'],['uniform-director-portrait','directorPortrait'],['uniform-poster','uniformGuide'],['overview-image','map']])$(id).src=images[key].src;
     if(window.SchoolSala?.authenticated?.()&&state.phase==='title'&&window.SchoolSala?.identity?.())startGame();
@@ -1114,7 +1136,7 @@
     finally{event.target.value='';}
   });
   function canUpdateGame() {
-    if (!loaded || settingsOpen() || schoolEditorOpen || mapOpen || state.quiz) return false;
+    if (!loaded || settingsOpen() || schoolEditorOpen || mapOpen || state.quiz || studentProfile?.role==='guest') return false;
     if (!['title', 'play'].includes(state.phase)) return false;
     if (window.CharacterSelect.isOpen() || window.RominaHideSeek.isOpen() || window.MissionActivities.isOpen()) return false;
     if (window.SchoolSala?.isResuming?.() || window.SchoolGamePoints?.hasPending?.()) return false;

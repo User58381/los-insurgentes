@@ -83,8 +83,13 @@
   function events(){
     for(const event of state.events.splice(0))if(event.type==='complete'){
       const accuracy=R.snapshot(state).accuracy;
-      for(const threshold of [50,75,90]){
-        if(accuracy>=threshold)window.SchoolGamePoints?.record('theater:'+threshold);
+      // A single song can cross three thresholds. The room combines a
+      // guest's new milestones into one receipt, with just one spin.
+      const guest=window.SchoolSala?.isGuest?.();
+      for(const threshold of guest?[90,75,50]:[50,75,90]){
+        if(accuracy<threshold)continue;
+        window.SchoolGamePoints?.record('theater:'+threshold);
+        if(guest)break;
       }
       saveRecord();callbacks.sound?.('victory');
     }
