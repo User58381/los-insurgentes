@@ -128,3 +128,12 @@
 @media(prefers-reduced-motion:reduce) {
   #school-roulette * { animation: none !important; }
 }
+
+/* Los aciertos frecuentes dejan a la vista la operación y los controles. */
+#school-roulette[data-quick] { width: 13em; font-size: min(5vw,16px); }
+#school-roulette[data-quick] .ru-ticket { grid-template-columns: 3.4em 1fr; }
+#school-roulette[data-quick] .ru-ticket::before { inset: .06em 0 0 1.6em; }
+#school-roulette[data-quick] .ru-copy { padding: 0 .36em 0 0; gap: 0; }
+#school-roulette[data-quick] .ru-target { font-size: .9em; }
+#school-roulette[data-quick] .ru-points { font-size: 1.2em; }
+#school-roulette[data-quick] :is(.ru-teacher,.ru-sparks) { display: none; }

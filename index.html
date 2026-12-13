@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es" data-version="v26-afbd7fa342fffc6e">
+<html lang="es" data-version="v26-10762e332d153ffc">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
@@ -8,20 +8,20 @@
   <meta name="description" content="La aventura del saber: entra con tu ID, explora Los Insurgentes, resuelve retos y juega con tus compañeros.">
   <title>Los Insurgentes · La aventura del saber</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231a5554'/%3E%3Cpath d='M32 10l6 14 15 2-11 10 3 16-13-8-13 8 3-16-11-10 15-2z' fill='%23ffd168'/%3E%3C/svg%3E">
-  <link id="game-style" rel="stylesheet" href="style.css?v=v26-afbd7fa342fffc6e">
-  <link id="weather-style" rel="stylesheet" href="weather.css?v=v26-afbd7fa342fffc6e">
-  <link id="controls-style" rel="stylesheet" href="controls.css?v=v26-afbd7fa342fffc6e">
-  <link id="hide-seek-style" rel="stylesheet" href="hide-seek.css?v=v26-afbd7fa342fffc6e">
-  <link id="sala-online-style" rel="stylesheet" href="sala-online.css?v=v26-afbd7fa342fffc6e">
-  <link id="pase-invitado-style" rel="stylesheet" href="pase-invitado.css?v=v26-afbd7fa342fffc6e">
-  <link id="ruleta-style" rel="stylesheet" href="ruleta.css?v=v26-afbd7fa342fffc6e">
-  <link id="pantallas-style" rel="stylesheet" href="pantallas.css?v=v26-afbd7fa342fffc6e">
-  <link id="arcade-style" rel="stylesheet" href="arcade.css?v=v26-afbd7fa342fffc6e">
-  <link id="patio-responsive-style" rel="stylesheet" href="patio-responsive.css?v=v26-afbd7fa342fffc6e">
-  <link id="ritmo-responsive-style" rel="stylesheet" href="ritmo-responsive.css?v=v26-afbd7fa342fffc6e">
-  <link id="misiones-responsive-style" rel="stylesheet" href="misiones-responsive.css?v=v26-afbd7fa342fffc6e">
-  <link id="menus-responsive-style" rel="stylesheet" href="menus-responsive.css?v=v26-afbd7fa342fffc6e">
-  <script defer src="bootstrap.js?v=v26-afbd7fa342fffc6e"></script>
+  <link id="game-style" rel="stylesheet" href="style.css?v=v26-10762e332d153ffc">
+  <link id="weather-style" rel="stylesheet" href="weather.css?v=v26-10762e332d153ffc">
+  <link id="controls-style" rel="stylesheet" href="controls.css?v=v26-10762e332d153ffc">
+  <link id="hide-seek-style" rel="stylesheet" href="hide-seek.css?v=v26-10762e332d153ffc">
+  <link id="sala-online-style" rel="stylesheet" href="sala-online.css?v=v26-10762e332d153ffc">
+  <link id="pase-invitado-style" rel="stylesheet" href="pase-invitado.css?v=v26-10762e332d153ffc">
+  <link id="ruleta-style" rel="stylesheet" href="ruleta.css?v=v26-10762e332d153ffc">
+  <link id="pantallas-style" rel="stylesheet" href="pantallas.css?v=v26-10762e332d153ffc">
+  <link id="arcade-style" rel="stylesheet" href="arcade.css?v=v26-10762e332d153ffc">
+  <link id="patio-responsive-style" rel="stylesheet" href="patio-responsive.css?v=v26-10762e332d153ffc">
+  <link id="ritmo-responsive-style" rel="stylesheet" href="ritmo-responsive.css?v=v26-10762e332d153ffc">
+  <link id="misiones-responsive-style" rel="stylesheet" href="misiones-responsive.css?v=v26-10762e332d153ffc">
+  <link id="menus-responsive-style" rel="stylesheet" href="menus-responsive.css?v=v26-10762e332d153ffc">
+  <script defer src="bootstrap.js?v=v26-10762e332d153ffc"></script>
 </head>
 <body>
   <main id="game-shell" aria-label="Aventura en la escuela Los Insurgentes">
@@ -173,9 +173,20 @@
         <div class="map-image-wrap"><img id="overview-image" src="assets/mapa.png" alt="Plano de Los Insurgentes: salones al norte; teatro al oeste del patio y sala de usos múltiples al este con el mural unido. La plazuela de la fuente tiene cercas fijas y una reja con puerta central al patio; entrada azul al sureste y portón Bicentenario al suroeste."><span id="map-player" aria-label="Tu posición"></span><span class="map-pin pin-fountain">1</span><span class="map-pin pin-room">2</span><span class="map-pin pin-field">3</span><span id="map-emilio-pin" class="map-pin" title="Salón del maestro Emilio">6B</span></div>
         <div class="map-guide"><p>Consigue una estrella en cada lugar. Puedes hacerlo en el orden que prefieras.</p><ol><li><b>La fuente</b><span>Resuelve dos sumas.</span></li><li><b id="map-classroom-name">Salón 3.º A</b><span>Entra por la puerta azul y lee en el pizarrón.</span></li><li><b>La cancha</b><span>Descubre números y patea el balón con Enter o A.</span></li></ol><p><b>Salón del maestro Emilio.</b> Busca la puerta de 6.º B. Su pizarrón y el cartel de la explanada muestran los puntos ganados en el juego. Los puntos de alumnos van a su grupo. Con pase de invitado, cada premio se sortea entre 3.º A y 6.º B a partes iguales.</p><p id="map-group-scores" aria-live="polite"></p>
           <details class="score-help"><summary>¿Cómo sumo puntos?</summary>
+          <div id="score-help-repeat" hidden>
+            <p><b>¡Cada partida cuenta!</b> Puedes repetir y seguir sumando. Si eres invitado, la ruleta reparte tus premios entre 3.º A y 6.º B.</p>
+            <p><b>+10</b> por cada respuesta correcta en la fuente, el salón y la cancha.</p>
+            <p><b>+5</b> por cada gol o atajada en los duelos, salto de cuerda, residuo bien separado, compañero encontrado, respuesta de misión o zona nueva bien pintada.</p>
+            <p><b>+80 extra</b> cada vez que superes uno de los 12 retos.</p>
+            <p><b>Laberinto</b> · +5 por cada 25 bolitas y +10 por cada suma resuelta en la partida.</p>
+            <p><b>Teatro</b> · +5 por cada 10 flechas acertadas. Al terminar la canción, ganas un solo bono de +10, +20 o +30 al alcanzar 50 %, 75 % o 90 % de precisión.</p>
+            <p>El récord del laberinto y el del teatro se muestran por separado. El cartel suma estos premios.</p>
+          </div>
+          <div id="score-help-legacy">
           <p><b>+10</b> por cada pregunta de la fuente, el salón de 3.º A o la cancha que aciertes por primera vez.</p>
           <p><b>+80</b> la primera vez que superes cada uno de los 12 retos. Puedes repetirlos para mejorar tu récord.</p>
           <p><b>+10</b> por cada meta nueva. En la maquinita, consigue 1, 3, 5 y 10 sumas en una partida. En el teatro, alcanza 50 %, 75 % y 90 % de precisión.</p>
+          </div>
           <p><b>+20</b> por cada ronda de trompo que ganes o cada gol del patio si fuiste la última persona en patear el balón.</p>
           <p>El cartel suma puntos del juego. Las calificaciones se llevan por separado.</p></details><p>Habla con Romina en la explanada para jugar escondidas. Busca a Oliver frente a los salones para retarlo al trompo.</p><p>En el teatro, a la izquierda de la explanada, puedes ensayar una canción con el maestro Ángel. Acércate a las escaleras y pulsa Enter o A.</p><p class="fine-print">Flechas para moverte; Enter es A. Mantén espacio (B) para correr. E abre o cierra la pausa y el mapa. En teléfono: cruceta y A.</p><div class="keyboard-options"><button id="map-run" class="uniform-button" type="button" aria-pressed="false">Paso: caminar</button><button id="map-sound" class="uniform-button" type="button" aria-pressed="true">♫ Sonido activado</button></div><p class="controller-help">Xbox 360: joystick o cruceta para caminar; A para actuar; B para correr o cerrar; X / START para abrir el mapa; Y para sonido. En los retos, elige con la cruceta y confirma con A.</p><a class="download-link" href="https://github.com/User58381/los-insurgentes/archive/refs/heads/main.zip">Descargar los archivos del juego</a></div>
         <section class="adventure-tools"><h3>Juega con tus compañeros</h3><p>Encuéntralos en la escuela o elige un reto aquí. Habla con Criss para desbloquear su misión.</p><div id="challenge-list" class="challenge-list"></div><button id="map-character" class="uniform-button" type="button">Cambiar personaje</button></section>

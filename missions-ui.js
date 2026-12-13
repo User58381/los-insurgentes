@@ -64,6 +64,7 @@
     }else if(card.picture==='clock')clock(card);else objectPicture(card.picture,card.color);
   }
   function events(){for(const event of state.events.splice(0)){
+    if(event.type==='correct'&&!event.repaint&&window.SchoolSala?.repeatScores?.())window.SchoolGamePoints?.record('play:step:'+state.id);
     if(event.type==='complete'){if(event.won)options.onAward?.(state.id,state.score);options.sound?.(event.won?'victory':'try');}
     else if(event.type==='timer-tick')options.sound?.(event.urgent?'cleanup-tick-urgent':'cleanup-tick');
     else options.sound?.(event.type==='correct'?'start':'try');

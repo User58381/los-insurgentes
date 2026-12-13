@@ -207,6 +207,17 @@
       onPick(id){C.select(G,state,id);characterConfirmed=true;saveProgress();syncUI();if(begin)startGame();else if(state.started)showToast('Ahora juegas como '+state.player.name+'. Tus estrellas se conservan.');}
     });
   }
+  // A tab with an older room must use the one-time keys until it reconnects.
+  function scoreActivity(key){
+    window.SchoolGamePoints?.record((window.SchoolSala?.repeatScores?.()?'play:':'')+key);
+  }
+  function awardChallenge(taskId,score){
+    const old=state.challenges[taskId]||{won:false,best:0,wins:0};
+    state.challenges[taskId]={won:true,best:Math.max(old.best,score),wins:old.wins+1};
+    if(!old.won)state.points+=80;
+    scoreActivity('challenge:'+taskId);
+    saveProgress();particles();
+  }
   function openRomina(){
     if(!loaded||state.quiz||window.RominaHideSeek.isOpen()||state.scene!=='outside')return;
     const host=G.classmateAnchor(state,'romina');
@@ -214,7 +225,7 @@
     if(mapOpen)closeMap();clearInput();state.phase='hide-seek';
     window.RominaHideSeek.open({game:G,world:state,images,sound:playTone,clearInput,focus:()=>canvas.focus({preventScroll:true}),
       onPhase(phase){clearInput();enableWorldControls(['playing','counting'].includes(phase));syncMusic();},
-      onAward(){window.SchoolGamePoints?.record('challenge:romina');saveProgress();particles();syncChallengeList();},
+      onAward(){scoreActivity('challenge:romina');saveProgress();particles();syncChallengeList();},
       onClose(){music.stopVoices();state.phase='play';clearInput();enableWorldControls(true);resumeWorldMusic();syncUI();saveProgress();canvas.focus({preventScroll:true});}
     });syncUI();void activateSound();
   }
@@ -239,7 +250,7 @@
     if(id==='criss'&&!state.unlocks.cleanup){openCrissDialogue();return;}
     if(mapOpen)closeMap();clearInput();state.phase='playground';enableWorldControls(false);
     window.PlaygroundGames.open({id,game:G,images,day:state.schoolDay,player:state.player,record:state.challenges[id],sound:playTone,autoStart:options.autoStart,isSoundEnabled:()=>soundOn,onSoundChange:setSound,
-      onAward(taskId,score){const old=state.challenges[taskId]||{won:false,best:0,wins:0};state.challenges[taskId]={won:true,best:Math.max(old.best,score),wins:old.wins+1};if(!old.won)state.points+=80;window.SchoolGamePoints?.record('challenge:'+taskId);saveProgress();particles();},
+      onAward:awardChallenge,
       onClose(report){music.stopVoices();state.phase='play';clearInput();enableWorldControls(true);resumeWorldMusic();syncUI();saveProgress();syncChallengeList();canvas.focus({preventScroll:true});showToast(report.won?'¡Reto conseguido! Puedes seguir explorando.':'Volviste al patio. El reto te espera cuando quieras.');}
     });syncMusic();syncUI();void activateSound();
   }
@@ -252,7 +263,7 @@
     const game=id==='uniforme'?{...G,UNIFORM_DAYS:G.uniformDays(groupCode),
       studentUniformColumn:(actor,day)=>G.studentUniformColumn({...actor,groupCode},day)}:G;
     window.MissionActivities.open({id,hostId,game,images,day:state.schoolDay,player:state.player,record:state.challenges[id],sound:playTone,isSoundEnabled:()=>soundOn,onSoundChange:setSound,
-      onAward(taskId,score){const old=state.challenges[taskId]||{won:false,best:0,wins:0};state.challenges[taskId]={won:true,best:Math.max(old.best,score),wins:old.wins+1};if(!old.won)state.points+=80;window.SchoolGamePoints?.record('challenge:'+taskId);saveProgress();particles();},
+      onAward:awardChallenge,
       onClose(report){music.stopVoices();state.phase='play';clearInput();enableWorldControls(true);resumeWorldMusic();syncUI();saveProgress();syncChallengeList();canvas.focus({preventScroll:true});showToast(report.won?'¡Misión conseguida! Tus avances quedaron guardados.':'Volviste a la escuela. Puedes practicar la misión cuando quieras.');}
     });syncMusic();syncUI();void activateSound();return true;
   }
@@ -323,7 +334,7 @@
     clearInput();state.phase='pacman';enableWorldControls(false);
     window.PacmanArcade.open({recordStore:progressStore,playerName:state.player.name,group:studentProfile?.groupLabel||classroomLabel(),sound:playTone,
       onClose(report){music.stopVoices();state.phase='play';clearInput();enableWorldControls(true);resumeWorldMusic();syncUI();canvas.focus({preventScroll:true});
-        showToast(report.score?'Pac-Man · '+report.score+' puntos · '+report.correct+' '+(report.correct===1?'suma resuelta':'sumas resueltas'):'Volviste al salón. ¡La aventura continúa!');}
+        showToast(report.score?'Puntaje de Pac-Man · '+report.score+' · '+report.correct+' '+(report.correct===1?'suma resuelta':'sumas resueltas'):'Volviste al salón. ¡La aventura continúa!');}
     });syncMusic();syncUI();
   }
   function openTheater(){
@@ -333,7 +344,7 @@
       drawStudent:(context,student,row,x,y,height)=>C.draw(context,G,images,student,state.schoolDay,x,y,height,['down','left','right','up'][row]),
       studentFrame:(student,row)=>G.STUDENT_FRAMES[row][G.studentUniformColumn(student,state.schoolDay)],sound:playTone,onSoundChange:setSound,
       onClose(report){music.stopVoices();state.phase='play';clearInput();enableWorldControls(true);resumeWorldMusic();syncUI();canvas.focus({preventScroll:true});
-        showToast(report.completed?'¡Ensayo completo! '+report.score+' puntos · '+report.accuracy+'% de precisión.':'Volviste a la explanada. Puedes ensayar cuando quieras.');}
+        showToast(report.completed?'Puntaje del teatro · '+report.score+' · '+report.accuracy+'% de precisión.':'Volviste a la explanada. Puedes ensayar cuando quieras.');}
     });syncMusic();syncUI();
   }
   function restart() {
@@ -359,10 +370,16 @@
     if(media.matches)return;
     for(let i=0;i<22;i++)eventParticles.push({x:state.player.x,y:state.player.y-30,vx:(Math.random()-.5)*170,vy:-60-Math.random()*130,life:1.1,color:i%2?'#ffdd7e':'#9edbaf'});
   }
+  function updateVictoryScore(){
+    const confirmed=window.SchoolSala?.personalPoints?.();
+    const points=Number.isSafeInteger(confirmed)?confirmed:state.points;
+    $('final-score').textContent=points+' puntos del juego · '+state.goals+' '+(state.goals===1?'gol':'goles');
+  }
+  window.addEventListener('sala-score',()=>{if(victoryDialog.open)updateVictoryScore();});
   function drainEvents() {
     const events=state.events.splice(0);
     for(const event of events) {
-      if(event.type==='correct')window.SchoolGamePoints?.record('quiz:'+event.station+':'+event.questionIndex);
+      if(event.type==='correct')scoreActivity('quiz:'+event.station+':'+event.questionIndex);
       if(event.type==='trompo-win')window.SchoolGamePoints?.record('trompo-win');
       if(event.type==='transition')flashTransition();
       if(event.type==='quiz'){clearInput();renderQuestion();if(!quizDialog.open)quizDialog.showModal();}
@@ -371,7 +388,7 @@
         showToast('¡Una estrella de '+G.STATIONS[event.station].subject.toLowerCase()+' para ti!');particles();playTone('star');
       }
       if(event.type==='victory'){
-        $('final-score').textContent=state.points+' puntos · '+state.goals+' '+(state.goals===1?'gol':'goles');
+        updateVictoryScore();
         victoryDialog.showModal();clearInput();playTone('victory');
       }
       if(event.type==='goal'){showToast(studentProfile?.role==='guest' && event.text.includes('+20')?'¡Gooool! +20 puntos a la ruleta':event.text);particles();playTone('goal');}
@@ -502,6 +519,9 @@
     if(window.RominaHideSeek.isOpen()){window.RominaHideSeek.pause();return;}
     if(!loaded||state.phase!=='play'||state.quiz)return;
     mapOpen=true;clearInput();syncChallengeList();saveProgress();
+    const repeat=Boolean(window.SchoolSala?.repeatScores?.());
+    $('score-help-repeat').hidden=!repeat;
+    $('score-help-legacy').hidden=repeat;
     const p=state.scene==='outside'?state.player:G.roomEntrance(state.scene);
     $('map-group-scores').textContent=scoreboardSummary();
     $('map-player').style.left=(p.x/1215*100)+'%';$('map-player').style.top=(p.y/1295*100)+'%';

@@ -117,6 +117,7 @@
     if(lastPhase!==phaseKey){lastPhase=phaseKey;if(menu){clear();K.focus($('playground-action'),false);}else K.clear();}
   }
   function events(){for(const event of state.events.splice(0)){
+    if(event.type==='success'&&window.SchoolSala?.repeatScores?.())window.SchoolGamePoints?.record('play:step:'+state.id);
     if(event.type==='complete'){if(event.won)options.onAward?.(state.id,state.score);if(state.type!=='cleanup'||!event.won)options.sound?.(event.won?'victory':'try');}
     else if(event.type==='success'&&state.type==='cleanup'){if(event.deposit)deposits.push({...event.deposit,age:0});options.sound?.('start');}
     else if(event.type==='timer-tick')options.sound?.(event.urgent?'cleanup-tick-urgent':'cleanup-tick');

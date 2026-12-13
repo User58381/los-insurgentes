@@ -80,16 +80,27 @@
       stageCtx.fillStyle='#e5a26c';for(let i=0;i<7;i++){const x=245+i*75;stageCtx.fillRect(x-12,411,4,5);stageCtx.fillRect(x+8,411,4,5);}
     }
   }
+  let notesHit=0;
   function events(){
-    for(const event of state.events.splice(0))if(event.type==='complete'){
+    for(const event of state.events.splice(0)){
+      if(event.type==='start')notesHit=0;
+      if(event.type==='hit'){
+        notesHit++;
+        if(notesHit%10===0&&window.SchoolSala?.repeatScores?.())window.SchoolGamePoints?.record('play:theater-notes');
+      }
+      if(event.type!=='complete')continue;
       const accuracy=R.snapshot(state).accuracy;
-      // A single song can cross three thresholds. The room combines a
-      // guest's new milestones into one receipt, with just one spin.
-      const guest=window.SchoolSala?.isGuest?.();
-      for(const threshold of guest?[90,75,50]:[50,75,90]){
-        if(accuracy<threshold)continue;
-        window.SchoolGamePoints?.record('theater:'+threshold);
-        if(guest)break;
+      if(window.SchoolSala?.repeatScores?.()){
+        // One bonus for the highest threshold reached in this performance.
+        const threshold=[90,75,50].find(level=>accuracy>=level);
+        if(threshold)window.SchoolGamePoints?.record('play:theater-'+threshold);
+      }else{
+        const guest=window.SchoolSala?.isGuest?.();
+        for(const threshold of guest?[90,75,50]:[50,75,90]){
+          if(accuracy<threshold)continue;
+          window.SchoolGamePoints?.record('theater:'+threshold);
+          if(guest)break;
+        }
       }
       saveRecord();callbacks.sound?.('victory');
     }
@@ -104,7 +115,14 @@
     $('theater-overlay').hidden=!menu;$('theater-mode-row').hidden=!['intro','complete','audioerror'].includes(stage);$('theater-offset-row').hidden=!menu;
     $('theater-play').hidden=!menu;$('theater-pause').disabled=!['playing','paused'].includes(stage);text('theater-pause',stage==='paused'?'▶ Continuar':'Ⅱ Pausa');
     text('theater-mode-info',R.MODES[state.mode].label+' · '+state.notes.length+' flechas · canción completa');
-    if(stage==='intro'){text('theater-overlay-title','¡La escuela hace música!');text('theater-overlay-copy','Sigue la guitarra del maestro Ángel. Toca las flechas al llegar arriba. Tu grupo gana 10 puntos por cada meta nueva de precisión (50%, 75% y 90%).');text('theater-play','Enter / A · Sí, ensayar');}
+    if(stage==='intro'){
+      text('theater-overlay-title','¡La escuela hace música!');
+      const rewards=window.SchoolSala?.repeatScores?.()
+        ?'Cada 10 aciertos suman 5 puntos al marcador. Al terminar, gana 10, 20 o 30 más al alcanzar 50 %, 75 % o 90 % de precisión.'
+        :'Tu grupo gana 10 puntos por cada meta nueva de precisión (50%, 75% y 90%).';
+      text('theater-overlay-copy','Sigue la guitarra del maestro Ángel. Toca las flechas al llegar arriba. '+rewards);
+      text('theater-play','Enter / A · Sí, ensayar');
+    }
     else if(stage==='paused'){text('theater-overlay-title','Ensayo en pausa');text('theater-overlay-copy','La canción y las flechas te esperan. Elige continuar o volver a la explanada.');text('theater-play','Enter / A · Continuar ensayo');}
     else if(stage==='complete'){text('theater-overlay-title','¡Bravo, '+(callbacks.player?.name||'artista')+'!');text('theater-overlay-copy','Ensayaron toda la canción. '+report.hits+' de '+report.notes+' flechas · '+report.accuracy+'% de precisión · mejor racha: '+report.bestCombo+'. ¡El director José Guadalupe y toda la escuela los aplauden!');text('theater-play','Enter / A · Ensayar otra vez');}
     else if(stage==='audioerror'){text('theater-overlay-title','La canción no se pudo cargar');text('theater-overlay-copy','Vuelve a intentarlo o actualiza el juego con el paquete completo. También puedes regresar a la explanada.');text('theater-play','Enter / A · Volver a intentar');}

@@ -24,12 +24,20 @@
     try{callbacks.recordStore?.writeRecord(RECORD_KEY,JSON.stringify(savedRecord));}catch(_){}lastRecord=savedRecord.highScore;lastSavedAt=state?.time||0;
   }
   function sound(kind){callbacks.sound?.(kind);}
+  // Both pellet sizes count across levels, but a new game starts at zero.
+  let pellets=0;
   function events(){
     for(const event of state.events.splice(0)){
       const tones={dot:'pac-dot',power:'pac-power',correct:'start',wrong:'try',death:'pac-hit',start:'pac-ready',level:'pac-ready',gameover:'pac-hit',fruit:'star','extra-life':'star'};
       if(tones[event.type])sound(tones[event.type]);
+      if(event.type==='start')pellets=0;
+      if(event.type==='dot'||event.type==='power'){
+        pellets++;
+        if(pellets%25===0&&window.SchoolSala?.repeatScores?.())window.SchoolGamePoints?.record('play:pacman-dots');
+      }
       if(event.type==='correct'){
-        if([1,3,5,10].includes(state.correct))window.SchoolGamePoints?.record('pacman:'+state.correct);
+        if(window.SchoolSala?.repeatScores?.())window.SchoolGamePoints?.record('play:pacman-sum');
+        else if([1,3,5,10].includes(state.correct))window.SchoolGamePoints?.record('pacman:'+state.correct);
         callbacks.onCorrect?.(event);
       }
     }
@@ -44,7 +52,14 @@
     for(const ghost of state.ghosts){const node=$('pacman-answer-'+ghost.id);node.style.setProperty('--ghost-color',ghost.color);node.title=ghost.name;text('pacman-answer-'+ghost.id,ghost.answer);}
     const overlay=$('pacman-overlay'),stage=state.phase;overlay.hidden=stage==='playing'||stage==='dying';$('pacman-range-row').hidden=stage!=='intro'&&stage!=='gameover';
     $('pacman-start').hidden=!['intro','paused','gameover'].includes(stage);$('pacman-pause').disabled=['intro','gameover'].includes(stage);text('pacman-pause',stage==='paused'?'▶ Continuar':'Pausa');
-    if(stage==='intro'){text('pacman-overlay-title','Cómo jugar');text('pacman-overlay-copy','Come una bolita grande, resuelve la suma y atrapa al fantasma azul con la respuesta. Tu grupo gana 10 puntos al llegar por primera vez a 1, 3, 5 y 10 aciertos en la partida.');text('pacman-start','Jugar');}
+    if(stage==='intro'){
+      text('pacman-overlay-title','Cómo jugar');
+      const rewards=window.SchoolSala?.repeatScores?.()
+        ?'Suma 5 puntos al marcador por cada 25 bolitas y 10 por cada suma correcta.'
+        :'Tu grupo gana 10 puntos al llegar por primera vez a 1, 3, 5 y 10 aciertos en la partida.';
+      text('pacman-overlay-copy','Come una bolita grande, resuelve la suma y atrapa al fantasma azul con la respuesta. '+rewards);
+      text('pacman-start','Jugar');
+    }
     else if(stage==='paused'){text('pacman-overlay-title','PAUSA');text('pacman-overlay-copy','Tu partida está detenida. Continúa cuando estés listo.');text('pacman-start','Continuar');}
     else if(stage==='levelclear'){text('pacman-overlay-title','¡CORRECTO!');text('pacman-overlay-copy',state.question.text+' = '+state.question.answer+' · +500 puntos. ¡Vamos al siguiente nivel!');}
     else if(stage==='ready'){text('pacman-overlay-title','¡LISTO!');text('pacman-overlay-copy','Muévete por el laberinto. Evita a los fantasmas hasta tener poder.');}

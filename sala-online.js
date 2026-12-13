@@ -440,6 +440,11 @@
     rosterKey = '';
     if (sidebarNotice) sidebarNotice.textContent = '';
     if (signedIn) {
+      // Stop play immediately. Keep only the previous token for the last
+      // awards, even when a different pupil signs in before the reply.
+      const scoring = leaving && !pagehide && signedIn.role !== 'teacher' &&
+        window.SchoolGamePoints?.finish?.((key,eventId) =>
+          post({action:'score',token:signedIn.token,key,eventId},true));
       window.dispatchEvent(new CustomEvent('sala-left'));
       window.SchoolWorld?.reset?.();
       window.SchoolRoulette?.reset();
@@ -449,11 +454,17 @@
       if(cabinet && !pagehide) {
         // One request finishes the turn and commits the last snapshot. Do
         // not let a late acknowledgement touch the next student's profile.
-        const done = leaving ? post({action:'leave',token:signedIn.token,...(finalSave?{save:finalSave}:{})},true)
+        const leave = () => post({action:'leave',token:signedIn.token,...(finalSave?{save:finalSave}:{})},true)
           .then(reply => reply.ok === true && (!finalSave || (reply.saved?.seq === finalSave.seq && Number.isSafeInteger(reply.saved?.rev))))
-          .catch(()=>false) : Promise.resolve(false);
+          .catch(()=>false);
+        const done = !leaving ? Promise.resolve(false) : scoring
+          ? scoring.then(async credited => (await leave()) && credited) : leave();
         window.dispatchEvent(new CustomEvent('maquinita-fin',{detail:{done}}));
-      } else if(leaving || (pagehide && finalSave))release(signedIn.token,finalSave,!leaving);
+      } else if(leaving || (pagehide && finalSave)) {
+        const close = () => release(signedIn.token,finalSave,!leaving);
+        if (scoring) void scoring.then(close,close);
+        else close();
+      }
       window.SchoolCloud?.end();
       if(!pagehide)void remembered?.refresh();
     }
@@ -585,7 +596,8 @@
       }
       setClassmates(guest ? [] : data.classmates);
       session = {token:data.token, playerId:data.playerId, name:displayName(data), group:data.group,
-        characterId:data.characterId, live:data.transport==='ws', role:guest?'guest':teacherProfile(data)?'teacher':'student'};
+        characterId:data.characterId, live:data.transport==='ws', repeatScores:data.scoring===2,
+        role:guest?'guest':teacherProfile(data)?'teacher':'student'};
       showEditorAccess();
       applyOnline(data.online, false);
       ui.id.value = '';
@@ -933,6 +945,7 @@
     if(session)resetSession('',false,true);
   }
   window.SchoolSala = {
+    repeatScores: () => session?.repeatScores===true,
     ...(cabinet ? {enterCabinet,leaveCabinet} : {}),
     classmates:()=>classmates, classmateName:id=>classmateNames.get(id)||'', activeCharacters:()=>present,
     prepareUpdate, cancelUpdate, isResuming: () => resuming,

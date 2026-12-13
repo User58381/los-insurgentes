@@ -88,7 +88,12 @@
     if(region.paint===state.selectedColor)return false;
     region.paint=state.selectedColor;const correct=region.key===state.selectedColor+1;
     state.score=state.regions.filter(area=>area.paint===area.key-1).length;
-    if(correct){state.message='¡Bien! '+state.score+' de '+state.regions.length+' zonas correctas.';emit(state,'correct');}
+    if(correct){
+      state.message='¡Bien! '+state.score+' de '+state.regions.length+' zonas correctas.';
+      // Repainting still gives feedback, but a region counts just once in this drawing.
+      emit(state,'correct',{repaint:!!region.solved});
+      region.solved=true;
+    }
     else{state.mistakes++;state.message='La zona tiene el número '+region.key+': usa '+COLORS[region.key-1].name.toLowerCase()+'. Puedes volver a rellenarla.';emit(state,'try');}
     if(state.score===state.regions.length)finish(state,true);return correct;
   }

@@ -17,7 +17,9 @@
     if(lastPhase===s.phase)return;lastPhase=s.phase;
     if(['ready','paused','complete'].includes(s.phase)){
       title.textContent=s.phase==='ready'?'¿Jugamos a las escondidas?':s.phase==='paused'?'Escondidas en pausa':s.won?'¡Encontraste a todos!':'¡Buen intento!';
-      copy.textContent=s.phase==='ready'?'¡Hola! Cinco compañeros se esconderán entre las jardineras y los biombos de la explanada. Cuenta hasta cinco y tendrás 2 minutos para encontrarlos. Acércate y pulsa Enter / A. Espacio / B para correr; E / START para pausar; H / X para una pista.':s.phase==='paused'?'El reloj está detenido. Continúa cuando estés listo o vuelve al patio.':s.won?'Encontraste a los cinco. Tu logro está guardado; la primera victoria suma 80 puntos. ¿Jugamos otra vez?':'Encontraste a '+s.found+' de cinco. Puedes volver a intentarlo con otros escondites.';
+      copy.textContent=s.phase==='ready'?'¡Hola! Cinco compañeros se esconderán entre las jardineras y los biombos de la explanada. Cuenta hasta cinco y tendrás 2 minutos para encontrarlos. Acércate y pulsa Enter / A. Espacio / B para correr; E / START para pausar; H / X para una pista.':s.phase==='paused'?'El reloj está detenido. Continúa cuando estés listo o vuelve al patio.':s.won?
+        (window.SchoolSala?.repeatScores?.()?'¡Encontraste a los cinco! Cada compañero suma 5 puntos y cada victoria suma 80 más. ¿Jugamos otra vez?':'Encontraste a los cinco. Tu logro está guardado. La primera victoria suma 80 puntos. ¿Jugamos otra vez?')
+        :'Encontraste a '+s.found+' de cinco. Puedes volver a intentarlo con otros escondites.';
       main.textContent=s.phase==='ready'?'¡Vamos a jugar!':s.phase==='paused'?'Continuar':'Jugar otra vez';leave.textContent=s.phase==='ready'?'Después':'Volver al patio';
       if(!dialog.open)dialog.showModal();hud.hidden=true;options.clearInput?.();window.SchoolKeyboard.focus(main,false);
     }else{if(dialog.open)dialog.close();hud.hidden=false;options.focus?.();}
@@ -33,7 +35,14 @@
   function pause(){if(!session)return;H.pause(session);options.clearInput?.();render();}
   function hint(){if(!session)return;H.hint(session,world.player);render();}
   function close(){if(!session)return;const old=options,report={won:session.won};session=null;lastPhase='';hud.hidden=true;if(dialog.open)dialog.close();old.onClose?.(report);}
-  function drain(){for(const event of session.events.splice(0)){if(event.type==='complete'){if(H.award(session,world))options.onAward?.();options.sound?.(event.won?'victory':'try');}else if(event.type==='timer-tick')options.sound?.(event.urgent?'cleanup-tick-urgent':'cleanup-tick');else options.sound?.('start');}}
+  function drain(){
+    for(const event of session.events.splice(0)){
+      if(event.type==='found'&&window.SchoolSala?.repeatScores?.())window.SchoolGamePoints?.record('play:step:romina');
+      if(event.type==='complete'){if(H.award(session,world))options.onAward?.();options.sound?.(event.won?'victory':'try');}
+      else if(event.type==='timer-tick')options.sound?.(event.urgent?'cleanup-tick-urgent':'cleanup-tick');
+      else options.sound?.('start');
+    }
+  }
   function tick(dt,input){if(!session)return;H.tick(session,dt);if(session.phase==='playing'){
       game.move(world,input?.x||0,input?.y||0,dt,!!input?.run);
       world.player.x=Math.max(H.AREA.left,Math.min(H.AREA.right,world.player.x));world.player.y=Math.max(H.AREA.top,Math.min(H.AREA.bottom,world.player.y));

@@ -45,25 +45,29 @@ Los alumnos del mismo lugar se ven caminar al acercarse. Un aro dorado y un romb
 
 El cartel suma los saldos confirmados de todos los alumnos de cada grupo, incluidos quienes ya salieron. El marcador es acumulativo. El mapa contiene la guía **¿Cómo sumo puntos para mi grupo?**.
 
-| Actividad | Puntos | Frecuencia por alumno |
-| --- | ---: | --- |
-| Dos preguntas en cada una de tres estaciones | 10 por respuesta | Primera vez que acierta cada una |
-| Doce retos | 80 por reto | Primera victoria de cada reto |
-| Maquinita, 1, 3, 5 y 10 sumas en una partida | 10 por meta | Una vez por meta |
-| Teatro, 50 %, 75 % y 90 % de precisión | 10 por meta | Una vez por meta |
-| Partida de trompo | 20 | Cada ronda ganada |
-| Gol del patio | 20 | Cada gol para quien dio el último toque |
+Con la sala de puntuación 2, los dos accesos comparten la misma tabla. Alumnos y visitantes pueden repetir las actividades. La ruleta elige el grupo de cada premio de invitado. Las cuentas docentes son de práctica.
 
-Los premios únicos suman 1,090 puntos posibles por alumno. El récord interno de un minijuego se lleva por separado. No hay bono extra por juntar las tres estrellas. Los puntos del juego son independientes de las calificaciones escolares.
+| Actividad | Premio que suma al grupo |
+| --- | --- |
+| Fuente, salón y cancha | 10 por cada respuesta correcta |
+| Duelos de futbol, cuerda, limpieza y escondidas | 5 por cada gol o atajada, salto, depósito correcto o compañero encontrado |
+| Misiones de dibujo, inglés, puntualidad y uniforme | 5 por cada zona distinta bien pintada o respuesta correcta |
+| Los 12 retos anteriores | 80 adicionales por cada victoria |
+| Laberinto | 5 por cada 25 bolitas y 10 por cada suma |
+| Teatro | 5 por cada 10 flechas acertadas y un bono final de 10, 20 o 30 al llegar al 50 %, 75 % o 90 % de precisión |
+| Trompo | 20 por cada ronda ganada |
+| Balón libre del patio | 20 por gol al último jugador en tocar el balón |
+
+Los bloques de bolitas y flechas se cuentan dentro de una misma partida. Los puntos por avances ya conseguidos cuentan aunque se termine el turno. El récord interno de un minijuego se lleva por separado. Los puntos del juego son independientes de las calificaciones escolares.
 
 ## Cómo se conserva la partida
 
-- El servidor guarda los puntos confirmados y qué premios recibió cada alumno. Al volver con el mismo ID, incluso desde otro celular, se recuperan el puntaje personal y el marcador de los grupos. Los premios de una sola ocasión se acreditan una vez por perfil. Las victorias del trompo y los goles pueden repetirse.
+- El servidor guarda los puntos confirmados y qué premios recibió cada alumno. Al volver con el mismo ID, incluso desde otro celular, se recuperan el puntaje personal y el marcador de los grupos. Se mantienen los premios obtenidos antes de la actualización.
 - Al entrar con el mismo ID en otro celular, tablet o computadora se recupera la última partida confirmada. Incluye la ubicación, estrellas, preguntas de las estaciones, retos completados, desbloqueos, goles y récords del teatro y del laberinto. Una ronda de minijuego a medias se vuelve a empezar. Solo puede estar activa una sesión por ID.
 - Antes de cambiar de dispositivo, abre **Mapa → Tu partida**. Si hay cambios pendientes, pulsa **Guardar en la nube ahora** y espera el mensaje **Partida guardada en la nube**. Si el avance es de una versión anterior a v23, haz este paso primero en el equipo y navegador donde jugabas. Si ese navegador ya perdió la copia anterior, solo se podrá recuperar lo que llegó al servidor.
 - En una interrupción de red, el navegador conserva los cambios pendientes si tiene almacenamiento disponible. Vuelve a entrar desde ese mismo navegador para sincronizar. **Guardar copia completa** y **Restaurar copia** siguen disponibles como respaldo personal del mismo perfil.
 - Si falla el envío de un premio, se reintenta con el mismo identificador. Cuando se permite el almacenamiento local, la cola persiste en IndexedDB. Antes de borrar los datos o cambiar de navegador conviene recuperar la conexión en el equipo original y comprobar los puntos. La copia de la aventura no incluye los envíos pendientes.
-- La pestaña recuerda qué hitos de una sola ocasión confirmó durante la sesión de cada alumno. Si se repiten, evita nuevas solicitudes. El servidor sigue comprobando la identidad y las reglas de los premios.
+- La sala anuncia la nueva tabla al entrar o reanudar la sesión con `scoring: 2`. Si la sala sigue usando la primera versión, los clientes mantienen la guía y las claves antiguas. Las pestañas antiguas y los envíos pendientes conservan sus reglas originales.
 
 ## Novedades de v16
 
@@ -75,7 +79,7 @@ Los premios únicos suman 1,090 puntos posibles por alumno. El récord interno d
 - **Escondidas con Romina:** habla con ella junto al teatro. Cuenta inicial de
   cinco segundos, cinco compañeros entre ocho escondites posibles, dos minutos,
   pistas, pausa y reintento. Si juegas como Romina se esconden otros compañeros.
-  El logro suma 80 puntos la primera vez; las repeticiones mejoran el récord.
+  Cada compañero encontrado suma 5 y encontrar a todos añade 80 puntos.
 - **Clima de Nuevo Laredo:** temperatura en °C con un decimal, consulta al abrir
   y cada 15 minutos, lluvia/nubes/niebla/nieve en exteriores, indicador de último
   dato si no hay conexión. Las demostraciones son temporales y están rotuladas.

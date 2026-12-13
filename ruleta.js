@@ -64,14 +64,15 @@
 
   function next() {
     if (!queue.length) return;
-    const {group,points} = queue.shift(), team = teams[group];
+    const {group,points,quick} = queue.shift(), team = teams[group];
     const quiet = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const cabinet = window.frameElement?.dataset?.maquinita === 'escolar';
-    const spin = quiet ? 0 : queue.length ? 900 : cabinet ? 1280 : 1640;
+    const spin = quiet ? 0 : quick ? 380 : queue.length ? 900 : cabinet ? 1280 : 1640;
     const started = performance.now();
     panel = document.createElement('div');
     panel.id = 'school-roulette';
     panel.dataset.group = group;
+    if (quick) panel.dataset.quick = 'true';
     panel.dataset.phase = 'spinning';
     panel.style.setProperty('--turn', team.turn+'deg');
     panel.style.setProperty('--spin', spin+'ms');
@@ -103,17 +104,17 @@
     const observer = window.MutationObserver && new MutationObserver(mount);
     observer?.observe(document.body, {subtree:true, attributes:true, attributeFilter:['open']});
     document.addEventListener('fullscreenchange', mount);
-    if (spin) for (const tick of [.06,.19,.37,.61]) later(()=>cue('pac-dot'),spin*tick);
+    if (spin && !quick) for (const tick of [.06,.19,.37,.61]) later(()=>cue('pac-dot'),spin*tick);
     later(() => {
       panel.dataset.phase = 'won';
       panel.querySelector('.ru-target').textContent = '¡Para '+team.label+'!';
       panel.querySelector('.ru-teacher').textContent = team.teacher;
       if (!quiet) panel.querySelector('.ru-sparks').innerHTML = confetti();
-      cue('victory');
+      if (!quick) cue('victory');
       later(() => {
         panel.dataset.phase = 'leaving';
         later(() => { clear(); next(); }, quiet ? 0 : 160);
-      }, queue.length ? 1400 : cabinet ? 1740 : 2160);
+      }, quick ? 850 : queue.length ? 1400 : cabinet ? 1740 : 2160);
     }, spin);
 
     function clear() {
@@ -137,7 +138,12 @@
     if (typeof id !== 'string' || !id || seen.has(id) || typeof group !== 'string' || !Object.hasOwn(teams,group) ||
         !Number.isSafeInteger(points) || points<=0) return;
     seen.add(id);
-    queue.push({group,points});
+    // Fast consecutive actions can earn several small prizes while the wheel
+    // is spinning. Combine only waiting receipts already assigned to the same team.
+    const quick = points === 5;
+    const bundle = quick && queue.find(prize => prize.quick && prize.group === group);
+    if (bundle) bundle.points += points;
+    else queue.push({group,points,quick});
     if (!panel) next();
   }
   window.addEventListener('sala-left', reset);

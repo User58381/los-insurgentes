@@ -15,7 +15,7 @@
     }
     return false;
   }
-  let profile, guest=false, timer, sending = false, retryDelay = 1000, database;
+  let profile, guest=false, timer, sending = null, retryDelay = 1000, database;
   const table = 'pending';
   function openDatabase() {
     if (!database) {
@@ -47,37 +47,82 @@
     if (profile) timer = setTimeout(flush, delay);
   }
 
+  function forget(item, accepted) {
+    if (!pending.delete(item.eventId)) return;
+    if (accepted && milestones.test(item.key)) {
+      if (!confirmed.has(item.profile)) confirmed.set(item.profile, new Set());
+      confirmed.get(item.profile).add(item.key);
+    }
+    // The final score can arrive while the original write is still pending.
+    // If deletion fails, a later login replays the same UUID safely.
+    if (!item.guest) return Promise.resolve(item.persist).then(() =>
+      transact('readwrite', store => store.delete(item.eventId))).catch(() => {});
+  }
+
   async function flush() {
     if (!profile || sending) return;
-    sending = true;
+    const run = sending = {};
     let delay = 0;
     try {
-      for (;;) {
+      while (sending === run) {
         const item = Array.from(pending.values()).find(i => i.profile === profile && i.ready);
         if (!item || !profile) break;
+        let accepted = false;
         try {
-          await window.SchoolSala.submitScore(item.key, item.eventId);
-          // The active profile may have changed while the request was in flight.
-          if ((!item.guest || item.profile===profile) && milestones.test(item.key)) {
-            if (!confirmed.has(item.profile)) confirmed.set(item.profile, new Set());
-            confirmed.get(item.profile).add(item.key);
-          }
+          item.flight = window.SchoolSala.submitScore(item.key, item.eventId);
+          await item.flight;
+          accepted = true;
         } catch (error) {
           if (error.code !== 'invalid_request') {
+            if (sending !== run) break;
             delay = retryDelay;
             retryDelay = Math.min(30000, retryDelay * 2);
             break;
           }
+        } finally {
+          item.flight = null;
         }
-        pending.delete(item.eventId);
-        // A failed delete is safe. On the next visit the same UUID is replayed.
-        if (!item.guest) await transact('readwrite', store => store.delete(item.eventId)).catch(() => {});
-        retryDelay = 1000;
+        await forget(item, accepted);
+        if (sending === run) retryDelay = 1000;
       }
     } finally {
-      sending = false;
-      if (delay) schedule(delay);
+      if (sending === run) {
+        sending = null;
+        if (delay) schedule(delay);
+      }
     }
+  }
+
+  // Called synchronously before sala-left clears guest data. Only the room
+  // knows the departing token. No delayed send may consult the next session.
+  function finish(submit) {
+    const queue = Array.from(pending.values()).filter(item => item.profile === profile);
+    if (!queue.length) return null;
+    let expired = false, complete = true, timeout;
+    const limit = new Promise(resolve => {
+      timeout = setTimeout(() => { expired = true; resolve(false); }, 2100);
+    });
+    async function send() {
+      while (!expired && queue.length) {
+        const item = queue.shift();
+        for (let attempt = 0; attempt < 2 && !expired; attempt++) {
+          try {
+            // Share an in-flight request. A lost receipt gets one retry.
+            await (item.flight || submit(item.key, item.eventId));
+            void forget(item, true);
+            break;
+          } catch (error) {
+            if (error.code === 'invalid_request') void forget(item, false);
+            if (attempt || ['invalid_request', 'expired', 'rate_limited'].includes(error.code)) {
+              complete = false;
+              break;
+            }
+          }
+        }
+      }
+    }
+    const done = Promise.all([send(), send(), send()]).then(() => complete);
+    return Promise.race([done, limit]).finally(() => clearTimeout(timeout));
   }
 
   async function record(key) {
@@ -88,9 +133,12 @@
     const current = {...item, guest, ready: false};
     pending.set(item.eventId, current);
     // If the browser blocks storage, the session still sends its events from memory.
-    if (!guest) await transact('readwrite', store => store.put(item)).catch(() => {});
+    if (!guest) {
+      current.persist = transact('readwrite', store => store.put(item)).catch(() => {});
+      await current.persist;
+    }
     current.ready = true;
-    schedule();
+    if (profile === item.profile && pending.has(item.eventId)) schedule();
   }
 
   window.addEventListener('sala-joined', async event => {
@@ -115,11 +163,12 @@
       guest=false;
     }
     profile = null;
+    sending = null;
     clearTimeout(timer);
   });
   window.addEventListener('online', () => { retryDelay = 1000; schedule(); });
   window.SchoolGamePoints = {
-    record,
+    record, finish,
     hasPending: () => Boolean(profile) && Array.from(pending.values()).some(item => item.profile === profile)
   };
 })();
