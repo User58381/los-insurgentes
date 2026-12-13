@@ -361,6 +361,39 @@
     return list;
   }
 
+  // Measure on layout changes, not on movement packets or animation frames.
+  // The scrolling window fits whole rows even when text wraps or the HUD zooms.
+  function fitOnlineList() {
+    if (!window.ResizeObserver) return;
+    const world = document.getElementById('world-ui');
+    const pad = document.getElementById('dpad');
+    const summary = sidebar.querySelector('summary');
+    const scroller = sidebarPeople.parentElement;
+    function fit() {
+      const first = sidebarPeople.firstElementChild;
+      if (!first || sidebar.hidden) return;
+      const row = first.getBoundingClientRect().height;
+      if (!row) return; // The player collapsed the list.
+      const zoom = world.getBoundingClientRect().height / world.clientHeight;
+      const cap = Number(getComputedStyle(sidebarPeople).getPropertyValue('--visible-rows'));
+      const space = pad.getBoundingClientRect().top - summary.getBoundingClientRect().bottom - 8 * zoom;
+      const count = Math.max(0, Math.min(cap, sidebarPeople.childElementCount, Math.floor(space / row)));
+      const height = count * row;
+      const notice = sidebarNotice.getBoundingClientRect().height;
+      scroller.style.maxHeight = (height / zoom) + 'px';
+      sidebar.classList.toggle('count-only', !count);
+      sidebar.classList.toggle('hide-notice', height + notice > space);
+    }
+    const observer = new ResizeObserver(fit);
+    for (const node of [world, pad, summary, sidebarPeople, sidebarNotice]) observer.observe(node);
+    new MutationObserver(fit).observe(document.documentElement, {attributes:true, attributeFilter:['data-touch-size']});
+    summary.addEventListener('click', event => {
+      if (!sidebar.classList.contains('count-only')) return;
+      event.preventDefault();
+      open();
+    });
+  }
+
   function refreshSidebar() {
     if (!sidebar) return;
     const show = Boolean(session && hooks.isPlaying());
@@ -761,7 +794,10 @@
     hooks = options;
     document.getElementById('world-ui').insertAdjacentHTML('beforeend', `
       <aside id="sala-sidebar" aria-label="Jugadores en línea" hidden>
-        <details open><summary><span data-online-count>En línea</span></summary><ul data-online-people></ul></details>
+        <details open>
+          <summary><span data-online-count>En línea</span></summary>
+          <div class="online-scroll"><ul data-online-people></ul></div>
+        </details>
         <p data-online-notice role="status" aria-live="polite"></p>
       </aside>`);
     document.getElementById('game-shell').insertAdjacentHTML('beforeend', `
@@ -794,6 +830,7 @@
     sidebarLabel = sidebar.querySelector('[data-online-count]');
     sidebarPeople = sidebar.querySelector('[data-online-people]');
     sidebarNotice = sidebar.querySelector('[data-online-notice]');
+    fitOnlineList();
     ui.hudButton = labelButton(document.querySelector('.hud-actions'), 'sala-hud-button', 'Sala', 'square-button');
     ui.mapButton = labelButton(document.querySelector('.map-guide'), 'sala-map-button', 'Entrar a la sala con mi ID', 'uniform-button');
     if(cabinet){

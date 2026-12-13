@@ -128,6 +128,23 @@ async function run(browser) {
       JSON.stringify(s).toUpperCase().includes(pass)||JSON.stringify(s).includes(profile)),{pass,profile:joined.profileKey}));
     return {p,joined};
   }
+  async function checkSidebar(p,atEnd=false){
+    const list=p.locator('[data-online-people]');
+    await list.locator('li').nth(1).waitFor();
+    const clipped=await list.evaluate(async(ul,atEnd)=>{
+      const viewport=ul.closest('.online-scroll') || ul;
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      viewport.scrollTop=atEnd?viewport.scrollHeight:0;
+      const box=viewport.getBoundingClientRect();
+      const rows=[...ul.children];
+      return (atEnd?rows.slice(-2):rows.slice(0,2)).flatMap((row,i)=>['b','small'].flatMap(tag=>{
+        const el=row.querySelector(tag), r=el.getBoundingClientRect();
+        const overflow=Math.max(box.top-r.top, r.bottom-box.bottom, box.left-r.left, r.right-box.right);
+        return r.height && overflow<=1 ? [] : [{row:i+1,tag,overflow}];
+      }));
+    },atEnd);
+    assert.deepEqual(clipped,[],'Online names and locations must fit for both players');
+  }
   async function award({p,joined},key,points,loseAck=false){
     const start=log.length;
     dropNext=loseAck;
@@ -153,12 +170,17 @@ async function run(browser) {
   const student=(await api({action:'join',studentId:pupil.id})).json;
   assert.equal(student.displayName,pupil.displayName);
   await api({action:'sync',token:student.token,x:1064,y:1170,dir:'up',room:'outside'});
-  const girl=await guest(home,'girl'),boy=await guest(cab,'boy');
+  const girl=await guest(home,'girl');
+  // Both the visitor's "(tú)" and the anonymous pupil's class can wrap on phones.
+  await checkSidebar(girl.p);
+  const boy=await guest(cab,'boy');
   assert.notEqual(girl.joined.profileKey,boy.joined.profileKey);
   assert.notEqual(girl.joined.playerId,boy.joined.playerId);
   assert.equal(count('sala_sessions'),3);
   for(const [one,other] of [[girl,boy],[boy,girl]]){
     await one.p.locator('[data-online-people]').filter({hasText:other.joined.displayName}).waitFor();
+    await checkSidebar(one.p);
+    await checkSidebar(one.p,true);
     assert(!await one.p.evaluate(name=>document.body.innerText.includes(name),pupil.displayName));
     assert(one.joined.online.some(row=>row.playerId===student.playerId&&!row.characterId&&row.displayName!==pupil.displayName));
     assert(log.some(r=>r.input.action==='sync'&&r.input.token===one.joined.token&&r.input.avatar===one.joined.avatar));
