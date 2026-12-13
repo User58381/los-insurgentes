@@ -140,3 +140,12 @@
   #guest-pass header { padding-block:.2em; }
   #guest-pass .guest-actions { gap:.46em; }
 }
+@media (max-width: 300px) {
+  #guest-pass { --pass-space: .46em; --pass-gap: .48em; overflow-wrap: anywhere; }
+  #guest-pass header svg, #guest-pass .guest-hint svg { display: none; }
+  #guest-pass h2 { font-size: 1.15em; }
+  #guest-pass .guest-choices { gap: .36em; }
+  #guest-pass .guest-choices canvas { height: 4em; }
+  #guest-pass .guest-hint b { white-space: normal; }
+  #guest-code { min-width: 0; font-size: 16px; letter-spacing: .04em; }
+}

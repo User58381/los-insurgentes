@@ -2,6 +2,7 @@
   'use strict';
   const M=window.SchoolMissions,C=window.SchoolCharacters,K=window.SchoolKeyboard,$=id=>document.getElementById(id);
   const dialog=$('missions-dialog'),canvas=$('missions-canvas'),ctx=canvas.getContext('2d'),held=new Set(),touch=new Map();
+  const touchInput=window.matchMedia('(pointer: coarse)');
   let opened=false,state=null,options={},padVector={x:0,y:0},selectedAnswer=0,questionKey='',phaseKey='',menuDirection='',menuAt=0,lastSound=null;
   function clear(){held.clear();touch.clear();padVector={x:0,y:0};document.querySelectorAll('[data-mission-direction]').forEach(button=>button.classList.remove('pressed'));}
   function text(id,value){const next=String(value);if($(id).textContent!==next)$(id).textContent=next;}
@@ -22,17 +23,17 @@
     for(const region of state.regions){
       regionPath(region);ctx.fillStyle=region.paint===null?'#f3f0e5':M.COLORS[region.paint].color;ctx.fill();ctx.strokeStyle='#2c4e42';ctx.lineWidth=3;ctx.stroke();
       if(region===hovered&&state.phase==='playing'){regionPath(region);ctx.strokeStyle='#e49f3b';ctx.lineWidth=5;ctx.stroke();}
-      const [x,y]=region.label;ctx.fillStyle='#fffdf2ee';ctx.beginPath();ctx.arc(x,y,11,0,Math.PI*2);ctx.fill();caption(region.key,x,y+5,16);
+      const [x,y]=region.label;ctx.fillStyle='#fffdf2ee';ctx.beginPath();ctx.arc(x,y,17,0,Math.PI*2);ctx.fill();caption(region.key,x,y+10,30);
     }
-    caption('ESCUELA',360,169,13);
+    caption('ESCUELA',360,166,13);
     for(const chip of M.PALETTE){
       box(chip.x,chip.y,chip.width,chip.height,chip.color,state.selectedColor===chip.key-1?'#153f36':'#799584',7);
       const color=[0,3,4].includes(chip.key-1)?'#fffef5':'#193e32';caption(chip.key,chip.x+chip.width/2,chip.y+20,19,color);caption(chip.name,chip.x+chip.width/2,chip.y+39,14,color);
       if(state.selectedColor===chip.key-1){ctx.strokeStyle='#fff6c8';ctx.lineWidth=2;ctx.strokeRect(chip.x+5,chip.y+5,chip.width-10,chip.height-10);}
     }
     if(state.phase==='playing'){
-      const {x,y}=state.cursor;ctx.save();ctx.translate(x,y);ctx.strokeStyle='#ffffff';ctx.lineWidth=5;ctx.beginPath();ctx.arc(0,0,9,0,Math.PI*2);ctx.stroke();ctx.strokeStyle='#16483c';ctx.lineWidth=2;ctx.stroke();
-      ctx.fillStyle=M.COLORS[state.selectedColor].color;ctx.fillRect(5,-22,20,17);ctx.strokeRect(5,-22,20,17);ctx.beginPath();ctx.arc(15,-23,8,Math.PI,Math.PI*2);ctx.stroke();ctx.restore();
+      const {x,y}=state.cursor;ctx.save();ctx.translate(x,y);ctx.strokeStyle='#ffffff';ctx.lineWidth=5;ctx.beginPath();ctx.arc(0,0,hovered?20:9,0,Math.PI*2);ctx.stroke();ctx.strokeStyle='#16483c';ctx.lineWidth=2;ctx.stroke();
+      ctx.translate(9,-9);ctx.fillStyle=M.COLORS[state.selectedColor].color;ctx.fillRect(5,-22,20,17);ctx.strokeRect(5,-22,20,17);ctx.beginPath();ctx.arc(15,-23,8,Math.PI,Math.PI*2);ctx.stroke();ctx.restore();
     }
   }
   function schoolIcon(){box(200,190,320,190,'#f0c767');ctx.fillStyle='#cb6653';ctx.beginPath();ctx.moveTo(180,190);ctx.lineTo(360,75);ctx.lineTo(540,190);ctx.closePath();ctx.fill();ctx.stroke();box(320,272,80,108,'#6cacc4');box(230,223,60,56,'#9cd5e2');box(430,223,60,56,'#9cd5e2');caption('LOS INSURGENTES',360,250,20);}
@@ -49,7 +50,7 @@
   }
   function clock(card){
     const x=360,y=220,r=140;ctx.fillStyle='#fffdf2';ctx.strokeStyle='#2a5647';ctx.lineWidth=7;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();ctx.stroke();
-    for(let n=1;n<=12;n++){const a=n*Math.PI/6-Math.PI/2;caption(n,x+Math.cos(a)*112,y+Math.sin(a)*112+7,24);}
+    for(let n=1;n<=12;n++){const a=n*Math.PI/6-Math.PI/2;caption(n,x+Math.cos(a)*112,y+Math.sin(a)*112+10,32);}
     const hand=(angle,length,width,color)=>{ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+Math.cos(angle)*length,y+Math.sin(angle)*length);ctx.stroke();};
     hand((card.hour%12+card.minute/60)*Math.PI/6-Math.PI/2,72,10,'#2e6151');hand(card.minute*Math.PI/30-Math.PI/2,101,6,'#c87c3f');ctx.fillStyle='#295545';ctx.beginPath();ctx.arc(x,y,8,0,Math.PI*2);ctx.fill();caption(card.period,x,405,22);
   }
@@ -72,18 +73,30 @@
   function pause(){if(!opened)return;if(state.phase==='paused')M.resume(state);else M.pause(state);clear();render();}
   function render(){
     if(!opened)return;const task=M.TASKS[state.id],drawingRound=state.type==='drawing',playing=state.phase==='playing';
-    text('missions-progress',state.score+' / '+(drawingRound?state.regions.length:state.cards.length)+(drawingRound?' zonas':' respuestas'));
-    text('missions-record',options.record?.won?'✓ Misión conseguida':'Nueva misión');text('missions-message',state.message);
+    const feedback=$('missions-message'),touchScreen=touchInput.matches;
+    if(phaseKey!==state.phase){
+      dialog.dataset.phase=state.phase;
+      dialog.scrollTop=0;
+    }
+    const target=drawingRound?state.regions.length:state.cards.length;
+    text('missions-progress',touchScreen&&playing?state.score+'/'+target:state.score+' / '+target+(drawingRound?' zonas':' respuestas'));
+    text('missions-record',options.record?.won?'✓ Misión conseguida':'Nueva misión');
+    // Keep one visible copy of each invitation or question.
+    const repeated=state.phase==='intro'||(playing&&!drawingRound&&state.message===state.cards[state.index].prompt);
+    if(feedback.hidden!==repeated)feedback.hidden=repeated;
+    const message=state.phase==='paused'?'Misión en pausa. Puedes continuar cuando quieras.':state.message;
+    text('missions-message',touchScreen && drawingRound?message.replace('rellena con Enter / A','toca la figura').replace('pulsa Enter / A','toca la figura'):message);
     $('missions-copy').hidden=state.phase!=='intro';$('missions-drawing-controls').hidden=!drawingRound||!playing;
     $('missions-questions').hidden=drawingRound||!playing;$('missions-timer').hidden=!drawingRound;
     if(drawingRound){const seconds=Math.max(0,Math.ceil(state.remaining-.000001));text('missions-time',Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'));$('missions-timer').classList.toggle('urgent',seconds<=10);$('missions-time').setAttribute('aria-label','Tiempo restante: '+seconds+' segundos');}
     const enabled=options.isSoundEnabled?.()!==false;lastSound=enabled;$('missions-sound').setAttribute('aria-pressed',String(enabled));text('missions-sound',enabled?'♫':'♪');$('missions-sound').setAttribute('aria-label',enabled?'Silenciar sonido':'Activar sonido');
-    $('missions-pause').disabled=['intro','complete'].includes(state.phase);text('missions-pause',state.phase==='paused'?'▶ Continuar':'Ⅱ Pausa');
-    text('missions-action',state.phase==='intro'?'Enter / A · Comenzar':state.phase==='paused'?'Enter / A · Continuar':state.phase==='complete'?'Enter / A · Volver':drawingRound?'A · Rellenar':state.answered?(state.index+1===state.cards.length?'Enter / A · Terminar misión':'Enter / A · Siguiente'):'Enter / A · Responder');
+    $('missions-pause').disabled=['intro','complete'].includes(state.phase);text('missions-pause',state.phase==='paused'?'▶ Continuar':touchScreen?'Pausa':'Ⅱ Pausa');
+    const label=state.phase==='intro'?'Comenzar':state.phase==='paused'?'Continuar':state.phase==='complete'?'Volver':drawingRound?'Rellenar':state.answered?(state.index+1===state.cards.length?'Terminar misión':'Siguiente'):'Responder';
+    text('missions-action',(touchScreen?'':drawingRound&&playing?'A · ':'Enter / A · ')+label);
     if(!drawingRound&&playing){
       const card=state.cards[state.index];text('missions-prompt',card.prompt);const signature=state.index+':'+state.answered;
       if(signature!==questionKey){
-        questionKey=signature;selectedAnswer=state.answered?selectedAnswer:0;$('missions-answers').replaceChildren();
+        questionKey=signature;dialog.dataset.picture=card.picture;dialog.dataset.answered=String(state.answered);dialog.scrollTop=0;selectedAnswer=state.answered?selectedAnswer:0;$('missions-answers').replaceChildren();
         card.options.forEach((choice,index)=>{const button=document.createElement('button');button.type='button';button.className='mission-answer';button.textContent=choice;button.disabled=state.answered;button.setAttribute('aria-pressed',String(index===selectedAnswer));if(state.answered&&index===card.answer)button.classList.add('correct');button.addEventListener('focus',()=>{selectedAnswer=index;});button.addEventListener('click',()=>answer(index));$('missions-answers').append(button);});
         if(state.answered)K.focus($('missions-action'));else K.focus($('missions-answers').children[selectedAnswer]);
       }
@@ -100,7 +113,15 @@
   }
   function open(config){
     if(opened)return;options=config;state=M.createState(config.id,config.game,config.hostId);questionKey='';phaseKey='';selectedAnswer=0;menuDirection='';menuAt=0;clear();
-    text('missions-title',M.TASKS[state.id].title);text('missions-commission',M.TASKS[state.id].commission);text('missions-copy',M.TASKS[state.id].copy);
+    const task=M.TASKS[state.id],touchScreen=touchInput.matches;
+    dialog.dataset.mission=state.id;
+    const touchCopy={
+      dibujo:'Tienes 3 minutos y 30 segundos para pintar 12 zonas. Toca un color y luego la figura con el mismo número. Si te equivocas, vuelve a pintarla.',
+      puntualidad:'Entramos a las 8:00 a. m. y salimos a las 12:30 p. m. Lee los relojes y elige los hábitos que te ayudan a llegar a tiempo.',
+      uniforme:'Mira el día y la imagen. ¿Es el uniforme habitual? Toca Verdadero o Falso. En días fríos se permite el conjunto de invierno. Educación Física sigue el horario de cada grupo.',
+      ingles:'Hello! Mira los colores y los útiles escolares. Toca la palabra correcta en inglés. Si te equivocas, puedes volver a intentarlo.'
+    };
+    text('missions-title',task.title);text('missions-commission',task.commission);text('missions-copy',touchScreen&&touchCopy[state.id]||task.copy);
     text('missions-help',state.type==='drawing'?'Flechas / palanca: cubeta · Enter / A: rellenar · Z / X o LB / RB: color · 1 a 6: elegir color · E / START: pausa · Espacio / B: volver. También puedes tocar los colores y el dibujo.':'Flechas / cruceta: elegir · Enter / A: confirmar · E / START: pausa · Espacio / B: volver.');
     const host=C.find(config.game,state.hostId),portrait=$('missions-portrait'),context=portrait.getContext('2d');context.clearRect(0,0,portrait.width,portrait.height);C.draw(context,config.game,config.images,host,config.day,50,108,100);text('missions-host',host.name);
     $('missions-palette').replaceChildren();M.COLORS.forEach((color,index)=>{const button=document.createElement('button');button.type='button';button.dataset.color=String(index);button.style.setProperty('--paint-color',color.color);button.textContent=color.key+' · '+color.name;button.addEventListener('click',()=>{M.color(state,index);render();});$('missions-palette').append(button);});

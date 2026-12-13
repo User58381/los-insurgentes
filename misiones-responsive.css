@@ -1,0 +1,153 @@
+/* Teacher missions. Keep the 720:460 playfield at its native aspect ratio so
+   a tap on a numbered zone still maps to the same drawing coordinate. */
+#missions-dialog {
+  --mission-gap: 10px;
+  width: min(840px, calc(100% - 16px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  max-width: none;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  max-height: calc(100dvh - 12px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: clamp(12px,2vmin,20px);
+  touch-action: pan-y;
+}
+#missions-dialog[open] {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: var(--mission-gap);
+}
+#missions-dialog :is(.mission-invitation,.mission-status,.mission-feedback,.mission-palette,.mission-dpad,
+  .mission-color-hint,.mission-answers,#missions-help,#missions-prompt,#missions-action) { margin: 0; }
+#missions-dialog :is(.mission-answer,.mission-palette button,#missions-action) {
+  min-width: 0; line-height: 1.2; touch-action: manipulation;
+}
+#missions-dialog #missions-action { padding: 10px; min-height: 44px; }
+#missions-dialog .mission-feedback { min-height: 0; padding: 8px 12px; line-height: 1.3; }
+#missions-dialog #missions-canvas {
+  justify-self: center; align-self: center;
+  width: min(100%, 720px, 45dvh);
+  image-rendering: auto; border: none; outline: 2px solid #a9bea0;
+}
+#missions-dialog:not([data-mission=dibujo]) #missions-canvas,
+#missions-dialog:not([data-phase=playing]) #missions-canvas { touch-action: pan-y; }
+#missions-dialog #missions-prompt { margin-bottom: 8px; font-size: clamp(17px,2.3vmin,21px); line-height: 1.25; }
+#missions-dialog .mission-answer { padding: 9px 11px; min-height: 44px; }
+#missions-dialog .mission-answers { grid-template-columns: repeat(auto-fit,minmax(min(100%,155px),1fr)); }
+#missions-dialog #missions-drawing-controls { display: grid; gap: var(--mission-gap); }
+#missions-dialog .mission-palette { grid-template-columns: repeat(6,minmax(0,1fr)); }
+#missions-dialog[data-mission=dibujo][data-phase=playing] #missions-canvas {
+  width: min(100%,720px, max(45dvh, calc((100dvh - 438px) * 1.565)));
+}
+#missions-dialog:not([data-phase=playing]) #missions-pause { display: none; }
+#missions-dialog #missions-action { position: sticky; bottom: 0; }
+@media (pointer:coarse), (max-height:850px), (max-width:720px) {
+  #missions-dialog { --mission-gap: 8px; padding: 12px; border-radius: 15px; }
+  #missions-dialog :is(#missions-help, .mission-color-hint) { display: none; }
+  #missions-dialog .mission-heading { gap: 7px; }
+  #missions-dialog .mission-heading h2 { font-size: clamp(19px,4.8vmin,24px); line-height: 1.15; }
+  #missions-dialog .mission-invitation { padding: 12px; line-height: 1.4; }
+  #missions-dialog .mission-status { gap: 6px; }
+  #missions-dialog .mission-status .uniform-button { min-height: 42px; padding: 6px 8px; font-size: 14px; }
+  #missions-dialog #missions-sound { min-width: 42px; font-size: 20px; }
+  #missions-dialog #missions-timer { min-width: 0; margin-left: auto; padding: 5px; gap: 4px; }
+  #missions-dialog #missions-timer small { display: none; }
+  #missions-dialog #missions-timer strong { font-size: 20px; }
+  #missions-dialog #missions-timer > span { font-size: 18px; }
+  #missions-dialog[data-phase=playing] { grid-template-columns: minmax(0,1fr) auto; }
+  #missions-dialog[data-phase=playing] > * { grid-column: 1/-1; }
+  #missions-dialog[data-phase=playing] .mission-heading { display: contents; }
+  #missions-dialog[data-phase=playing] .mission-heading > :not(button),
+  #missions-dialog[data-phase=playing] #missions-record { display: none; }
+  #missions-dialog[data-phase=playing] #missions-close { grid-area: 1/2; }
+  #missions-dialog[data-phase=playing] .mission-status { grid-area: 1/1; }
+  #missions-dialog #missions-progress { font-size: 14px; margin-right: auto; }
+  #missions-dialog .mission-palette { gap: 6px; }
+  #missions-dialog .mission-palette button { padding: 5px 2px 9px; min-height: 42px; font-size: 13px; }
+  #missions-dialog .mission-answers { gap: 8px; }
+  #missions-dialog .mission-answer { padding: 7px; }
+  #missions-dialog .mission-dpad { gap: 5px; }
+  #missions-dialog .mission-dpad button { min-width: 0; flex: 1; max-width: 65px; height: 44px; }
+  #missions-dialog[data-mission=dibujo][data-phase=playing] #missions-canvas { width: min(100%,720px,76dvh); }
+}
+@media (pointer:coarse) {
+  /* Tapping a choice already validates it. Keep the button for continuing. */
+  #missions-dialog[data-phase=playing][data-answered=false]:not([data-mission=dibujo]) #missions-action { display: none; }
+}
+@media (max-width:650px), (max-height:570px) {
+  #missions-dialog:not([data-phase=playing]) #missions-canvas,
+  #missions-dialog[data-phase=intro] #missions-progress { display: none; }
+  #missions-dialog .mission-palette { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  #missions-dialog[data-answered=true] .mission-answer:not(.correct) { display: none; }
+  #missions-dialog .mission-answer.correct { grid-column: 1/-1; }
+  #missions-dialog[data-answered=true]:not([data-mission=dibujo]) #missions-canvas { display: none; }
+  #missions-dialog .mission-feedback { font-size: 15px; padding: 7px 9px; }
+}
+@media (max-width:449px), (max-width:520px) and (min-height:571px) {
+  #missions-dialog .mission-heading #missions-host { margin: 3px 0 0; }
+  #missions-dialog .mission-heading .eyebrow { font-size: 11px; margin: 0 0 4px; }
+  #missions-dialog[data-mission=uniforme] .mission-answers { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  #missions-dialog[data-picture=clock] .mission-answers,
+  #missions-dialog[data-mission=ingles] .mission-answers { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  #missions-dialog[data-picture=clock] .mission-answer,
+  #missions-dialog[data-mission=ingles] .mission-answer { font-size: 15px; padding-inline: 2px; text-align: center; }
+  #missions-dialog[data-mission=puntualidad]:not([data-picture=clock]) .mission-answers { grid-template-columns: 1fr; }
+  #missions-dialog[data-mission=dibujo][data-phase=playing] {
+    grid-template-columns: minmax(0,1fr) 34px 42px;
+  }
+  #missions-dialog[data-mission=dibujo][data-phase=playing] .mission-status { grid-area: 1/1/2/-2; gap: 4px; }
+  #missions-dialog[data-phase=playing] #missions-pause { font-size: 13px; padding-inline: 4px; }
+  #missions-dialog[data-phase=playing] #missions-timer strong { font-size: 17px; }
+  #missions-dialog[data-phase=playing] #missions-progress { font-size: 13px; }
+  #missions-dialog[data-mission=dibujo][data-phase=playing] #missions-close { grid-area: 1/-2; }
+  #missions-dialog #missions-drawing-controls { display: contents; }
+  #missions-dialog .mission-palette { grid-column: 1/-1; }
+  #missions-dialog .mission-dpad { grid-column: 1; }
+  #missions-dialog[data-mission=dibujo][data-phase=playing] #missions-action { grid-column: 2/-1; font-size: 14px; padding-inline: 3px; }
+  #missions-dialog[data-phase=playing] #missions-timer > span { display: none; }
+}
+@media (max-height:560px) {
+  #missions-dialog { --mission-gap: 6px; padding: 8px 10px 12px; }
+  #missions-dialog :is(.mission-invitation,.mission-feedback) { font-size: 14px; padding: 6px 8px; }
+  #missions-dialog #missions-canvas { width: min(100%,36dvh); }
+  #missions-dialog[data-mission=dibujo][data-phase=playing] #missions-canvas { width: min(100%,max(190px,calc((100dvh - 304px) * 1.565))); }
+}
+@media (max-width:449px) and (max-height:560px) {
+  /* The final two questions are text exercises. Keep all long choices in reach. */
+  #missions-dialog[data-mission=puntualidad]:not([data-picture=clock]) #missions-canvas { display: none; }
+}
+@media (max-width:310px) {
+  #missions-dialog { padding: 7px; }
+  #missions-dialog[data-phase=playing] #missions-sound { min-width: 35px; padding-inline: 4px; }
+  #missions-dialog .mission-palette button { font-size: 12px; }
+  #missions-dialog[data-phase=playing]:not([data-mission=dibujo]) .mission-answer { font-size: 14px; padding: 4px; }
+  #missions-dialog[data-phase=playing]:not([data-mission=dibujo]) #missions-message { max-height: 27dvh; overflow: auto; }
+}
+@media (min-width:450px) and (max-height:570px) {
+  #missions-dialog[data-phase=playing] { grid-template-columns: minmax(0,1fr) minmax(0,1.1fr) 42px; }
+  #missions-dialog[data-phase=playing] .mission-status { grid-area: 1/1/2/-2; }
+  #missions-dialog[data-phase=playing] #missions-close { grid-area: 1/-2; }
+  #missions-dialog[data-phase=playing] #missions-canvas { grid-area: 2/1; width: min(100%,52dvh); }
+  #missions-dialog[data-phase=intro] .mission-status { display: none; }
+  #missions-dialog[data-phase=playing] #missions-questions { grid-area: 2/2/4/-1; align-self: center; }
+  #missions-dialog[data-phase=playing][data-answered=true] #missions-questions { grid-row: 2; }
+  #missions-dialog[data-phase=playing][data-answered=true]:not([data-mission=dibujo]) #missions-message { grid-area: 2/1/4/2; align-self: center; }
+  #missions-dialog[data-phase=playing][data-answered=false]:not([data-mission=dibujo]) #missions-message { max-height: 29dvh; overflow-y: auto; }
+  #missions-dialog[data-phase=playing][data-answered=false]:not([data-mission=dibujo]):has(#missions-message:not([hidden])) #missions-canvas { width: min(100%,46dvh); }
+  #missions-dialog[data-phase=playing][data-answered=false]:not([data-mission=dibujo]):has(#missions-message[hidden]) #missions-canvas { width: min(100%,88dvh); grid-row: 2/4; }
+  #missions-dialog .mission-answers { grid-template-columns: 1fr; gap: 5px; }
+  #missions-dialog[data-mission=ingles] .mission-answers,
+  #missions-dialog[data-picture=clock] .mission-answers { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  #missions-dialog[data-mission=uniforme] .mission-answers { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  #missions-dialog .mission-answer { padding: 5px 4px; min-height: 40px; font-size: 15px; }
+  #missions-dialog #missions-prompt { font-size: 16px; }
+  #missions-dialog #missions-message { grid-area: 3/1; }
+  #missions-dialog:not([data-phase=playing]) #missions-message { grid-area: auto; }
+  #missions-dialog[data-phase=playing] #missions-action { grid-column: 2/-1; }
+  #missions-dialog[data-mission=dibujo][data-phase=playing] #missions-canvas { width: min(100%,75dvh); }
+  #missions-dialog[data-mission=dibujo][data-phase=playing] #missions-message { min-height: 48px; }
+  #missions-dialog #missions-drawing-controls { grid-area: 2/2/3/-1; align-self: center; }
+  #missions-dialog .mission-dpad button { height: 42px; }
+  #missions-dialog[data-mission=dibujo][data-phase=playing] #missions-action,
+  #missions-dialog[data-answered=true][data-phase=playing] #missions-action { grid-area: 3/2/4/-1; }
+}

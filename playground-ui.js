@@ -5,12 +5,17 @@
   let state=null,options={},opened=false,padVector={x:0,y:0},lastPhase='';
   const deposits=[];
   const reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)')||{matches:false};
+  const smallBoard=window.matchMedia?.('(max-width: 590px), (max-height: 530px)');
   const actor=(id)=>C.find(options.game,id),drawActor=(person,x,y,height=73,facing='down',motion=null)=>C.draw(ctx,options.game,options.images,person,options.day,x,y,height,facing,motion);
   function label(text,x,y,color='#fff1cf'){
-    const lines=text.split('\n'),extra=(lines.length-1)*18;
-    ctx.font='bold 16px Trebuchet MS';ctx.textAlign='center';const width=Math.max(...lines.map(line=>ctx.measureText(line).width))+18;
-    ctx.fillStyle='#17493ded';ctx.fillRect(x-width/2,y-18-extra,width,27+extra);ctx.fillStyle=color;
-    lines.forEach((line,index)=>ctx.fillText(line,x,y+2-extra+index*18));
+    const lines=text.split('\n'),size=smallBoard?.matches?24:16,step=size+2,extra=(lines.length-1)*step;
+    ctx.font='bold '+size+'px "Trebuchet MS", sans-serif';ctx.textAlign='center';
+    // Cada bote tiene 190 px disponibles. Los nombres se mantienen dentro del tablero.
+    const limit=lines.length>1?180:canvas.width-8;
+    const width=Math.min(limit,Math.max(...lines.map(line=>ctx.measureText(line).width))+18);
+    x=Math.max(width/2+4,Math.min(canvas.width-width/2-4,x));
+    ctx.fillStyle='#17493ded';ctx.fillRect(x-width/2,y-step-extra,width,step+9+extra);ctx.fillStyle=color;
+    lines.forEach((line,index)=>ctx.fillText(line,x,y+2-extra+index*step,width-18));
   }
   function football(){
     ctx.fillStyle='#4c9667';ctx.fillRect(0,0,720,420);
@@ -93,17 +98,20 @@
     const sound=options.isSoundEnabled?.()!==false;$('playground-sound').textContent=sound?'♫':'♪';$('playground-sound').setAttribute('aria-pressed',String(sound));$('playground-sound').setAttribute('aria-label',sound?'Silenciar sonido':'Activar sonido');
     $('playground-score').textContent=state.type==='football'?'Tú '+state.score+' · '+(state.id==='joaquin'?'Joaquín':state.id==='alexis'?'Alexis':'Daniel')+' '+state.rival:state.type==='rope'?state.hits+' / 10 saltos':state.collected+' / 9 residuos';
     $('playground-record').textContent=options.record?.won?'✓ Reto conseguido':'Nueva misión';
-    if($('playground-message').textContent!==state.message)$('playground-message').textContent=state.message;
+    if($('playground-message').textContent!==state.message){
+      $('playground-message').textContent=state.message;
+      $('playground-message').scrollTop=0;
+    }
     $('playground-pause').disabled=state.phase==='intro'||state.phase==='complete';$('playground-pause').textContent=state.phase==='paused'?'▶ Seguir':'Ⅱ Pausa';
     $('playground-action').textContent=state.phase==='intro'?'Enter / A · ¡Vamos!':state.phase==='paused'?'Enter / A · Continuar':state.phase==='complete'?'Enter / A · Volver al patio':result?'Enter / A · Siguiente tiro':state.type==='rope'?'A · Saltar':state.type==='cleanup'?(state.carrying?'A · Depositar':'A · Recoger'):state.role==='keeper'?'A · Estirarte':'A · Patear';
     $('playground-directions').hidden=menu||state.type==='rope';
     canvas.setAttribute('aria-label',task.title+'. '+state.message);
     ctx.clearRect(0,0,720,420);if(state.type==='football')football();else if(state.type==='rope')rope();else cleanup();
     if(menu){
-      ctx.fillStyle='#0b302ce0';ctx.fillRect(0,0,720,420);ctx.fillStyle='#ffe295';ctx.font='bold 29px Georgia';ctx.textAlign='center';
+      ctx.fillStyle='#0b302ce0';ctx.fillRect(0,0,720,420);ctx.fillStyle='#ffe295';ctx.font=smallBoard?.matches?'bold 36px Georgia':'bold 29px Georgia';ctx.textAlign='center';
       ctx.fillText(state.phase==='paused'?'Reto en pausa':state.phase==='complete'?(state.won?'¡Reto conseguido!':state.reason==='timeout'?'¡Se acabó el tiempo!':'¡Sigue practicando!'):task.title,360,145);
       drawActor(options.player,294,298,112);drawActor(actor(task.npc),428,298,112);
-      ctx.font='bold 17px Trebuchet MS';ctx.fillStyle='#fff1ce';ctx.fillText(state.phase==='intro'?'Lee las instrucciones y pulsa ¡Vamos!':state.phase==='paused'?'El reto te espera.':'Vuelve al patio cuando quieras.',360,354);
+      ctx.font=smallBoard?.matches?'bold 25px "Trebuchet MS", sans-serif':'bold 17px "Trebuchet MS", sans-serif';ctx.fillStyle='#fff1ce';ctx.fillText(state.phase==='intro'?'Lee las instrucciones y pulsa ¡Vamos!':state.phase==='paused'?'El reto te espera.':'Vuelve al patio cuando quieras.',360,354);
     }
     const phaseKey=state.phase+':'+menu;
     if(lastPhase!==phaseKey){lastPhase=phaseKey;if(menu){clear();K.focus($('playground-action'),false);}else K.clear();}

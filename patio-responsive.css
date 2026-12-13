@@ -1,0 +1,150 @@
+/* Los retos mantienen los mandos fuera de la zona desplazable. */
+@media (max-width: 850px), (max-height: 860px), (pointer: coarse) {
+  :is(#playground-dialog, #trompo-dialog, #criss-dialog)[open] {
+    --patio-height: calc(var(--viewport-height, 100dvh) - var(--top, 0px) - var(--bottom, 0px) - 8px);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    inset: var(--top, 0px) var(--right, 0px) var(--bottom, 0px) var(--left, 0px);
+    margin: auto;
+    width: min(850px, 100% - var(--left, 0px) - var(--right, 0px) - 8px);
+    max-width: none;
+    max-height: var(--patio-height);
+    height: auto;
+    align-content: center;
+    gap: clamp(5px, 1.5vmin, 12px);
+    padding: clamp(7px, 2vmin, 16px);
+    overscroll-behavior: contain;
+    overflow-wrap: anywhere;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  #playground-dialog[open] { max-height: min(var(--patio-height), 58vw + 315px, 835px); grid-template-rows: auto auto minmax(88px, auto) minmax(43px, auto) auto; }
+  #trompo-dialog[open] { max-height: min(var(--patio-height), 39vw + 275px, 620px); grid-template-rows: auto auto minmax(68px, auto) auto minmax(43px, auto) auto; }
+  #criss-dialog[open] { max-height: min(var(--patio-height), 505px); max-width: 700px; grid-template-rows: auto minmax(0, auto) auto; }
+
+  .playground-heading, .trompo-heading { align-items: center; gap: 6px; }
+  .playground-heading { flex-wrap: wrap; }
+  .playground-heading h2, .trompo-heading h2 { font-size: clamp(17px, 4.8vw, 24px); line-height: 1.12; margin: 0; }
+  .playground-top-actions, .trompo-top-actions { margin: 0; gap: 4px; }
+  .playground-top-actions .uniform-button, #trompo-pause {
+    min-height: 40px;
+    font-size: 14px;
+    padding: 5px 8px;
+  }
+  .playground-stats, .cleanup-round .playground-stats, .trompo-score {
+    min-height: 0;
+    margin: 0;
+    gap: 4px;
+    font-size: clamp(14px, 3.4vw, 16px);
+  }
+  #playground-timer { gap: 5px; min-width: 0; padding: 3px 8px; }
+  #playground-timer strong { font-size: 21px; }
+  #playground-timer small, .playground-help, .trompo-help, #criss-dialog .menu-keyboard-help { display: none; }
+  #playground-canvas, #trompo-canvas {
+    min-height: 0;
+    height: 100%;
+    max-height: none;
+    object-fit: contain;
+  }
+  #trompo-meter { margin: 4px auto; }
+  #playground-message, #trompo-message, .criss-dialog-scene {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    margin: 0;
+    font-size: clamp(14px, 3.7vw, 16px);
+    line-height: 1.35;
+  }
+  .playground-controls { gap: 8px; }
+  #playground-directions {
+    --pad-key: clamp(40px, 12vw, 50px);
+    grid-template-columns: repeat(3, var(--pad-key));
+    grid-template-rows: repeat(2, var(--pad-key));
+  }
+  #playground-directions button { padding: 0; }
+  #playground-action, #trompo-action, .criss-dialog-actions button {
+    padding: 9px 7px;
+    min-height: 46px;
+    font-size: clamp(15px, 4vw, 18px);
+    line-height: 1.2;
+  }
+  .criss-dialog-heading { align-items: center; }
+  .criss-dialog-actions { gap: 8px; margin: 0; }
+  .criss-dialog-scene { grid-template-columns: 22% minmax(0, 1fr); gap: 10px; align-items: start; }
+  #criss-portrait { width: 100%; }
+  .criss-dialog-scene h2 { font-size: 23px; margin: 0 0 5px; }
+  .criss-dialog-scene p { line-height: 1.4; margin-bottom: 6px; }
+}
+@media (max-height: 640px), (max-width: 470px) {
+  #playground-subtitle { display: none; }
+  .playground-top-actions { flex: 1 0 auto; }
+  .playground-top-actions button:not(#playground-sound) { flex: 1; }
+  .trompo-heading { flex-wrap: nowrap; }
+  .criss-dialog-scene { display: block; }
+  #criss-portrait { width: clamp(55px, 18vw, 92px); float: left; margin-right: 8px; }
+}
+
+@media (max-width: 470px) and (orientation: portrait) {
+  #playground-dialog.cleanup-round:has(#playground-pause:disabled) {
+    max-height: min(var(--patio-height), 58vw + 340px);
+    grid-template-rows: auto auto minmax(72px, auto) minmax(95px, auto) auto;
+  }
+}
+
+/* En apaisado el tablero queda junto a la cruceta y al botón de acción. */
+@media (min-width: 450px) and (max-height: 530px) and (orientation: landscape) {
+  :is(#playground-dialog, #trompo-dialog)[open] {
+    height: var(--patio-height);
+    grid-template-columns: minmax(0, 1fr) clamp(170px, 31vw, 245px);
+  }
+  #playground-dialog[open] {
+    grid-template-areas:
+      "title actions"
+      "field score"
+      "field controls"
+      "message message";
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+  }
+  .playground-heading { display: contents; }
+  .playground-heading > div:first-child { grid-area: title; align-self: center; }
+  .playground-top-actions { grid-area: actions; }
+  .playground-top-actions .uniform-button { min-height: 36px; padding: 4px 2px; font-size: 13px; }
+  #playground-sound { min-width: 33px; padding: 3px; }
+  .playground-stats { grid-area: score; justify-content: center; }
+  #playground-score { font-size: 13px; }
+  #playground-record, #playground-timer > span { display: none; }
+  #playground-timer { padding: 3px 6px; }
+  #playground-timer strong { font-size: 17px; }
+  #playground-canvas { grid-area: field; }
+  .playground-controls { grid-area: controls; flex-direction: column; justify-content: center; gap: 5px; }
+  #playground-directions { --pad-key: clamp(36px, 13vh, 50px); }
+  .playground-controls #playground-action { flex: none; padding: 5px; min-height: 40px; font-size: 15px; }
+  #playground-message {
+    grid-area: message;
+    font-size: 14px;
+    max-height: clamp(38px, var(--patio-height) - 252px, 130px);
+  }
+  #playground-dialog:has(#playground-directions[hidden]) #playground-message {
+    max-height: clamp(64px, var(--patio-height) - 190px, 145px);
+  }
+  #trompo-dialog[open] {
+    grid-template-areas:
+      "title title"
+      "field score"
+      "field message"
+      "meter action";
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+  }
+  .trompo-heading { grid-area: title; }
+  .trompo-score { grid-area: score; flex-wrap: wrap; justify-content: center; }
+  #trompo-canvas { grid-area: field; }
+  #trompo-meter { grid-area: meter; align-self: center; }
+  #trompo-message { grid-area: message; font-size: 14px; }
+  #trompo-action { grid-area: action; font-size: 15px; }
+}
+@media (max-height: 390px) and (max-width: 449px) {
+  #playground-directions { --pad-key: 36px; }
+  #playground-dialog[open] { gap: 4px; padding: 5px; }
+  .playground-top-actions .uniform-button, #playground-sound { min-height: 32px; padding: 3px; }
+}

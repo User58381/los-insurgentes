@@ -532,7 +532,9 @@
     $('objective').textContent=window.RominaHideSeek.isOpen()?'Encuentra a los cinco compañeros escondidos en la explanada.':G.objective(state);
     $('stars').textContent='★'.repeat(Object.values(state.completed).filter(Boolean).length)+'☆'.repeat(3-Object.values(state.completed).filter(Boolean).length);
     const livePoints=window.SchoolSala?.personalPoints?.();
-    $('points').textContent=Number.isFinite(livePoints)?livePoints+' puntos del juego':state.points+' puntos';
+    const points=$('points'), score=Number.isFinite(livePoints)?livePoints:state.points;
+    points.textContent=score+(Number.isFinite(livePoints)?' puntos del juego':' puntos');
+    points.dataset.compact=score+' pts';
     const p=state.player;
     $('location-tag').textContent=state.scene==='classroom6b'?'Salón 6.º B · Maestro Emilio':state.scene==='classroom'?G.STATIONS.classroom.name:p.y>1150?'Entrada · Los Insurgentes':p.y<520?'Cancha de fútbol':Math.hypot(p.x-G.SCOREBOARD.x,p.y-G.SCOREBOARD.y)<65?'Marcador · Explanada':p.y>960?'Fuente y mural':'Patio de la escuela';
     const target=G.nearby(state);

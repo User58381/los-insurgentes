@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es" data-version="v26-b5aa8e7253633628">
+<html lang="es" data-version="v26-afbd7fa342fffc6e">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
@@ -8,14 +8,20 @@
   <meta name="description" content="La aventura del saber: entra con tu ID, explora Los Insurgentes, resuelve retos y juega con tus compañeros.">
   <title>Los Insurgentes · La aventura del saber</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231a5554'/%3E%3Cpath d='M32 10l6 14 15 2-11 10 3 16-13-8-13 8 3-16-11-10 15-2z' fill='%23ffd168'/%3E%3C/svg%3E">
-  <link id="game-style" rel="stylesheet" href="style.css?v=v26-b5aa8e7253633628">
-  <link id="weather-style" rel="stylesheet" href="weather.css?v=v26-b5aa8e7253633628">
-  <link id="controls-style" rel="stylesheet" href="controls.css?v=v26-b5aa8e7253633628">
-  <link id="hide-seek-style" rel="stylesheet" href="hide-seek.css?v=v26-b5aa8e7253633628">
-  <link id="sala-online-style" rel="stylesheet" href="sala-online.css?v=v26-b5aa8e7253633628">
-  <link id="pase-invitado-style" rel="stylesheet" href="pase-invitado.css?v=v26-b5aa8e7253633628">
-  <link id="ruleta-style" rel="stylesheet" href="ruleta.css?v=v26-b5aa8e7253633628">
-  <script defer src="bootstrap.js?v=v26-b5aa8e7253633628"></script>
+  <link id="game-style" rel="stylesheet" href="style.css?v=v26-afbd7fa342fffc6e">
+  <link id="weather-style" rel="stylesheet" href="weather.css?v=v26-afbd7fa342fffc6e">
+  <link id="controls-style" rel="stylesheet" href="controls.css?v=v26-afbd7fa342fffc6e">
+  <link id="hide-seek-style" rel="stylesheet" href="hide-seek.css?v=v26-afbd7fa342fffc6e">
+  <link id="sala-online-style" rel="stylesheet" href="sala-online.css?v=v26-afbd7fa342fffc6e">
+  <link id="pase-invitado-style" rel="stylesheet" href="pase-invitado.css?v=v26-afbd7fa342fffc6e">
+  <link id="ruleta-style" rel="stylesheet" href="ruleta.css?v=v26-afbd7fa342fffc6e">
+  <link id="pantallas-style" rel="stylesheet" href="pantallas.css?v=v26-afbd7fa342fffc6e">
+  <link id="arcade-style" rel="stylesheet" href="arcade.css?v=v26-afbd7fa342fffc6e">
+  <link id="patio-responsive-style" rel="stylesheet" href="patio-responsive.css?v=v26-afbd7fa342fffc6e">
+  <link id="ritmo-responsive-style" rel="stylesheet" href="ritmo-responsive.css?v=v26-afbd7fa342fffc6e">
+  <link id="misiones-responsive-style" rel="stylesheet" href="misiones-responsive.css?v=v26-afbd7fa342fffc6e">
+  <link id="menus-responsive-style" rel="stylesheet" href="menus-responsive.css?v=v26-afbd7fa342fffc6e">
+  <script defer src="bootstrap.js?v=v26-afbd7fa342fffc6e"></script>
 </head>
 <body>
   <main id="game-shell" aria-label="Aventura en la escuela Los Insurgentes">
@@ -85,7 +91,7 @@
       <img id="director-portrait" class="director-portrait" alt="El director José Guadalupe te da la bienvenida">
       <div class="director-speech">
         <h2 id="director-name">Director José Guadalupe</h2>
-        <p id="director-message"></p>
+        <p id="director-message" tabindex="0"></p>
         <div class="welcome-actions"><button id="welcome-uniform" class="uniform-button" type="button">Ver mi uniforme</button><button id="welcome-continue" class="primary-button" type="button"><span class="desktop-keys">Enter / A · </span>Comenzar aventura</button></div>
         <p class="menu-keyboard-help">Flechas · Elegir &nbsp; Enter · Confirmar</p>
       </div>
@@ -190,10 +196,28 @@
       </div>
     </dialog>
     <dialog id="pacman-dialog" aria-labelledby="pacman-title">
-      <header class="pac-header"><div><p id="pacman-player" class="pac-player"></p><h2 id="pacman-title">PAC-MAN <span>EDUCATIVO</span></h2></div><div class="pac-top-buttons"><button id="pacman-pause" type="button">Ⅱ Pausa</button><button id="pacman-close" type="button" aria-label="Volver al salón">✕ Salón</button></div></header>
+      <header class="pac-header"><div><p id="pacman-player" class="pac-player"></p><h2 id="pacman-title">PAC-MAN <span>EDUCATIVO</span></h2></div><div class="pac-top-buttons"><button id="pacman-pause" type="button">Pausa</button><button id="pacman-close" type="button" aria-label="Volver al salón">✕ Salón</button></div></header>
       <div class="pac-stats"><div><small>PUNTOS</small><strong id="pacman-score">0</strong></div><div><small>RÉCORD</small><strong id="pacman-record">0</strong></div><div><small>NIVEL</small><strong id="pacman-level">1</strong></div><div><small>VIDAS</small><strong id="pacman-lives" aria-label="Vidas restantes">♥♥♥</strong></div></div>
       <div class="pac-lesson"><p id="pacman-operation">Busca una bolita grande</p><span id="pacman-power">SIN PODER</span><div id="pacman-answers" class="pac-answers" aria-label="Respuestas en los fantasmas" hidden><span id="pacman-answer-0"></span><span id="pacman-answer-1"></span><span id="pacman-answer-2"></span><span id="pacman-answer-3"></span></div></div>
-      <div class="pac-board"><canvas id="pacman-canvas" tabindex="0" width="420" height="460" aria-label="Laberinto de Pac-Man. Flechas para moverte, Enter para jugar, E para pausar y espacio para volver al salón. Come una bolita grande y alcanza al fantasma que lleva la respuesta correcta."></canvas><div id="pacman-overlay" class="pac-overlay"><div><p class="pac-kicker">LA MAQUINITA DEL SALÓN</p><h3 id="pacman-overlay-title">PAC-MAN EDUCATIVO</h3><p id="pacman-overlay-copy"></p><label id="pacman-range-row" class="pac-range">Tus sumas<select id="pacman-range"><option value="9">Sumas sencillas · 0 a 9</option><option value="49">Sumas de dos cifras · 0 a 49</option></select></label><button id="pacman-start" class="pac-start" type="button">A / Enter · Jugar</button></div></div></div>
+      <div class="pac-board"><canvas id="pacman-canvas" tabindex="0" width="420" height="460" aria-label="Laberinto de Pac-Man. Flechas para moverte, Enter para jugar, E para pausar y espacio para volver al salón. Come una bolita grande y alcanza al fantasma que lleva la respuesta correcta."></canvas>
+        <div id="pacman-overlay" class="pac-overlay">
+          <div>
+            <div id="pacman-guide" class="pac-guide" tabindex="0" data-keyboard-scroll role="region" aria-labelledby="pacman-overlay-title">
+              <h3 id="pacman-overlay-title">Cómo jugar</h3>
+              <p id="pacman-overlay-copy"></p>
+            </div>
+            <div class="pac-options">
+              <label id="pacman-range-row" class="pac-range">Tus sumas
+                <select id="pacman-range">
+                  <option value="9">Del 0 al 9</option>
+                  <option value="49">Del 0 al 49</option>
+                </select>
+              </label>
+              <button id="pacman-start" class="pac-start" type="button">Jugar</button>
+            </div>
+          </div>
+        </div>
+      </div>
       <p id="pacman-message" class="pac-message" role="status" aria-live="polite"></p>
       <footer class="pac-footer"><div class="pac-dpad" aria-label="Movimiento de Pac-Man"><button type="button" data-pac-direction="up" aria-label="Pac-Man hacia arriba">▲</button><button type="button" data-pac-direction="left" aria-label="Pac-Man hacia la izquierda">◀︎</button><span></span><button type="button" data-pac-direction="right" aria-label="Pac-Man hacia la derecha">▶︎</button><button type="button" data-pac-direction="down" aria-label="Pac-Man hacia abajo">▼</button></div><p>Flechas · Mover o elegir<br>Enter / A · Jugar o confirmar<br>En el menú: ← → cambia las sumas<br>E / START · Pausa &nbsp; Espacio / B · Salón</p></footer>
     </dialog>
