@@ -1,5 +1,5 @@
 import { CHALLENGE_IDS, STATIONS, profileQuery, cloudFrom, writeProgress } from './progress.mjs';
-import { readWorld } from './world.mjs';
+import { readWorld, spinGroup } from './world.mjs';
 
 // Entry point for the shared school rooms. All sheet access is server-side.
 const ORIGIN = 'https://user58381.github.io';
@@ -10,6 +10,8 @@ const AVATARS = new Set(['boy', 'girl']);
 const AGES = { session: 8 * 3600000, presence: 35000, sheets: 300000, retry: 30000, offlineLogin: 72 * 3600000, greeting: 4500, limits: 300000 };
 const MAX_FAILURES = 15;
 const ID = /^ID[0-9A-F]{8}$/;
+const GUEST_ID = /^INV-[0-9A-F]{8}$/;
+const guestLifetime = 2 * 3600000;
 const TEACHER_ID = /^DOC[0-9A-F]{24}$/;
 const TEACHERS = {
   '3A': {displayName:'Maestro Ángel', characterId:'angel'},
@@ -73,7 +75,8 @@ function setting(value, fallback) {
 function configured(env) {
   if (!env.SCHOOL_CONFIG) return env;
   const local = cache(env);
-  if (!local.config || local.config.TEACHER_ACCESS !== env.TEACHER_ACCESS || local.config.SIXTH_GIVEN_NAMES !== env.SIXTH_GIVEN_NAMES) {
+  if (!local.config || local.config.TEACHER_ACCESS !== env.TEACHER_ACCESS ||
+      local.config.GUEST_ACCESS !== env.GUEST_ACCESS || local.config.SIXTH_GIVEN_NAMES !== env.SIXTH_GIVEN_NAMES) {
     const c = setting(env.SCHOOL_CONFIG, null);
     if (!/^[a-f0-9]{64}$/i.test(c?.key) || !c?.sources || !c?.profiles) fail('unavailable');
     local.config = {...env, DB:env.DB, SALA_SECRET:c.key, SHEETS_JSON:c.sources,
@@ -105,8 +108,17 @@ async function findTeacher(env, id, requestedGroup) {
   const member = await keyed(env, 'teacher:' + group);
   return {group, member, teacherRevision:digest.slice(0,32)};
 }
+function guestDigest(env) {
+  return typeof env.GUEST_ACCESS === 'string' && /^[0-9a-f]{64}$/i.test(env.GUEST_ACCESS)
+    ? env.GUEST_ACCESS.toLowerCase() : '';
+}
 function checkRole(env, active) {
   if (!active) fail('expired');
+  if (active.group_id === 'G') {
+    const digest = guestDigest(env);
+    if (!digest || !active.member_hash.startsWith('guest:' + digest.slice(0,32) + ':')) fail('expired');
+    return false;
+  }
   if (active.teacher_revision == null) return false;
   const revision = teacherKeys(env)[active.group_id]?.slice(0,32);
   if (!revision || active.teacher_revision !== revision) fail('expired');
@@ -298,16 +310,27 @@ async function scores(env, now) {
   }
   return local.board;
 }
+// Guest sessions see moving peers, never their roster names, character
+// references or stable school aliases. Pseudonyms change with each login.
+function visiblePeers(rows, guest) {
+  if (!guest) return rows;
+  return rows.map(p => {
+    if (p.group === 'G') return p;
+    const alias = 'Jugador ' + p.playerId.slice(-4).toUpperCase();
+    return {...p, alias, displayName:alias, characterId:null, role:undefined};
+  });
+}
 function onlineList(rows) {
   const online = rows.map(({playerId, alias, displayName, group, room, joinedAt, characterId, role}) =>
-    ({playerId, alias, displayName, group, room, joinedAt, characterId, ...(role === 'teacher' ? {role} : {})}));
+    ({playerId, alias, displayName, group, room, joinedAt, characterId, ...(role ? {role} : {})}));
   return { online, onlineCount: online.length };
 }
-function sessionResponse(env, identity, peers, groupsScore, personal) {
+function sessionResponse(env, identity, peers, groupsScore, personal, guestPoints = 0) {
+  const guest = identity.group === 'G';
   return {
-    ...identity, transport:'ws', classmates:classmates(env),
-    personalPoints: personal.results[0].points, cloud:cloudFrom(personal.results[0]),
-    ...onlineList(peers.results),
+    ...identity, transport:'ws', classmates:guest ? [] : classmates(env),
+    personalPoints: guest ? guestPoints : personal.results[0].points, cloud:guest ? null : cloudFrom(personal.results[0]),
+    ...onlineList(visiblePeers(peers.results, guest)),
     ...scoreboard(groupsScore.results)
   };
 }
@@ -342,6 +365,7 @@ async function findMember(env, id, requestedGroup, now) {
 async function join(request, env, input) {
   const now = Date.now(), id = cleanId(input.studentId);
   const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+  if (id.startsWith('INV-')) return joinGuest(env, input, id, ip, now);
   const bucket = await joinStage('J01', () => keyed(env, 'login:' + Math.floor(now / AGES.limits) + ':' + ip));
   const limit = await joinStage('J02', () => env.DB.prepare('SELECT failures FROM sala_login_limits WHERE bucket = ?').bind(bucket).first());
   if (limit?.failures >= MAX_FAILURES) fail('rate_limited');
@@ -382,6 +406,45 @@ async function join(request, env, input) {
   return sessionResponse(env,actor, live(env, now), groupsScore, personal);
 }
 
+async function joinGuest(env, input, id, ip, now) {
+  // A shared pass is not a shared player. Bound both successes and guesses
+  // independently of student access, even when the family shares an IP.
+  const period = Math.floor(now / AGES.limits);
+  const bucket = await keyed(env, 'guest-login:' + period + ':' + ip);
+  const [, attempts] = env.DB.batch([
+    env.DB.prepare('DELETE FROM sala_login_limits WHERE resets_at <= ?').bind(now),
+    env.DB.prepare(`INSERT INTO sala_login_limits(bucket, failures, resets_at) VALUES (?, 1, ?)
+       ON CONFLICT(bucket) DO UPDATE SET failures = failures + 1 RETURNING failures`)
+      .bind(bucket, (period + 1) * AGES.limits)
+  ]);
+  if (attempts.results[0].failures > MAX_FAILURES) fail('rate_limited');
+  const digest = guestDigest(env);
+  if (!digest || !GUEST_ID.test(id) || await tokenHash(id) !== digest ||
+      (input.group !== undefined && input.group !== 'G')) fail('invalid_id');
+  const avatar = input.avatar;
+  if (!AVATARS.has(avatar)) fail('invalid_request');
+  const member = 'guest:' + digest.slice(0,32) + ':' + randomHex(16);
+  const token = randomHex(32), playerId = randomHex(12), expiresAt = now + guestLifetime;
+  const profileKey = await keyed(env, 'profile:' + member);
+  const hash = await tokenHash(token);
+  const guests = live(env, now).results.filter(p => p.group === 'G');
+  if (guests.length >= 60) fail('rate_limited');
+  let number = parseInt(playerId.slice(0,8),16) % 9000 + 1000;
+  while (guests.some(p => p.displayName.endsWith(String(number)))) number = number === 9999 ? 1000 : number + 1;
+  const displayName = (avatar === 'girl' ? 'Invitada' : 'Invitado') + ' ⭐ ' + number;
+  const guest = {role:'guest', group:'G', avatar, playerId, alias:displayName, displayName, characterId:null};
+  const [, , , board] = env.DB.batch([
+    env.DB.prepare('DELETE FROM sala_sessions WHERE expires_at <= ?').bind(now),
+    env.DB.prepare('DELETE FROM sala_guest_awards WHERE earned_at < ?').bind(now - guestLifetime),
+    env.DB.prepare(`INSERT INTO sala_sessions(member_hash, token_hash, player_id, alias, display_name, group_id,
+       expires_at, joined_at, seen_at, base_avatar) VALUES (?, ?, ?, ?, ?, 'G', ?, ?, ?, ?)`)
+      .bind(member, hash, playerId, displayName, displayName, expiresAt, now, now, avatar),
+    totalQuery(env)
+  ]);
+  remember(env, {...guest, joinedAt:now, room:null}, member, expiresAt, now);
+  return sessionResponse(env,{...guest, token, profileKey, expiresAt}, live(env, now), board);
+}
+
 async function sessionHash(token) {
   if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token)) fail('expired');
   return tokenHash(token);
@@ -393,12 +456,12 @@ async function resume(env, token) {
   const [update, groupsScore, personal] = await env.DB.batch([
     env.DB.prepare(`UPDATE sala_sessions SET seen_at = ?
       WHERE token_hash = ? AND expires_at > ?
-      RETURNING member_hash, player_id, alias, display_name, group_id, expires_at, character_id, base_avatar, joined_at, teacher_revision`)
+      RETURNING member_hash, player_id, alias, display_name, group_id, expires_at, character_id, base_avatar, joined_at, teacher_revision, guest_points`)
       .bind(now, hash, now),
     totalQuery(env), profileQuery(env.DB, hash)
   ]);
   const active = update.results[0];
-  const role = checkRole(env, active) ? {role:'teacher'} : {};
+  const role = checkRole(env, active) ? {role:'teacher'} : active.group_id === 'G' ? {role:'guest'} : {};
   const profileKey = await keyed(env, 'profile:' + active.member_hash);
   remember(env, {...role, playerId:active.player_id, alias:active.alias, displayName:active.display_name,
     group:active.group_id, joinedAt:active.joined_at, avatar:active.base_avatar, characterId:active.character_id}, active.member_hash, active.expires_at, now);
@@ -406,18 +469,19 @@ async function resume(env, token) {
     ...role, characterId:active.character_id, avatar:active.base_avatar,
     token, profileKey, playerId: active.player_id, alias: active.alias,
     displayName: active.display_name, group: active.group_id, expiresAt: active.expires_at
-  }, live(env, now), groupsScore, personal);
+  }, live(env, now), groupsScore, personal, active.guest_points);
 }
 // Never await between checking the current token and committing a save or
 // closing the session. A replacement login must revoke the old device's writes.
 function authenticated(env, hash, now, save, close = false) {
   const db = env.DB;
   const read = db.prepare(`SELECT player_id, member_hash, group_id, display_name, alias,
-    base_avatar, character_id, joined_at, expires_at, teacher_revision FROM sala_sessions WHERE token_hash = ? AND expires_at > ?`).bind(hash, now);
+    base_avatar, character_id, joined_at, expires_at, teacher_revision, guest_points FROM sala_sessions WHERE token_hash = ? AND expires_at > ?`).bind(hash, now);
   const run = () => {
     const active = read.first();
     const teacher = checkRole(env, active);
-    const saved = save === undefined ? undefined : writeProgress(db, active, save, ROOMS, DIRECTIONS);
+    const saved = save === undefined ? undefined : active.group_id === 'G'
+      ? {error:'guest'} : writeProgress(db, active, save, ROOMS, DIRECTIONS);
     if (close) db.prepare('DELETE FROM sala_sessions WHERE token_hash = ?').bind(hash).run();
     return {active, teacher, saved};
   };
@@ -455,7 +519,8 @@ async function sync(env, input, ctx) {
   const playerId = active.player_id;
   const old = presence(env).get(active.member_hash)?.player;
   const last = old?.playerId===playerId ? old.greetedAt : 0;
-  remember(env,{...(teacher ? {role:'teacher'} : {}), playerId, alias:active.alias, displayName:active.display_name, group:active.group_id,
+  const guest = active.group_id === 'G';
+  remember(env,{...(teacher ? {role:'teacher'} : guest ? {role:'guest'} : {}), playerId, alias:active.alias, displayName:active.display_name, group:active.group_id,
     joinedAt:active.joined_at, room, x, y, dir, avatar:active.base_avatar, characterId:active.character_id,
     greetedAt:greeting==='hola' && last<=now-AGES.greeting ? now : last}, active.member_hash,active.expires_at,now);
   // A practice kick can move the shared ball, but carries no scorer.
@@ -468,13 +533,16 @@ async function sync(env, input, ctx) {
     local.board=null;
   }
   const board=await scores(env, now);
-  const peers = live(env, now);
-  const players = peers.results.filter(p => p.room === room && p.playerId !== playerId).map(p => ({
+  const peers = visiblePeers(live(env, now).results, guest);
+  const players = peers.filter(p => p.room === room && p.playerId !== playerId).map(p => ({
     ...p,
     greeting: p.greetedAt > now - AGES.greeting ? 'hola' : null,
     greetedAt: p.greetedAt > now - AGES.greeting ? p.greetedAt : 0
   }));
-  return { world, players, saved, personalPoints: board.personal.get(active.member_hash) || 0, ...onlineList(peers.results), ...board.group };
+  const personalPoints = guest ? (world.lastGoal?.spin
+    ? env.DB.prepare('SELECT guest_points FROM sala_sessions WHERE member_hash=?').bind(active.member_hash).first()?.guest_points
+    : active.guest_points) : board.personal.get(active.member_hash);
+  return {world, players, saved, personalPoints:personalPoints || 0, ...onlineList(peers), ...board.group};
 }
 
 const achievements = new Map([
@@ -490,26 +558,44 @@ async function score(env, input) {
   const reward = achievements.get(input.key);
   if (!reward || typeof input.eventId !== 'string' || !eventPattern.test(input.eventId)) fail('invalid_request');
   const now = Date.now(), eventId = input.eventId.toLowerCase();
-  // Token validity, deduplication and scoring are decided in the same SQLite transaction.
-  // Each member may deliver a burst of queued legitimate events after reconnecting.
-  const member = '(SELECT member_hash FROM sala_sessions WHERE token_hash = ? AND expires_at > ?)';
-  const recent = '(SELECT COUNT(*) FROM sala_awards WHERE member_hash = ' + member + ' AND earned_at > ?)';
-  const [auth, duplicate, count, credit, scores, personal] = await env.DB.batch([
-    env.DB.prepare('SELECT group_id, teacher_revision FROM sala_sessions WHERE token_hash = ? AND expires_at > ?').bind(hash, now),
-    // Keep both lookups indexed as the school accumulates awards. Combining the
-    // conditions with OR can make SQLite scan the entire history on each win.
-    env.DB.prepare('SELECT 1 FROM sala_awards WHERE member_hash = ' + member + ' AND event_id = ? ' +
-      'UNION ALL SELECT 1 FROM sala_awards WHERE member_hash = ' + member + ' AND once_only = 1 AND reward_key = ? LIMIT 1')
-      .bind(hash, now, eventId, hash, now, input.key),
-    env.DB.prepare('SELECT ' + recent + ' AS n').bind(hash, now, now - 60000),
-    env.DB.prepare('INSERT OR IGNORE INTO sala_awards(member_hash, event_id, group_id, reward_key, once_only, points, earned_at) SELECT member_hash, ?, group_id, ?, ?, ?, ? FROM sala_sessions WHERE token_hash = ? AND expires_at > ? AND teacher_revision IS NULL AND ' + recent + ' < 80 RETURNING points')
-      .bind(eventId, input.key, reward.once, reward.points, now, hash, now, hash, now, now - 60000),
-    totalQuery(env), personalQuery(env, hash)
-  ]);
-  const teacher = checkRole(env, auth.results[0]);
-  if (!duplicate.results.length && count.results[0].n >= 80) fail('rate_limited');
-  if (!teacher) cache(env).board=null;
-  return { added: credit.results[0]?.points ?? 0, personalPoints: personal.results[0].points, ...scoreboard(scores.results) };
+  // Verify the session, pick a team and commit its points without yielding.
+  const db = env.DB;
+  return db.transaction(() => {
+    const {active, teacher} = authenticated(env, hash, now);
+    const guest = active.group_id === 'G', member = active.member_hash;
+    const ledger = guest ? 'sala_guest_awards' : 'sala_awards';
+    // Keep the two checks indexed even with several years of school rewards.
+    const duplicate = db.prepare(`SELECT 1 FROM ${ledger} WHERE member_hash = ? AND event_id = ?
+      UNION ALL SELECT 1 FROM ${ledger} WHERE member_hash = ? AND once_only = 1 AND reward_key = ? LIMIT 1`)
+      .bind(member, eventId, member, input.key).first();
+    let added = 0, spin;
+    if (!teacher && !duplicate) {
+      let points = reward.points;
+      if (guest && input.key.startsWith('theater:')) {
+        // One performance earns all new thresholds in a single spin.
+        const earned = db.prepare(`SELECT COALESCE(SUM(points),0) AS points FROM sala_guest_awards
+          WHERE member_hash=? AND reward_key LIKE 'theater:%'`).bind(member).first().points;
+        points = {'theater:50':10, 'theater:75':20, 'theater:90':30}[input.key] - earned;
+      }
+      if (points > 0) {
+        const recent = db.prepare(`SELECT COUNT(*) AS n FROM ${ledger} WHERE member_hash = ? AND earned_at > ?`)
+          .bind(member, now - 60000).first();
+        if (recent.n >= (guest ? 24 : 80)) fail('rate_limited');
+        const group = guest ? spinGroup() : active.group_id;
+        db.prepare(`INSERT INTO ${ledger}(member_hash,event_id,group_id,reward_key,once_only,points,earned_at)
+          VALUES (?,?,?,?,?,?,?)`).bind(member,eventId,group,input.key,reward.once,points,now).run();
+        added = points;
+        if (guest) spin = {id:eventId, group, points};
+        cache(env).board=null;
+      }
+    } else if (guest && duplicate) {
+      // A lost HTTP reply can be replayed, but the receipt's team is final.
+      spin = db.prepare(`SELECT event_id AS id, group_id AS "group", points FROM sala_guest_awards
+        WHERE member_hash=? AND event_id=? AND reward_key=?`).bind(member,eventId,input.key).first();
+    }
+    const personalPoints = guest ? active.guest_points + added : personalQuery(env,hash).first().points;
+    return {added, personalPoints, ...(spin ? {spin} : {}), ...scoreboard(totalQuery(env).all().results)};
+  });
 }
 
 function response(request, data, status) {

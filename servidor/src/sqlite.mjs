@@ -12,7 +12,7 @@ const schema = [
      x INTEGER NOT NULL DEFAULT 0, y INTEGER NOT NULL DEFAULT 0, dir TEXT NOT NULL DEFAULT 'down',
      avatar TEXT, greeted_at INTEGER NOT NULL DEFAULT 0, seen_at INTEGER NOT NULL DEFAULT 0,
      joined_at INTEGER, display_name TEXT, character_id TEXT, base_avatar TEXT,
-     teacher_revision TEXT
+     teacher_revision TEXT, guest_points INTEGER NOT NULL DEFAULT 0
    )`,
   'CREATE INDEX IF NOT EXISTS sala_room_presence ON sala_sessions(room, seen_at)',
   'CREATE INDEX IF NOT EXISTS sala_global_presence ON sala_sessions(seen_at)',
@@ -39,6 +39,23 @@ const schema = [
      VALUES (NEW.member_hash, NEW.group_id, NEW.points, NEW.earned_at)
      ON CONFLICT(member_hash) DO UPDATE SET points = points + excluded.points, updated_at = excluded.updated_at;
    END`,
+  // A guest can contribute to either group on successive spins. Keep permanent
+  // group totals separate from the temporary session and its retry receipts.
+  `CREATE TABLE IF NOT EXISTS sala_guest_awards (
+     member_hash TEXT NOT NULL, event_id TEXT NOT NULL, group_id TEXT NOT NULL CHECK (group_id IN ('3A','6B')),
+     reward_key TEXT NOT NULL, once_only INTEGER NOT NULL, points INTEGER NOT NULL CHECK (points > 0),
+     earned_at INTEGER NOT NULL, PRIMARY KEY (member_hash, event_id)
+   ) WITHOUT ROWID`,
+  'CREATE UNIQUE INDEX IF NOT EXISTS sala_guest_once ON sala_guest_awards(member_hash, reward_key) WHERE once_only = 1',
+  'CREATE INDEX IF NOT EXISTS sala_guest_expiry ON sala_guest_awards(earned_at)',
+  `CREATE TRIGGER IF NOT EXISTS sala_accept_guest AFTER INSERT ON sala_guest_awards BEGIN
+     INSERT INTO sala_game_scores(member_hash, group_id, points, updated_at)
+     VALUES ('guests:' || NEW.group_id, NEW.group_id, NEW.points, NEW.earned_at)
+     ON CONFLICT(member_hash) DO UPDATE SET points = points + excluded.points,
+       updated_at = MAX(updated_at, excluded.updated_at);
+     UPDATE sala_sessions SET guest_points = guest_points + NEW.points
+       WHERE member_hash = NEW.member_hash AND group_id = 'G';
+   END`,
   `CREATE TABLE IF NOT EXISTS sala_ball (
      slot INTEGER PRIMARY KEY CHECK (slot = 1), revision INTEGER NOT NULL, trajectory TEXT NOT NULL,
      goal_at INTEGER NOT NULL, kicker_member TEXT, kicker_group TEXT, kicker_player TEXT,
@@ -57,6 +74,7 @@ export function openDatabase(storage) {
     if (!columns.has('character_id')) sql.exec('ALTER TABLE sala_sessions ADD COLUMN character_id TEXT');
     if (!columns.has('base_avatar')) sql.exec('ALTER TABLE sala_sessions ADD COLUMN base_avatar TEXT');
     if (!columns.has('teacher_revision')) sql.exec('ALTER TABLE sala_sessions ADD COLUMN teacher_revision TEXT');
+    if (!columns.has('guest_points')) sql.exec('ALTER TABLE sala_sessions ADD COLUMN guest_points INTEGER NOT NULL DEFAULT 0');
   });
 
   function prepare(statement, params = []) {
