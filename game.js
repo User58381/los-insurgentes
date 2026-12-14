@@ -127,6 +127,7 @@
   }
   function resumeWorldMusic(){syncMusic();if(soundOn)void activateSound();}
   function updateSoundButton() {
+    window.PacmanArcade.updateSound();
     $('sound-button').setAttribute('aria-pressed',String(soundOn));
     $('sound-button').setAttribute('aria-label',soundOn?'Silenciar sonido':'Activar sonido');
     $('sound-button').title=soundOn?'Silenciar sonido':'Activar sonido';
@@ -351,6 +352,7 @@
     if(state.phase!=='play'||state.quiz||window.SaltosArcade.isOpen())return;
     if(mapOpen)closeMap();
     clearInput();state.phase='arcade';enableWorldControls(false);
+    window.PacmanArcade.warm(music);
     window.SaltosArcade.open({
       selected,recordStore:studentProfile?.role==='guest'?null:progressStore,
       sound:playTone,music,playMaze:()=>openPacman(true),
@@ -365,6 +367,7 @@
     if(window.PacmanArcade.isOpen())return;
     clearInput();state.phase='pacman';enableWorldControls(false);
     window.PacmanArcade.open({recordStore:progressStore,playerName:state.player.name,group:studentProfile?.groupLabel||classroomLabel(),sound:playTone,
+      music,isSoundEnabled:()=>soundOn,onSoundChange:setSound,
       onClose(report){music.stopVoices();state.phase='play';clearInput();
         if(fromMenu===true&&window.SchoolSala?.authenticated?.()){openArcade('pacman');return;}
         enableWorldControls(true);resumeWorldMusic();syncUI();canvas.focus({preventScroll:true});

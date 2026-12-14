@@ -22,12 +22,28 @@
 #pacman-dialog :is(button,select):focus-visible{outline:2px solid #fff3ad;outline-offset:2px}
 #pacman-dialog button:active{background:#37598b}
 .pac-header,.pac-top-buttons,.pac-footer{display:flex;align-items:center;gap:var(--gap);flex:none}
-.pac-header{justify-content:space-between}
+.pac-header{justify-content:space-between;container:pac-header / inline-size}
 .pac-header>div:first-child{min-width:0}
 .pac-header h2{font-size:clamp(1.125em,5.6vw,1.7em);line-height:1.1;margin:0;color:#ffe246;white-space:nowrap}
 .pac-header h2 span{display:block;font-size:.55em;letter-spacing:2px;color:#c5ccf4;margin-top:3px}
 .pac-player{font-size:.85em;color:#c4d2ec;margin:0 0 5px;overflow-wrap:anywhere}
 .pac-top-buttons button{padding:4px clamp(6px,2vw,13px);font-size:.9em;font-weight:bold}
+#pacman-dialog #pacman-sound{
+  display:grid;place-items:center;padding:0;flex:0 0 var(--pac-action);
+  width:var(--pac-action);color:#ffdf56
+}
+#pacman-sound svg{width:54%;height:auto;pointer-events:none}
+#pacman-dialog #pacman-sound[aria-pressed=false]{color:#c4d2ec}
+#pacman-sound[aria-pressed=true] .pac-muted,#pacman-sound[aria-pressed=false] .pac-waves{display:none}
+#pacman-sound .pac-muted{fill:#ff9499}
+@container pac-header (max-width:18em){
+  #pacman-dialog:not(.pac-menu) .pac-header>div:first-child{display:none}
+  #pacman-dialog:not(.pac-menu) .pac-top-buttons{flex:1;justify-content:space-between}
+  .pac-top-buttons button{padding-inline:4px;white-space:nowrap}
+}
+@container pac-header (max-width:15em){
+  .pac-menu .pac-header h2{font-size:1em}
+}
 .pac-stats{display:grid;grid-template-columns:1.15fr 1.15fr .8fr 1fr;gap:4px;flex:none}
 .pac-stats>div{background:#101a32;border:1px solid #293855;border-radius:7px;padding:5px 1px;text-align:center;min-width:0}
 .pac-stats small{display:block;color:#b8c9ea;font-size:clamp(.66em,3vw,.83em)}
@@ -149,6 +165,7 @@
   content:"Desliza para leer ↓"; color:#c2ddff; font:600 .81em/1.15 Arial,sans-serif;
 }
 @media (orientation: landscape) and (min-width:360px) and (max-height:280px) {
+  #pacman-dialog[open]{--gap:3px;--pad:4px}
   .pac-menu .pac-guide.more + .pac-options::before { display:none; }
 }
 @media (max-width:359px) and (max-height:355px) {

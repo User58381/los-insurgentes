@@ -26,13 +26,46 @@
     try{callbacks.recordStore?.writeRecord(RECORD_KEY,JSON.stringify(savedRecord));}catch(_){}lastRecord=savedRecord.highScore;lastSavedAt=state?.time||0;
   }
   function sound(kind){callbacks.sound?.(kind);}
+  // Load only when the cabinet is opened. A missing optional audio file
+  // must never keep the school or the maze from starting.
+  let loading=null,soundtrack=null,startAt=-Infinity,retryAt=0;
+  const soundKey=$('pacman-sound');
+  function warm(music){
+    if(!music?.enabled)return;
+    if(window.PacmanAudio){window.PacmanAudio.warm(music);return;}
+    if(!window.SchoolAssets?.load||loading||Date.now()<retryAt)return;
+    loading=window.SchoolAssets.load('pacman-audio.js').then(()=>{
+      window.PacmanAudio.warm(music);
+    }).catch(()=>{retryAt=Date.now()+12000;}).finally(()=>{loading=null;});
+  }
+  function syncAudio(){
+    if(!opened||!callbacks.music)return;
+    if(!soundtrack){
+      if(!window.PacmanAudio){warm(callbacks.music);return;}
+      soundtrack=window.PacmanAudio.create(callbacks.music);
+    }
+    soundtrack.sync(state,startAt);
+  }
+  function updateSound(){
+    if(!opened)return;
+    const on=callbacks.isSoundEnabled?.()!==false;
+    soundKey.setAttribute('aria-pressed',String(on));
+    soundKey.title=on?'Silenciar sonido':'Activar sonido';
+    soundKey.setAttribute('aria-label',soundKey.title);
+    syncAudio();
+  }
+  function toggleSound(){
+    if(!opened)return;
+    callbacks.onSoundChange?.(callbacks.isSoundEnabled?.()===false);
+    updateSound();
+  }
   // Both pellet sizes count across levels, but a new game starts at zero.
   let pellets=0;
   const tones={dot:'pac-dot',power:'pac-power',correct:'start',wrong:'try',death:'pac-hit',start:'pac-ready',level:'pac-ready',gameover:'pac-hit',fruit:'star','extra-life':'star'};
   function events(){
     if(state.events.length)for(const event of state.events.splice(0)){
-      if(tones[event.type])sound(tones[event.type]);
-      if(event.type==='start')pellets=0;
+      if(event.type==='start'){pellets=0;startAt=state.time;}
+      if(!soundtrack?.cue(event.type)&&tones[event.type])sound(tones[event.type]);
       if(event.type==='dot'||event.type==='power'){
         pellets++;
         if(pellets%25===0&&window.SchoolSala?.repeatScores?.())window.SchoolGamePoints?.record('play:pacman-dots');
@@ -93,13 +126,15 @@
   function open(options={}){
     if(opened)return;callbacks=options;readRecord();state=P.createState({highScore:savedRecord.highScore,maxAddend:savedRecord.maxAddend});lastRecord=state.highScore;lastSavedAt=0;uiPhase='';
     text('pacman-player',(options.playerName||'Jugador')+(options.group?' · '+options.group:''));$('pacman-range').value=String(state.maxAddend);
-    opened=true;dialog.showModal();render();
+    opened=true;startAt=-Infinity;dialog.showModal();render();updateSound();
   }
   function close(){
-    if(!opened)return;resetControls();const report=P.snapshot(state);saveRecord();opened=false;state=null;hud={};if(dialog.open)dialog.close();callbacks.onClose?.(report);
+    if(!opened)return;
+    soundtrack?.silence();soundtrack=null;
+    resetControls();const report=P.snapshot(state);saveRecord();opened=false;state=null;hud={};if(dialog.open)dialog.close();callbacks.onClose?.(report);
   }
-  function confirm(){if(!opened)return;if(state.phase==='paused')P.pause(state);else P.start(state);events();render();}
-  function togglePause(){if(!opened)return;if(state.phase==='intro'||state.phase==='gameover')confirm();else{P.pause(state);render();}}
+  function confirm(){if(!opened)return;if(state.phase==='paused')P.pause(state);else P.start(state);events();syncAudio();render();}
+  function togglePause(){if(!opened)return;if(state.phase==='intro'||state.phase==='gameover')confirm();else{P.pause(state);syncAudio();render();}}
   function direction(dir){
     if(!opened)return;
     // Conserva el último toque durante el aviso «¡LISTO!».
@@ -114,6 +149,7 @@
     if(!opened)return false;
     const key=event.key.toLowerCase(),directions={arrowleft:'left',a:'left',arrowright:'right',d:'right',arrowup:'up',w:'up',arrowdown:'down',s:'down'};
     if(keyboard.isBack(event)){if(!event.repeat)close();return true;}
+    if(key==='m'&&!event.ctrlKey&&!event.metaKey){if(!event.repeat)toggleSound();return true;}
     if(key==='e'||key==='p'){if(!event.repeat)togglePause();return true;}
     if(['intro','paused','gameover'].includes(state.phase)){
       return keyboard.key(event,dialog,{filter:node=>!node.hasAttribute('data-pac-direction'),defaultTarget:$('pacman-start')});
@@ -122,20 +158,21 @@
     if(key==='enter'){
       if(!event.repeat){
         const active=document.activeElement;
-        if(active?.matches('#pacman-close,#pacman-pause,[data-pac-direction]'))active.click();else confirm();
+        if(active?.matches('#pacman-close,#pacman-sound,#pacman-pause,[data-pac-direction]'))active.click();else confirm();
       }
       return true;
     }
     return false;
   }
   function tick(dt){
-    if(!opened||state.phase==='intro'||state.phase==='paused'||state.phase==='gameover')return;
+    if(!opened||state.phase==='paused')return;
+    if(state.phase==='intro'||state.phase==='gameover'){syncAudio();return;}
     P.tick(state,dt);
     if(openingTurn&&state.phase==='playing'){direction(openingTurn);openingTurn='';}
-    events();render();
+    events();syncAudio();render();
   }
   canvas.addEventListener('contextrestored',()=>{if(opened)render();});
-  function suspend(){if(opened&&state.phase!=='paused'&&P.pause(state))render();}
+  function suspend(){soundtrack?.silence();if(opened&&state.phase!=='paused'&&P.pause(state))render();}
   // Chrome can omit the click immediately after a held direction is released
   // or when a second finger operates Pause. Commit on release inside the key.
   function touchButton(button,activate){
@@ -156,6 +193,7 @@
   }
   touchButton($('pacman-start'),confirm);
   touchButton($('pacman-pause'),togglePause);
+  touchButton(soundKey,toggleSound);
   $('pacman-close').addEventListener('click',close);
   $('pacman-range').addEventListener('change',()=>{P.setRange(state,Number($('pacman-range').value));saveRecord();render();});
   // El motor recuerda el giro. Solo marcamos la flecha mientras el dedo la toca.
@@ -209,5 +247,5 @@
   window.addEventListener('blur',resetControls);
   window.matchMedia('(orientation: portrait)').addEventListener?.('change',()=>release());
   dialog.addEventListener('cancel',event=>{event.preventDefault();close();});dialog.addEventListener('close',()=>{if(opened&&!dialog.open)close();});
-  window.PacmanArcade={open,close,confirm,togglePause,direction,pad,key,tick,suspend,isOpen:()=>opened,snapshot:()=>opened?P.snapshot(state):null};
+  window.PacmanArcade={open,close,confirm,togglePause,direction,pad,key,tick,suspend,warm,updateSound,isOpen:()=>opened,snapshot:()=>opened?P.snapshot(state):null};
 })();

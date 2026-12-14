@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es" data-version="v26-ed03d1d56bc34ff9">
+<html lang="es" data-version="v26-d73779873b13fcef">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
@@ -16,13 +16,13 @@
   <link id="pase-invitado-style" rel="stylesheet" href="pase-invitado.css?v=8385d2d2ce103b43d1b6">
   <link id="ruleta-style" rel="stylesheet" href="ruleta.css?v=1bd472a803cb0032c68f">
   <link id="pantallas-style" rel="stylesheet" href="pantallas.css?v=d70dcc6722407b778e98">
-  <link id="arcade-style" rel="stylesheet" href="arcade.css?v=b9327218ede65ec12a7c">
+  <link id="arcade-style" rel="stylesheet" href="arcade.css?v=48a1a229870d8a3b601e">
   <link id="patio-responsive-style" rel="stylesheet" href="patio-responsive.css?v=ddcdb2eb12196cefd102">
   <link id="ritmo-responsive-style" rel="stylesheet" href="ritmo-responsive.css?v=08fe190b89670d3dd54d">
   <link id="misiones-responsive-style" rel="stylesheet" href="misiones-responsive.css?v=c435b062fcbb4531ce3e">
   <link id="menus-responsive-style" rel="stylesheet" href="menus-responsive.css?v=2ab671dad703cb0c37df">
   <link id="saltos-style" rel="stylesheet" href="saltos.css?v=f3cb07a835c79f72457b">
-  <script defer src="bootstrap.js?v=v26-ed03d1d56bc34ff9"></script>
+  <script defer src="bootstrap.js?v=v26-d73779873b13fcef"></script>
 </head>
 <body>
   <main id="game-shell" aria-label="Aventura en la escuela Los Insurgentes">
@@ -272,7 +272,20 @@
       </div>
     </dialog>
     <dialog id="pacman-dialog" data-juego="" aria-labelledby="pacman-title">
-      <header class="pac-header"><div><p id="pacman-player" class="pac-player"></p><h2 id="pacman-title">PAC-MAN <span>EDUCATIVO</span></h2></div><div class="pac-top-buttons"><button id="pacman-pause" type="button">Pausa</button><button id="pacman-close" type="button" aria-label="Volver a elegir juego">‹ Juegos</button></div></header>
+      <header class="pac-header">
+        <div><p id="pacman-player" class="pac-player"></p><h2 id="pacman-title">PAC-MAN <span>EDUCATIVO</span></h2></div>
+        <div class="pac-top-buttons">
+          <button id="pacman-sound" type="button" aria-label="Silenciar sonido" title="Silenciar sonido" aria-pressed="true">
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true" focusable="false">
+              <path d="M1 8h5V6h2V4h2V2h2v20h-2v-2H8v-2H6v-2H1z"/>
+              <path class="pac-waves" d="M14 8h2v2h2v4h-2v2h-2v-2h2v-4h-2zM17 4h2v2h2v2h2v8h-2v2h-2v2h-2v-2h2v-2h2V8h-2V6h-2z"/>
+              <path class="pac-muted" d="M14 8h2v2h-2zm6 0h2v2h-2zm-4 2h4v4h-4zm-2 4h2v2h-2zm6 0h2v2h-2z"/>
+            </svg>
+          </button>
+          <button id="pacman-pause" type="button">Pausa</button>
+          <button id="pacman-close" type="button" aria-label="Volver a elegir juego">‹ Juegos</button>
+        </div>
+      </header>
       <div class="pac-stats"><div><small>PUNTOS</small><strong id="pacman-score">0</strong></div><div><small>RÉCORD</small><strong id="pacman-record">0</strong></div><div><small>NIVEL</small><strong id="pacman-level">1</strong></div><div><small>VIDAS</small><strong id="pacman-lives" aria-label="Vidas restantes">♥♥♥</strong></div></div>
       <div class="pac-lesson"><p id="pacman-operation">Busca una bolita grande</p><span id="pacman-power">SIN PODER</span><div id="pacman-answers" class="pac-answers" aria-label="Respuestas en los fantasmas" hidden><span id="pacman-answer-0"></span><span id="pacman-answer-1"></span><span id="pacman-answer-2"></span><span id="pacman-answer-3"></span></div></div>
       <div class="pac-board"><canvas id="pacman-canvas" tabindex="0" width="420" height="460" aria-label="Laberinto de Pac-Man. Flechas para moverte, Enter para jugar, E para pausar y espacio para volver al salón. Come una bolita grande y alcanza al fantasma que lleva la respuesta correcta."></canvas>
