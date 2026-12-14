@@ -1,5 +1,5 @@
 {
-  "version": "v26-3d04231990b7de30",
+  "version": "v26-bf5beca226b1e49b",
   "assets": {
     "Pacman_Educativo_Web.html": "50d94181dff87ea1e2e1",
     "adventure-save.js": "7db5179781a8d99c3cbd",
@@ -61,7 +61,7 @@
     "hide-seek-ui.js": "e7280865f15e790fc8f2",
     "hide-seek.css": "052f653457e8625f793c",
     "honor.css": "eccca1bf93d4ccf0a799",
-    "honor.js": "3d52118bd913f37db216",
+    "honor.js": "f0d05957afb5c1258299",
     "juego-puntos.js": "2166262e20c89c28a262",
     "keyboard.js": "82d437e74ec233067767",
     "lector-maquinita.js": "7abea9d229f22e547c5f",
@@ -78,7 +78,7 @@
     "pantallas.css": "d70dcc6722407b778e98",
     "pase-invitado.css": "8385d2d2ce103b43d1b6",
     "pase-invitado.js": "158306debc2ce1198762",
-    "patio-detalles.js": "6c1c57b8b08c15f4f3f8",
+    "patio-detalles.js": "ee662764b2aa9365267a",
     "patio-responsive.css": "ddcdb2eb12196cefd102",
     "playground-engine.js": "b385c9fbf2c1936365bb",
     "playground-ui.js": "08de3e76a75362675576",
@@ -105,7 +105,7 @@
     "theater-song.js": "82f93c80ceb9d058486f",
     "theater-ui.js": "17bc907737a705c94701",
     "update-runtime.js": "8bbe5f98167b661b575d",
-    "visita.js": "3ba8308d2de07b7e5b4e",
+    "visita.js": "e14a6d98304b7282d26d",
     "weather.css": "c21fefc971b4f26d521c",
     "weather.js": "8ee9d751efadbb3a3696",
     "maquinita.html": "b89763eb62e9fe16dd0e"

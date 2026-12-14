@@ -30,7 +30,7 @@
   game.ROOM_RECTS.push([386,206,40,24]);
 
   // Rótulo en la cubierta, dejando libre la fachada de la explanada.
-  Object.assign(game.MAP_LABELS[16],{x:1040,y:733});
+  Object.assign(game.MAP_LABELS[16],{x:1042,y:729});
   // Evitar que el paseo de una alumna cruce la nueva entrada de Dirección.
   game.createState = (...args) => {
     const state=base.createState(...args);

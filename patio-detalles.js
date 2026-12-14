@@ -51,17 +51,21 @@
     return image;
   }
 
-  // De 3.º A hacia la entrada, el lado de Usos múltiples mira a la explanada.
-  // La cornisa, las rejas, el piso y las dos cajas usan la misma proyección.
-  const wall=Object.freeze({x:963,y:731,slope:.75,length:114,base:76});
-  const frontage=Object.freeze({x:960,y:708,w:118,h:176});
+  // Unidades locales del costado. El primer eje avanza desde 3.º A hasta el
+  // portón, el segundo baja de la cornisa a la banqueta. El frente de los
+  // muebles se desplaza hacia la explanada con independencia de su altura.
+  const wall=Object.freeze({
+    x:978,y:707,dx:.5,dy:.82,vx:0,vy:.8,length:140,base:76,
+    point(u,v){return {x:this.x+u*this.dx+v*this.vx,y:this.y+u*this.dy+v*this.vy};}
+  });
+  const frontage=Object.freeze({x:960,y:705,w:118,h:194});
   let hall;
   function makeFacade(){
     const bmp=document.createElement('canvas');
-    bmp.width=124*3;bmp.height=238*3;
+    bmp.width=132*3;bmp.height=238*3;
     const c=bmp.getContext('2d');
-    c.scale(3,3);c.translate(4,45);
-    const {length:L,base:B,slope:k}=wall;
+    c.scale(3,3);c.translate(-952,-686);
+    const {length:L,base:B,dx,dy,vx,vy}=wall;
     const rect=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h);};
     function polygon(color,...path){
       c.fillStyle=color;c.beginPath();c.moveTo(path[0],path[1]);
@@ -72,93 +76,127 @@
       c.fillStyle=color;c.font='900 '+size+'px Arial,sans-serif';
       c.textAlign='center';c.textBaseline='middle';c.fillText(str,x,y,max);
     }
-    // Cubierta y retranqueo de la fachada. Se conserva el frontón del extremo sur.
-    polygon('#4d435142',-2,-4,28,-36,28,2,-2,18);
-    polygon('#988577',-1,-6,27,-42,L+1,-42,L+1,L*k,-1,2);
-    polygon('#fff7e9',0,-5,28,-41,L,-41,L,L*k,0,2);
-    polygon('#f3dfcc',3,-4,30,-37,L-4,-37,L-4,L*k,3,2);
-    polygon('#f9e8d8',4,-4,31,-36,L-5,-36,L-5,L*k,4,1);
-    polygon('#e4c7b0',60,38,L-5,38,L-5,39,61,39);
-    rect(61,39,L-66,1,'#fff6e5');
-    rect(29,-40,L-31,1,'#fff');
-    // Adoquines a la sombra. La banqueta sube hasta el zócalo y termina en rampa.
+    // La cubierta conserva el borde derecho y el remate del ventanal circular.
+    const eave=wall.point(L,0),foot=wall.point(L,B),north=wall.point(0,B);
+    polygon('#493f4960',wall.x-2,wall.y,north.x-4,north.y+8,foot.x,foot.y+15,1066,870,wall.x+30,706);
+    polygon('#988577',wall.x-1,wall.y,991,689,1078,689,1078,916,1035,893,991,916,991,828);
+    polygon('#fff8ec',wall.x,wall.y,992,690,1077,690,1077,914,1035,891,992,914,992,827);
+    polygon('#f9e8d8',wall.x+4,wall.y,995,694,1073,694,1073,912,1035,891,995,912,995,827);
+    rect(994,691,80,1,'#fff');
+    for(const [x,y] of [[1060,774],[1036,789],[1026,770],[1053,798],[1067,760],[1006,702]]){
+      rect(x,y,2,1,'#eddcc6');rect(x+1,y+1,1,1,'#fff4de');
+    }
+    // Techo visto de lado. La arista principal baja por el pasillo.
+    polygon('#d7bfa9',wall.x,wall.y,wall.x+3,wall.y-3,eave.x+4,eave.y-3,eave.x,eave.y);
+    polygon('#fffcf3',wall.x,wall.y,wall.x+2,wall.y-2,eave.x+3,eave.y-2,eave.x,eave.y);
+    for(const y of [762,806]){
+      const x=wall.x+(y-wall.y)*dx/dy+3;
+      rect(x,y,1073-x,1,'#e6cfbb');rect(x,y+1,1073-x,1,'#fff4e3');
+    }
+    // La sombra del edificio cae sobre las losas de la explanada.
     c.save();
-    c.beginPath(); c.moveTo(1,6);c.lineTo(L,6+L*k);
-    c.lineTo(L,183);c.lineTo(72,161);c.lineTo(28,182);
-    c.lineTo(28,153);c.lineTo(1,140);c.closePath();c.clip();
-    rect(0,0,L,184,'#92868a');
-    for(let y=75;y<183;y+=21)for(let x=2;x<111;x+=23){
-      rect(x,y,22.5,20.5,(x+y)%3===0?'#ac9c97':'#a69796');
-      rect(x+1,y,21,1,'#ffffff18');
+    c.beginPath();c.moveTo(964,774);c.lineTo(1059,849);c.lineTo(1059,899);
+    c.lineTo(1034,887);c.lineTo(991,910);c.lineTo(991,878);c.lineTo(964,878);c.closePath();c.clip();
+    rect(964,773,96,140,'#887f84');
+    for(let x=964;x<1059;x+=22)for(let y=775;y<910;y+=23){
+      rect(x,y,21.5,22.4,(x+y)%2?'#ae9f99':'#a49998');
+      rect(x+1,y,20,1,'#ffffff15');
     }
-    // La sombra de la cubierta se funde con el pasillo que rodea el edificio.
-    const shade=c.createLinearGradient(0,0,40,0);
-    shade.addColorStop(0,'#544c57c9');shade.addColorStop(.7,'#423d4980');shade.addColorStop(1,'#423d4900');
-    rect(0,0,40,184,shade);
-    const fade=c.createLinearGradient(0,102,0,136);
+    const shade=c.createLinearGradient(964,0,1005,0);
+    shade.addColorStop(0,'#51485ab0');shade.addColorStop(.6,'#493f5170');shade.addColorStop(1,'#473f4d00');
+    rect(964,774,64,140,shade);
+    const fade=c.createLinearGradient(0,835,0,878);
     fade.addColorStop(0,'#0000');fade.addColorStop(1,'#000');
-    c.globalCompositeOperation='destination-out';
-    rect(0,102,28,53,fade);
+    c.globalCompositeOperation='destination-out';rect(964,828,27,86,fade);
     c.restore();
-    c.save();c.transform(1,k,0,1,0,0);
-    // Sombra y borde amarillo del andador.
-    c.beginPath();c.moveTo(0,0);c.lineTo(L,0);
-    c.lineTo(L,93);c.lineTo(70,105);c.lineTo(0,118);c.closePath();c.save();c.clip();
-    rect(0,B,114,29,'#41374b55');
-    rect(0,B,114,24,'#746575');rect(0,B+18,114,5,'#b97231');
-    rect(0,B+18,114,3,'#ffc15b');rect(0,B+18,114,1,'#ffe096');
-    for(let x=0;x<L;x+=14){
-      rect(x,B,14,18,'#8d8993');rect(x,B,13,17,'#b9b2ae');
-      rect(x,B+16,13,1,'#d1cac0');rect(x,B+2,2,12,'#ffffff13');
+    // Paño de retorno junto al portón.
+    polygon('#948075',eave.x,eave.y-2,1078,eave.y-7,1078,914,1035,892,foot.x,foot.y);
+    polygon('#e7d4bd',eave.x,eave.y,1077,eave.y-6,1077,914,1035,891,foot.x,foot.y);
+    polygon('#fff5df',eave.x,eave.y,1077,eave.y-6,1077,eave.y-3,eave.x,eave.y+3);
+    const band=wall.point(L,50);
+    polygon('#758597',band.x,band.y,1077,band.y-5,1077,914,1035,891,foot.x,foot.y);
+    polygon('#646f81',band.x,band.y,1077,band.y-5,1077,band.y-3,band.x,band.y+2);
+    polygon('#c5b7ac',eave.x,eave.y+3,1077,eave.y-3,1077,eave.y+1,eave.x,eave.y+7);
+    polygon('#51576a',eave.x,eave.y-4,1078,eave.y-10,1078,eave.y-7,eave.x,eave.y-1);
+    for(const [x,y] of [[1055,868],[1067,861],[1070,886]]){
+      rect(x,y,2,1,'#8996a8');rect(x+1,y+1,1,1,'#657687');
     }
-    rect(0,B,114,4,'#302a4648');rect(0,B,114,1,'#41394b9a');
-    // Rampa en el remate de la banqueta.
-    polygon('#88634e',69,B+14,86,B+14,78,B+27,61,B+27);
-    polygon('#ffbd58',69,B+14,86,B+14,78,B+26,61,B+26);
-    polygon('#c1b6ad',70,B+14,85,B+14,77,B+26,62,B+26);
+    // Banqueta y borde amarillo. La rampa ocupa exactamente la salida de la puerta.
+    c.save();c.transform(dx,dy,-1,.26,north.x,north.y);
+    rect(0,0,L,23,'#352d414d');
+    rect(0,0,L,19,'#946335');rect(0,17,L,2,'#f4ae44');
+    rect(0,16,L,1,'#ffda76');rect(0,0,L,16,'#928c92');
+    for(let x=0;x<L;x+=10){
+      rect(x,0,9.4,16,'#b8b1aa');rect(x,15,9.4,1,'#dad3c9');
+    }
+    rect(0,0,L,3,'#302a4648');
+    polygon('#58455366',117,12,138,12,140,31,115,31);
+    polygon('#96602c',117,12,137,12,139,29,115,29);
+    polygon('#ffbd58',117,12,137,12,139,28,115,28);
+    polygon('#bdb9b5',118,12,136,12,138,28,116,28);
+    rect(118,12,18,1,'#e7ddd2');
+    for(const d of [16,20,24])rect(119,d,16,.65,'#91898a66');
     c.restore();
-    // Muro blanco, zócalo azul grisáceo y cancelería de malla metálica.
-    rect(0,0,L,B,'#574e55');rect(1,0,L-2,B-1,'#ebe5d9');
+    c.save();c.transform(dx,dy,vx,vy,wall.x,wall.y);
+    // Zócalo gris azulado, malla metálica, puerta y cerrojo.
+    rect(0,0,L,B,'#574e55');rect(1,0,L-2,B-1,'#eee8db');
     rect(1,50,L-2,25,'#576982');rect(1,51,L-2,21,'#697d92');
     rect(1,73,L-2,2,'#46536e');rect(1,1,3,72,'#776c7d4a');
-    for(const x of [12,61,87]){
+    for(const x of [12,61,87,112]){
       rect(x,61,2,1,'#8e9bab');rect(x+3,62,1,1,'#536683');
     }
-    function grille(x,w,h){
+    function grille(x,w,h,door=false){
       rect(x,12,w,h+1,'#a59a95');rect(x,12,w-1,h,'#fff8e6');
-      rect(x+1,13,w-3,h-2,'#475367');
-      for(let j=0;j<h-3;j+=2)rect(x+1,14+j,w-3,.5,'#98a4b1');
-      for(let u=2;u<w-2;u+=2)rect(x+u,13,.5,h-2,'#a4abae');
-      for(let u=2;u<w-2;u+=6)rect(x+u,13,1,h-2,'#ebe5d8');
+      rect(x+1,13,w-3,h-2,door?'#a59f96':'#475367');
+      for(let j=0;j<h-3;j+=2)rect(x+1,14+j,w-3,.6,door?'#dedbcf':'#98a4b1');
+      for(let u=2;u<w-2;u+=2)rect(x+u,13,.6,h-2,door?'#dddacf':'#a4abae');
+      if(!door)for(let u=2;u<w-2;u+=6)rect(x+u,13,1.2,h-2,'#ebe5d8');
       rect(x+1,14,w-3,2,'#2c263c52');
     }
-    grille(7,36,36);grille(44,54,36);grille(99,14,63);
-    rect(100,36,11,1,'#ede3d0');rect(100,55,11,1,'#ede3d0');
-    rect(99,46,4,2,'#493f44');rect(99,46,3,1,'#ffe9bf');
-    // Pizarra y cartel navideño contiguos al cuadro.
-    rect(22,22,16,25,'#9b969e');rect(22,21,15,24,'#faf8ef');
-    rect(37,21,12,24,'#961839');rect(38,22,10,22,'#25283b');
-    for(const [x,y] of [[40,25],[45,30],[40,35],[45,40]]){
-      rect(x-1,y,3,3,'#26b497');rect(x,y-1,1,4,'#ffc65d');rect(x-1,y+1,3,1,'#fff1b5');
+    grille(5,40,39);grille(61,57,39);grille(118,19,64,true);
+    for(const y of [17,21,25])rect(119,y,16,1,'#f2ede3');
+    rect(119,74,17,1,'#827b72');
+    rect(133,46,5,2,'#493f44');rect(133,46,4,1,'#ffe9bf');
+    rect(134,48,2,3,'#544954');
+    // El pizarrón y el mural navideño quedan en medio de los dos ventanales.
+    rect(22,23,20,28,'#857980');rect(22,22,19,27,'#fffdf5');
+    rect(24,23,16,25,'#eceaea');rect(29,44,8,.8,'#b6ada6');
+    c.save();c.translate(1,0);c.scale(.9,1);
+    rect(45,21,22,30,'#872332');rect(45,20,22,29,'#c82c3b');rect(46,21,20,27,'#212138');
+    for(const [x,y] of [[48,24],[62,24],[48,33],[62,33]]){
+      rect(x,y,3,4,'#26b497');rect(x+1,y-1,1,5,'#ffc65d');rect(x,y+1,3,1,'#fff1b5');
     }
-    // Alero continuo y luminarias bajo el voladizo.
+    rect(53,29,6,10,'#be2636');rect(54,32,4,3,'#f4ae7a');
+    rect(53,31,6,1,'#fff6dd');rect(54,34,4,2,'#fff6dd');rect(55,35,2,2,'#fff6dd');
+    for(let x=47;x<65;x+=4){rect(x,43,3,4,'#afcab4');rect(x,44,3,1,'#ffd36c');}
+    for(const x of [52,57,60])rect(x,25,1,2,'#ffdc72');
+    c.restore();
+    // Alero y luminarias.
     rect(0,1,L,12,'#4b364327');rect(0,1,L,7,'#44334340');
-    rect(-1,-5,L+2,9,'#7a7073');rect(-1,-4,L+2,7,'#cebbac');
-    rect(-1,-4,L+2,4,'#fff4df');rect(-1,-4,L+2,1,'#fff');
-    rect(-1,-1,L+2,1,'#f2dfcb');
-    for(const x of [9,56,96]){
+    rect(-1,-4,L+2,9,'#7a7073');rect(-1,-3,L+2,7,'#cebbac');
+    rect(-1,-3,L+2,4,'#fff4df');rect(-1,-4,L+2,2,'#626977');
+    rect(-1,-1,L+2,1,'#fffeef');
+    for(const x of [10,54,107]){
       rect(x,6,9,3,'#8b8080');rect(x,6,8,2,'#fff6d5');rect(x,6,8,1,'#fff');
     }
-    // Cada mueble comparte la línea de tierra. La parte de atrás toca el muro.
+    c.restore();
     function cabinet(x,w,d,h,side,front,top){
-      const y=B-h, depth=d*(k+.48),f=x-d;
-      polygon('#322a445e',x,B,x+w,B,f+w,B+depth+3,f-2,B+depth+3);
-      c.save();c.translate(f+w,y+depth);c.transform(1,-k-.48,0,1,0,0);
+      // El frente se orienta levemente hacia quien camina por la explanada.
+      const back=wall.point(x,B-h),bottom=wall.point(x,B);
+      const fx=dx+.14,fy=dy-.09,depth=d+.14*w;
+      c.save();c.transform(dx,dy,-1,.26,bottom.x,bottom.y);
+      rect(-1,0,w+3,depth+1,'#35263b73');c.restore();
+      const tilt=(.26*depth-.09*w)/d;
+      c.save();c.transform(1,-tilt,vx,vy,back.x+dx*w-d,back.y+dy*w+tilt*d);
       side(d,h);c.restore();
-      c.save();c.translate(f,y+depth);front(w,h);c.restore();
-      c.save();c.translate(x,y);c.transform(1,0,-1,k+.48,0,0);top(w,d);c.restore();
+      c.save();c.transform(fx,fy,vx,vy,back.x-depth,back.y+.26*depth);
+      front(w,h);c.restore();
+      c.save();c.transform(dx,dy,-1,.26,back.x,back.y);
+      top(w,d);c.restore();
+      polygon('#fffcf3',back.x-d,back.y+.26*d,back.x-depth,back.y+.26*depth,
+        back.x+dx*w-d,back.y+dy*w+tilt*d,back.x+dx*w-d,back.y+dy*w+.26*d);
     }
-    cabinet(15,22,13,55,(d,h)=>{
+    cabinet(9,22,13,55,(d,h)=>{
       rect(0,0,d,h,'#54536b');rect(0,0,d-1,h-2,'#c4c9cf');
       rect(1,2,d-3,h-6,'#e3e2db');rect(2,4,8,32,'#fbf8eb');
       [...'AGUA'].forEach((a,i)=>label(a,6,8+7.7*i,8.5,'#10519b',7));
@@ -179,7 +217,7 @@
       rect(0,0,w,d,'#727587');rect(1,1,w-2,d-1,'#fffcf3');
       rect(2,2,w-4,d-4,'#ede9df');rect(0,d-1,w,1,'#fff');
     });
-    cabinet(39,24,12,22,(d,h)=>{
+    cabinet(34,24,12,22,(d,h)=>{
       rect(0,0,d,h,'#33334b');rect(0,1,d-1,h-4,'#e6c598');
       rect(1,3,d-2,h-7,'#247a9d');rect(2,4,d-4,3,'#7dd1e3');
       rect(1,13,7,3,'#b1dfe3');
@@ -198,18 +236,16 @@
         rect(x,2,10,2,'#f45751');rect(x+3,d-5,4,1,'#6c1d32');
       }
     });
-    c.restore();
-    // Remate de la cubierta del vestíbulo, sobre el ventanal circular original.
-    polygon('#947e7a',27,182,27,169,72,148,L+1,169,L+1,182,72,162);
-    polygon('#e9d4c1',28,180,28,169,72,149,L,169,L,180,72,161);
-    polygon('#fff0d5',28,171,72,150,L,171,L,173,72,152,28,173);
-    polygon('#fff4dc',30,179,72,159,L-1,179,L-1,180,72,160,30,180);
+    // Unión con el frontón de la entrada.
+    polygon('#947e7a',990,913,990,904,1035,884,1078,904,1078,913,1035,893);
+    polygon('#e9d4c1',991,912,991,904,1035,885,1077,904,1077,912,1035,892);
+    polygon('#fff0d5',991,906,1035,886,1077,906,1077,908,1035,888,991,908);
     return bmp;
   }
   function facade(ctx,view){
-    if(view.right<959||view.left>1083||view.bottom<686||view.viewportTop>924)return;
+    if(view.right<952||view.left>1084||view.bottom<686||view.viewportTop>924)return;
     if(!hall)hall=makeFacade();
-    ctx.drawImage(hall,wall.x-4,wall.y-45,124,238);
+    ctx.drawImage(hall,952,686,132,238);
   }
 
   // El garrafón azul translúcido sobre un despachador con charola.
