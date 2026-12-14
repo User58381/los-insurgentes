@@ -4,10 +4,11 @@
   function el(tag,id,text){const node=document.createElement(tag);if(id)node.id=id;if(text)node.textContent=text;return node;}
   const hud=el('section','hide-seek-hud'),heading=el('strong',null,'ESCONDIDAS CON ROMINA'),stats=el('span','hide-seek-stats'),message=el('p','hide-seek-message');
   hud.hidden=true;hud.setAttribute('aria-label','Escondidas con Romina');message.setAttribute('role','status');
-  const actions=el('div'),searchButton=el('button',null,'A · Buscar aquí'),hintButton=el('button',null,'Pista'),pauseButton=el('button',null,'Ⅱ Pausa');
+  const actions=el('div'),searchButton=el('button',null,'A · Buscar aquí'),hintButton=el('button',null,'Pista'),pauseButton=el('button',null,'Pausa');
   for(const button of [searchButton,hintButton,pauseButton])button.type='button';actions.append(searchButton,hintButton,pauseButton);hud.append(heading,stats,message,actions);document.body.append(hud);
   const dialog=el('dialog','hide-seek-dialog'),title=el('h2','hide-seek-title'),portrait=el('canvas','hide-seek-portrait'),copy=el('p'),main=el('button',null,'¡Vamos a jugar!'),leave=el('button',null,'Después');
   portrait.width=130;portrait.height=150;main.type=leave.type='button';main.className='primary-button';leave.className='uniform-button';dialog.setAttribute('aria-labelledby','hide-seek-title');dialog.append(portrait,title,copy,main,leave);document.body.append(dialog);
+  const touchMode=()=>document.documentElement.classList.contains('tactil');
   const emptyIds=new Set();
   let hiddenIds=emptyIds,actors=[],shownTime=-1,shownFound=-1;
   function newRound(){
@@ -26,12 +27,16 @@
       hud.classList.toggle('urgent',s.remaining<=10);
     }
     const line=s.phase==='counting'?'¡'+Math.max(1,Math.ceil(s.countdown))+'! Todos a esconderse…':s.message;
-    if(message.textContent!==line)message.textContent=line;
+    const instruction=touchMode()?line.replace('pulsa Enter / A','toca Buscar aquí'):line;
+    if(message.textContent!==instruction)message.textContent=instruction;
     if(lastPhase===s.phase)return;lastPhase=s.phase;
     searchButton.disabled=s.phase!=='playing';hintButton.disabled=s.phase!=='playing';
     if(['ready','paused','complete'].includes(s.phase)){
       title.textContent=s.phase==='ready'?'¿Jugamos a las escondidas?':s.phase==='paused'?'Escondidas en pausa':s.won?'¡Encontraste a todos!':'¡Buen intento!';
-      copy.textContent=s.phase==='ready'?'¡Hola! Cinco compañeros se esconderán entre las jardineras y los biombos de la explanada. Cuenta hasta cinco y tendrás 2 minutos para encontrarlos. Acércate y pulsa Enter / A. Espacio / B para correr; E / START para pausar; H / X para una pista.':s.phase==='paused'?'El reloj está detenido. Continúa cuando estés listo o vuelve al patio.':s.won?
+      const intro=touchMode()
+        ? 'Busca a cinco compañeros en dos minutos. Usa las flechas para acercarte a una jardinera o un biombo y toca Buscar aquí. Si necesitas ayuda, toca Pista y sigue el aro dorado.'
+        : '¡Hola! Cinco compañeros se esconderán entre las jardineras y los biombos de la explanada. Cuenta hasta cinco y tendrás 2 minutos para encontrarlos. Acércate y pulsa Enter / A. Espacio / B para correr; E / START para pausar; H / X para una pista.';
+      copy.textContent=s.phase==='ready'?intro:s.phase==='paused'?'El reloj está detenido. Continúa cuando estés listo o vuelve al patio.':s.won?
         (window.SchoolSala?.repeatScores?.()?'¡Encontraste a los cinco! Cada compañero suma 5 puntos y cada victoria suma 80 más. ¿Jugamos otra vez?':'Encontraste a los cinco. Tu logro está guardado. La primera victoria suma 80 puntos. ¿Jugamos otra vez?')
         :'Encontraste a '+s.found+' de cinco. Puedes volver a intentarlo con otros escondites.';
       main.textContent=s.phase==='ready'?'¡Vamos a jugar!':s.phase==='paused'?'Continuar':'Jugar otra vez';leave.textContent=s.phase==='ready'?'Después':'Volver al patio';
@@ -80,7 +85,7 @@
         ctx.fillStyle='#895b3d';ctx.fillRect(-22,-15,44,16);ctx.fillStyle='#bd8553';ctx.fillRect(-24,-19,48,7);
         for(const [x,y,r] of [[-14,-26,13],[0,-32,16],[15,-25,13]]){ctx.fillStyle=x===0?'#53994d':'#397942';ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();}ctx.fillStyle='#d6e99b';ctx.fillRect(-10,-35,5,5);
       }else{ctx.fillStyle='#754c38';ctx.fillRect(-24,-1,5,8);ctx.fillRect(19,-1,5,8);ctx.fillStyle='#227e8e';ctx.fillRect(-26,-40,52,40);ctx.fillStyle='#efbb59';ctx.fillRect(-22,-36,44,3);ctx.fillStyle='#f17a65';ctx.fillRect(-18,-25,12,12);ctx.fillStyle='#badb9b';ctx.fillRect(5,-27,12,16);}
-      if(near&&!spot.found){ctx.fillStyle='#fff5d5';ctx.strokeStyle='#173d35';ctx.lineWidth=3;ctx.font='bold 13px sans-serif';ctx.textAlign='center';ctx.strokeText('Enter / A · Buscar',0,-51);ctx.fillText('Enter / A · Buscar',0,-51);}ctx.restore();
+      if(near&&!spot.found){ctx.fillStyle='#fff5d5';ctx.strokeStyle='#173d35';ctx.lineWidth=3;ctx.font='bold 13px sans-serif';ctx.textAlign='center';const hint=touchMode()?'Toca Buscar aquí':'Enter / A · Buscar';ctx.strokeText(hint,0,-51);ctx.fillText(hint,0,-51);}ctx.restore();
     });
   }
   searchButton.addEventListener('click',action);hintButton.addEventListener('click',hint);pauseButton.addEventListener('click',pause);main.addEventListener('click',action);leave.addEventListener('click',close);dialog.addEventListener('cancel',event=>{event.preventDefault();close();});

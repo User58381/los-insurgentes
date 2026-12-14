@@ -2,6 +2,8 @@
   'use strict';
   const P=window.PacmanGame,$=id=>document.getElementById(id),dialog=$('pacman-dialog'),canvas=$('pacman-canvas'),ctx=canvas.getContext('2d');
   const keyboard=window.SchoolKeyboard,guide=$('pacman-guide');
+  const dpad=dialog.querySelector('.pac-dpad');
+  let openingTurn='',held=null,swipe=null;
   // Recheck after rotation, a change in text size or a new round, never per frame.
   function guideHint(){
     guide.classList.toggle('more',guide.scrollHeight>guide.clientHeight+1);
@@ -67,6 +69,7 @@
     }
     P.draw(state,ctx,{reducedMotion});
     if(uiPhase===stage)return;
+    if(stage!=='playing'&&stage!=='ready')resetControls();
     const overlay=$('pacman-overlay');overlay.hidden=stage==='playing'||stage==='dying';$('pacman-range-row').hidden=stage!=='intro'&&stage!=='gameover';
     $('pacman-start').hidden=!['intro','paused','gameover'].includes(stage);$('pacman-pause').disabled=['intro','gameover'].includes(stage);text('pacman-pause',stage==='paused'?'▶ Continuar':'Pausa');
     if(stage==='intro'){
@@ -79,7 +82,7 @@
     }
     else if(stage==='paused'){text('pacman-overlay-title','PAUSA');text('pacman-overlay-copy','Tu partida está detenida. Continúa cuando estés listo.');text('pacman-start','Continuar');}
     else if(stage==='levelclear'){text('pacman-overlay-title','¡CORRECTO!');text('pacman-overlay-copy',state.question.text+' = '+state.question.answer+' · +500 puntos. ¡Vamos al siguiente nivel!');}
-    else if(stage==='ready'){text('pacman-overlay-title','¡LISTO!');text('pacman-overlay-copy','Muévete por el laberinto. Evita a los fantasmas hasta tener poder.');}
+    else if(stage==='ready'){text('pacman-overlay-title','¡LISTO!');text('pacman-overlay-copy','Usa las flechas o desliza en el laberinto. Evita a los fantasmas hasta tener poder.');}
     else if(stage==='gameover'){text('pacman-overlay-title','¡BUENA PARTIDA!');text('pacman-overlay-copy',state.score.toLocaleString('es-MX')+' puntos · '+state.correct+' '+(state.correct===1?'suma resuelta':'sumas resueltas')+'. Inténtalo de nuevo.');text('pacman-start','Volver a jugar');}
     uiPhase=stage;
     dialog.classList.toggle('pac-menu',['intro','paused','gameover'].includes(stage));
@@ -93,11 +96,16 @@
     opened=true;dialog.showModal();render();
   }
   function close(){
-    if(!opened)return;const report=P.snapshot(state);saveRecord();opened=false;state=null;hud={};if(dialog.open)dialog.close();callbacks.onClose?.(report);
+    if(!opened)return;resetControls();const report=P.snapshot(state);saveRecord();opened=false;state=null;hud={};if(dialog.open)dialog.close();callbacks.onClose?.(report);
   }
   function confirm(){if(!opened)return;if(state.phase==='paused')P.pause(state);else P.start(state);events();render();}
   function togglePause(){if(!opened)return;if(state.phase==='intro'||state.phase==='gameover')confirm();else{P.pause(state);render();}}
-  function direction(dir){if(!opened)return;P.setDirection(state,dir);}
+  function direction(dir){
+    if(!opened)return;
+    // Conserva el último toque durante el aviso «¡LISTO!».
+    if(state.phase==='ready')openingTurn=dir;
+    else P.setDirection(state,dir);
+  }
   function pad({x=0,y=0,confirm:go=false,pause:toggle=false,back=false}={}){
     if(!opened)return;if(back){close();return;}if(go)confirm();else if(toggle)togglePause();
     if(Math.abs(x)>.35||Math.abs(y)>.35)direction(Math.abs(x)>Math.abs(y)?(x<0?'left':'right'):(y<0?'up':'down'));
@@ -114,7 +122,7 @@
     if(key==='enter'){
       if(!event.repeat){
         const active=document.activeElement;
-        if(active===$('pacman-close'))close();else confirm();
+        if(active?.matches('#pacman-close,#pacman-pause,[data-pac-direction]'))active.click();else confirm();
       }
       return true;
     }
@@ -122,16 +130,84 @@
   }
   function tick(dt){
     if(!opened||state.phase==='intro'||state.phase==='paused'||state.phase==='gameover')return;
-    P.tick(state,dt);events();render();
+    P.tick(state,dt);
+    if(openingTurn&&state.phase==='playing'){direction(openingTurn);openingTurn='';}
+    events();render();
   }
   canvas.addEventListener('contextrestored',()=>{if(opened)render();});
   function suspend(){if(opened&&state.phase!=='paused'&&P.pause(state))render();}
-  $('pacman-start').addEventListener('click',confirm);$('pacman-close').addEventListener('click',close);$('pacman-pause').addEventListener('click',togglePause);
-  $('pacman-range').addEventListener('change',()=>{P.setRange(state,Number($('pacman-range').value));saveRecord();render();});
-  for(const button of dialog.querySelectorAll('[data-pac-direction]')){
-    button.addEventListener('pointerdown',event=>{event.preventDefault();direction(button.dataset.pacDirection);});
-    button.addEventListener('click',()=>direction(button.dataset.pacDirection));
+  // Chrome can omit the click immediately after a held direction is released
+  // or when a second finger operates Pause. Commit on release inside the key.
+  function touchButton(button,activate){
+    let handled=false;
+    button.addEventListener('pointerdown',()=>{handled=false;});
+    button.addEventListener('pointerup',e=>{
+      if(e.pointerType!=='touch'||button.disabled||!opened)return;
+      if(!button.contains(document.elementFromPoint(e.clientX,e.clientY)))return;
+      handled=true;activate();
+    });
+    button.addEventListener('touchend',e=>{
+      if(handled&&e.cancelable)e.preventDefault();
+    },{passive:false});
+    button.addEventListener('click',e=>{
+      if(!handled||!e.detail)activate();
+      handled=false;
+    });
   }
-  dialog.addEventListener('cancel',event=>{event.preventDefault();close();});dialog.addEventListener('close',()=>{if(opened)close();});
+  touchButton($('pacman-start'),confirm);
+  touchButton($('pacman-pause'),togglePause);
+  $('pacman-close').addEventListener('click',close);
+  $('pacman-range').addEventListener('change',()=>{P.setRange(state,Number($('pacman-range').value));saveRecord();render();});
+  // El motor recuerda el giro. Solo marcamos la flecha mientras el dedo la toca.
+  function press(button){
+    if(held.button===button)return;
+    held.button?.classList.remove('is-pressed');
+    held.button=button;
+    if(button){button.classList.add('is-pressed');direction(button.dataset.pacDirection);}
+  }
+  function release(event){
+    if(held&&(!event||event.pointerId===held.id)){press(null);held=null;}
+    if(swipe&&(!event||event.pointerId===swipe.id))swipe=null;
+  }
+  function resetControls(){release();openingTurn='';}
+  dpad.addEventListener('pointerdown',event=>{
+    if(event.button!==0)return;
+    event.preventDefault();
+    release();
+    held={id:event.pointerId,button:null};
+    dpad.setPointerCapture(event.pointerId);
+    press(event.target.closest('[data-pac-direction]'));
+  });
+  function slide(event){
+    if(!held||event.pointerId!==held.id)return;
+    const at=document.elementFromPoint(event.clientX,event.clientY);
+    press(at?.closest('[data-pac-direction]')||null);
+  }
+  dpad.addEventListener('pointermove',slide);
+  dpad.addEventListener('click',event=>{
+    // El clic sintetizado al soltar no debe deshacer el último giro.
+    const button=event.target.closest('[data-pac-direction]');
+    if(button&&(!event.detail||!window.PointerEvent))direction(button.dataset.pacDirection);
+  });
+  canvas.addEventListener('pointerdown',event=>{
+    if(!event.isPrimary||event.button!==0){swipe=null;return;}
+    swipe={id:event.pointerId,x:event.clientX,y:event.clientY,threshold:Math.max(14,canvas.clientWidth*.045)};
+    canvas.setPointerCapture(event.pointerId);
+  });
+  function turn(event){
+    if(!swipe||swipe.id!==event.pointerId)return;
+    const x=event.clientX-swipe.x,y=event.clientY-swipe.y;
+    if(Math.max(Math.abs(x),Math.abs(y))<swipe.threshold)return;
+    const dir=Math.abs(x)>Math.abs(y)?(x<0?'left':'right'):(y<0?'up':'down');
+    if(swipe.dir!==dir){swipe.dir=dir;direction(dir);}
+    swipe.x=event.clientX;swipe.y=event.clientY;
+  }
+  canvas.addEventListener('pointermove',turn);
+  dialog.addEventListener('pointerup',event=>{slide(event);turn(event);release(event);});
+  dialog.addEventListener('pointercancel',release);
+  dialog.addEventListener('lostpointercapture',release);
+  window.addEventListener('blur',resetControls);
+  window.matchMedia('(orientation: portrait)').addEventListener?.('change',()=>release());
+  dialog.addEventListener('cancel',event=>{event.preventDefault();close();});dialog.addEventListener('close',()=>{if(opened&&!dialog.open)close();});
   window.PacmanArcade={open,close,confirm,togglePause,direction,pad,key,tick,suspend,isOpen:()=>opened,snapshot:()=>opened?P.snapshot(state):null};
 })();

@@ -1,1 +1,50 @@
 #hide-seek-hud{position:fixed;z-index:25;top:112px;left:50%;transform:translateX(-50%);width:min(510px,calc(100% - 28px));padding:12px 16px;border:2px solid #eac97b;border-radius:16px;background:#133b36f2;color:#fff6dc;box-shadow:0 6px 24px #0004;text-align:center;pointer-events:auto;font-size:14px}#hide-seek-hud[hidden]{display:none}#hide-seek-hud strong{display:block;color:#ffe295;letter-spacing:.07em;font-size:14px}#hide-seek-stats{display:block;font-size:21px;font-weight:800;margin:5px 0}#hide-seek-message{margin:6px 0;min-height:2.4em;font-size:13px}#hide-seek-hud>div{display:flex;gap:8px;justify-content:center}#hide-seek-hud button{border:1px solid #d9c18c;border-radius:9px;background:#fff2ce;color:#23493f;padding:9px 13px;font-weight:bold;min-height:40px}#hide-seek-hud.urgent #hide-seek-stats{color:#ffaf9c}#hide-seek-dialog{max-width:520px;text-align:center}#hide-seek-portrait{width:90px;height:104px;image-rendering:pixelated;float:none}#hide-seek-dialog h2{margin:0 0 14px}#hide-seek-dialog p{line-height:1.6}#hide-seek-dialog button{display:block;width:100%;margin-top:12px}@media(max-width:600px){#hide-seek-hud{top:100px;padding:7px 10px}#hide-seek-message{font-size:12px;min-height:0}#hide-seek-stats{font-size:17px}#hide-seek-hud strong{font-size:11px}#hide-seek-hud button{padding:6px 9px;min-height:36px}}
+
+/* Romina vive fuera de #game-shell, así que reserva sus propias zonas seguras. */
+.tactil :is(#hide-seek-dialog,#hide-seek-hud) {
+  --hs:var(--touch-scale,1);
+  --hs-side:max(6px,env(safe-area-inset-left),env(safe-area-inset-right));
+  width:min(36em,100% - 2 * var(--hs-side));
+  max-width:none;
+  font-size:calc(16px * var(--hs));
+  padding:.55em;
+  -webkit-text-size-adjust:100%;
+  text-size-adjust:100%;
+}
+.tactil #hide-seek-dialog[open] {
+  inset:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  max-height:calc(var(--viewport-height,100dvh) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 12px);
+  padding:clamp(8px,3vmin,1.25em);
+}
+.tactil #hide-seek-dialog h2 {font-size:1.35em;margin-bottom:.4em}
+.tactil #hide-seek-dialog p {font-size:1em;line-height:1.35;min-height:0}
+.tactil #hide-seek-dialog #hide-seek-portrait {width:min(20vw,5.4em);height:auto}
+.tactil #hide-seek-dialog button {
+  font-size:1em;min-height:var(--touch-key,52px);line-height:1.15;
+  margin-top:.5em;padding:.44em;touch-action:manipulation;
+}
+.tactil #hide-seek-hud strong {font-size:.8em}
+.tactil #hide-seek-stats {font-size:1.13em;margin:.12em 0}
+.tactil #hide-seek-message {font-size:.9em;margin:.2em 0 .48em;line-height:1.25}
+.tactil #hide-seek-hud>div {gap:.4em}
+.tactil #hide-seek-hud button {
+  flex:auto;font-size:.9em;padding:.25em .39em;line-height:1.1;
+  min-height:max(3.1em,var(--touch-key,52px) * .88);
+}
+.tactil #hide-seek-hud button:first-child {background:#ffe195}
+.tactil #hide-seek-hud button:disabled {opacity:.68}
+@media (max-height:570px) {
+  .tactil #hide-seek-hud {padding:.3em}
+  .tactil #hide-seek-stats {margin:0;font-size:1em}
+  .tactil #hide-seek-message {font-size:.84em;margin:.23em 0}
+  .tactil #hide-seek-dialog button {min-height:calc(44px * var(--hs))}
+}
+@media (max-height:570px) and (min-width:480px) {
+  .tactil #hide-seek-hud:not([hidden]) {
+    display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
+    width:min(48em,100% - 2 * var(--hs-side));gap:.1em .42em;
+  }
+  .tactil #hide-seek-hud>div {grid-column:2;grid-row:1/3}
+  .tactil #hide-seek-message {margin:0}
+  .tactil #hide-seek-hud button {padding:.25em clamp(.4em,1.7vw,1.2em)}
+}

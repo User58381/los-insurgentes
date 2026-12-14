@@ -256,3 +256,68 @@
   #saltos-dialog #sal-answers button{min-width:30px;font-size:17px}
   #sal-panel .sal-actions{gap:4px}
 }
+
+/* Mismos controles con un viewport ancho de escritorio en el teléfono. */
+html.tactil #saltos-dialog {
+  --s:var(--touch-scale,1);
+  --key:var(--touch-key,52px);
+}
+html.tactil #saltos-dialog #sal-answers button {
+  min-height:clamp(44px,min(var(--key),9dvh),15vw);
+}
+html.tactil #saltos-dialog #saltos-pause {min-width:44px}
+html.tactil #saltos-dialog #sal-voice {min-height:calc(44px * var(--s))}
+html.tactil #saltos-dialog #sal-quiz {max-width:calc(500px * var(--s))}
+html.tactil #saltos-dialog [data-sal-key]{height:clamp(54px,min(12dvh,calc(1.4 * var(--key))),20vw)}
+html.tactil #saltos-dialog #sal-answers button,
+html.tactil #saltos-dialog #saltos-jump {font-size:clamp(17px,calc(20px * var(--s)),7vw)}
+@media (min-width:561px) and (min-height:496px){
+  html.tactil #saltos-dialog {width:min(var(--w),calc(1100px * var(--s)));height:min(var(--h),calc(880px * var(--s)))}
+  html.tactil #saltos-dialog .sal-score {font-size:calc(19px * var(--s))}
+  html.tactil #saltos-dialog .sal-top button{min-height:calc(44px * var(--s));font-size:calc(16px * var(--s))}
+  html.tactil #saltos-dialog #saltos-pause{width:calc(48px * var(--s))}
+  html.tactil #saltos-dialog #saltos-pause::before{transform:scale(var(--s))}
+  html.tactil #saltos-dialog .sal-route :is(#sal-stage-name,#sal-sums,i){font-size:calc(14px * var(--s))}
+  html.tactil #saltos-dialog #sal-prizes{font-size:calc(15px * var(--s))}
+  html.tactil #saltos-dialog #sal-collection{width:min(52%,calc(224px * var(--s)))}
+  html.tactil #saltos-dialog :is(#sal-tip,#sal-panel p,#sal-countdown){font-size:calc(16px * var(--s))}
+  html.tactil #saltos-dialog #sal-prompt {font-size:calc(13px * var(--s))}
+  html.tactil #saltos-dialog #sal-math {font-size:calc(24px * var(--s))}
+  html.tactil #saltos-dialog #sal-answers{gap:calc(8px * var(--s))}
+  html.tactil #saltos-dialog #sal-answers button{width:min(30%,calc(103px * var(--s)));max-width:none}
+  html.tactil #saltos-dialog #sal-pad .sal-lesson {min-height:calc(116px * var(--s))}
+  html.tactil #saltos-dialog #sal-heading{font-size:calc(23px * var(--s))}
+  html.tactil #saltos-dialog .sal-actions button {font-size:calc(16px * var(--s));min-height:calc(44px * var(--s))}
+  html.tactil #saltos-dialog #saltos-start {min-width:calc(118px * var(--s));font-size:calc(20px * var(--s))}
+  html.tactil #saltos-dialog .sal-walk{gap:calc(8px * var(--s))}
+  html.tactil #saltos-dialog .sal-walk button{max-width:calc(95px * var(--s));font-size:calc(24px * var(--s))}
+  html.tactil #saltos-dialog #saltos-jump{max-width:calc(146px * var(--s))}
+  html.tactil #saltos-dialog [data-sal-key]{min-height:min(13dvh,calc(70px * var(--s)))}
+}
+@media (min-width:561px) and (max-aspect-ratio:4/5){
+  html.tactil #saltos-dialog #sal-pad{grid-template-columns:1.32fr 1fr;gap:calc(12px * var(--s))}
+  html.tactil #saltos-dialog .sal-lesson{grid-area:1/1/2/-1}
+  html.tactil #saltos-dialog #sal-panel{flex-direction:column;text-align:center}
+  html.tactil #saltos-dialog .sal-actions{flex-direction:row;flex-wrap:wrap;width:100%}
+  html.tactil #saltos-dialog #saltos-start{flex:1}
+  html.tactil #saltos-dialog .sal-walk button{width:46%;max-width:none}
+  html.tactil #saltos-dialog #saltos-jump{max-width:95%}
+  html.tactil #saltos-dialog .sal-board{max-height:calc(var(--w) * .98 - 16px)}
+}
+@media (max-height:495px) {
+  html.tactil #saltos-dialog #sal-voice {min-height:clamp(38px,12dvh,44px)}
+  html.tactil #saltos-dialog #sal-pad .sal-lesson {min-height:92px}
+  html.tactil #saltos-dialog :is(#saltos-pause,#saltos-back){min-height:38px}
+}
+@media (max-height:350px) {
+  html.tactil #saltos-dialog #sal-pad .sal-lesson {min-height:52px}
+  html.tactil #saltos-dialog #sal-answers button{font-size:16px}
+}
+@media (min-width:600px) and (min-height:700px){
+  html.tactil #arcade-dialog{width:min(var(--w),calc(620px * var(--touch-scale)))}
+  html.tactil #arcade-dialog .arcade-options{grid-template-columns:repeat(2,minmax(0,1fr))}
+  html.tactil #arcade-dialog h2{font-size:calc(26px * var(--touch-scale))}
+  html.tactil #arcade-dialog .arcade-options strong{font-size:calc(21px * var(--touch-scale))}
+  html.tactil #arcade-dialog :is(.arcade-options small,#arcade-notice){font-size:calc(13px * var(--touch-scale))}
+  html.tactil #arcade-dialog #arcade-exit{min-height:calc(45px * var(--touch-scale));font-size:calc(16px * var(--touch-scale))}
+}

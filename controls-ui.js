@@ -4,6 +4,61 @@
   const K=root.SchoolKeyboard,doc=document,KEY='insurgentes-controls-v15';
   let settings=model.sanitize(null),capture=null,returnFocus=null,padDir=0,padAt=0;
   try{settings=model.sanitize(JSON.parse(localStorage.getItem(KEY)));}catch(_){}
+  // Desktop mode on a phone can expose a layout width around 980 CSS px.
+  // Size the touch targets from the layout viewport, not from device pixels.
+  // Neither pinch zoom nor a soft keyboard should shrink the buttons.
+  const html=doc.documentElement;
+  const coarse=root.matchMedia('(any-pointer: coarse)');
+  let touched=false,lastWidth=0,lastHeight=0;
+  function touchLayout(){
+    const enabled=coarse.matches||root.navigator.maxTouchPoints>0||touched;
+    html.classList.toggle('tactil',enabled);
+    const w=root.innerWidth,h=root.innerHeight;
+    if(!w||!h)return;
+    if(w===lastWidth && h<lastHeight*.82 && doc.activeElement?.matches?.('input,textarea,[contenteditable=true]'))return;
+    lastWidth=w;lastHeight=h;
+    const vertical=h>=w;
+    // Scale large tablets more gently than narrow phones in desktop mode.
+    const portrait=Math.min(w/410,h/(h/w>=1.52?708:820));
+    const landscape=Math.min(w/834,h/375);
+    const scale=enabled?Math.min(2.65,Math.max(1,vertical?portrait:landscape)):1;
+    html.style.setProperty('--touch-scale',String(Math.round(scale*100)/100));
+  }
+  touchLayout();
+  root.addEventListener('resize',touchLayout);
+  coarse.addEventListener?.('change',touchLayout);
+  root.addEventListener('pointerdown',e=>{
+    if(!touched&&e.pointerType==='touch'){touched=true;touchLayout();}
+  },{passive:true,capture:true});
+
+  // A long press or a tap near a caption can trigger Android's word lookup.
+  // Keep native clicks, focus, scrolling and selection in forms and links.
+  const surface='[data-juego],#hide-seek-hud,#hide-seek-dialog,button';
+  const editable='input,textarea,select,option,label,a[href],[contenteditable]:not([contenteditable=false])';
+  function playingTarget(target){
+    return target?.closest?.(surface)&&!target.closest(editable);
+  }
+  for(const name of ['selectstart','contextmenu','dragstart']){
+    doc.addEventListener(name,e=>{
+      if(playingTarget(e.target)&&e.cancelable)e.preventDefault();
+    },true);
+  }
+  // Chrome can also look up a word after a single tap. These live captions
+  // have no tap action. Suppress that one tap only, never a scroll or pinch.
+  for(const caption of doc.querySelectorAll('#playground-message,#missions-message,#theater-now,#pacman-message,#trompo-message,#sal-tip')){
+    caption.addEventListener('touchend',e=>{
+      if(e.cancelable&&!e.touches.length&&!e.target.closest('button,a,input,select,textarea'))e.preventDefault();
+    },{passive:false});
+  }
+  // Pointer-driven pads do not depend on the compatibility click. Limit the
+  // non-passive listener to them, so menu buttons and movable text still work.
+  const pads='#dpad,#playground-directions,.mission-dpad,.pac-dpad,.theater-dpad,#theater-lanes,.sal-walk,#saltos-jump';
+  if(root.PointerEvent)for(const pad of doc.querySelectorAll(pads)){
+    pad.setAttribute('translate','no');
+    pad.addEventListener('touchstart',e=>{
+      if(e.cancelable)e.preventDefault();
+    },{passive:false});
+  }
   const synthetic=new WeakSet(),forwarded=new Map();
   const dialog=doc.createElement('dialog');dialog.id='controls-dialog';dialog.setAttribute('aria-labelledby','controls-title');
   // This markup is fixed application text. User-provided keys are always textContent.

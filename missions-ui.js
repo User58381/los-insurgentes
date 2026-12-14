@@ -2,10 +2,20 @@
   'use strict';
   const M=window.SchoolMissions,C=window.SchoolCharacters,K=window.SchoolKeyboard,$=id=>document.getElementById(id);
   const dialog=$('missions-dialog'),canvas=$('missions-canvas'),ctx=canvas.getContext('2d'),held=new Set(),touch=new Map();
-  const touchInput=window.matchMedia('(pointer: coarse)');
+  const touchInput=window.matchMedia('(any-pointer: coarse)');
+  const isTouch=()=>touchInput.matches||document.documentElement.classList.contains('tactil');
+  const directions=Array.from(dialog.querySelectorAll('[data-mission-direction]'));
+  // Keep a single large palette on touch screens. The drawing itself still
+  // uses the original map coordinates (the paper ends at y=370).
+  const PAPER_HEIGHT=380;
+  let showBucket=true;
+  function syncDirections(){
+    const active=new Set(touch.values());
+    for(const b of directions)b.classList.toggle('pressed',active.has(b.dataset.missionDirection));
+  }
   let opened=false,state=null,options={},padVector={x:0,y:0},selectedAnswer=0,questionKey='',phaseKey='',menuDirection='',menuAt=0,lastSound=null;
   let paintedColor=-1,timerSecond=-1;
-  function clear(){held.clear();touch.clear();padVector={x:0,y:0};document.querySelectorAll('[data-mission-direction]').forEach(button=>button.classList.remove('pressed'));}
+  function clear(){held.clear();touch.clear();padVector={x:0,y:0};syncDirections();}
   function text(id,value){const next=String(value);if($(id).textContent!==next)$(id).textContent=next;}
   function box(x,y,w,h,fill,stroke='#295448',radius=12){ctx.fillStyle=fill;ctx.strokeStyle=stroke;ctx.lineWidth=3;ctx.beginPath();ctx.roundRect(x,y,w,h,radius);ctx.fill();ctx.stroke();}
   function caption(value,x,y,size=24,color='#214b40'){ctx.font='bold '+size+'px Trebuchet MS';ctx.textAlign='center';ctx.fillStyle=color;ctx.fillText(value,x,y);}
@@ -20,19 +30,23 @@
     if(options.images.room){ctx.globalAlpha=.22;ctx.drawImage(options.images.room,0,0,1280,800,0,0,M.WIDTH,M.HEIGHT);ctx.globalAlpha=1;}
     box(18,15,684,355,'#fffdf1','#31584b',8);
     ctx.strokeStyle='#365b43';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(570,274);ctx.lineTo(570,315);ctx.stroke();
-    const hovered=M.hitRegion(state);
+    const touchPaper=canvas.height===PAPER_HEIGHT, hovered=showBucket&&M.hitRegion(state);
     for(const region of state.regions){
       regionPath(region);ctx.fillStyle=region.paint===null?'#f3f0e5':M.COLORS[region.paint].color;ctx.fill();ctx.strokeStyle='#2c4e42';ctx.lineWidth=3;ctx.stroke();
       if(region===hovered&&state.phase==='playing'){regionPath(region);ctx.strokeStyle='#e49f3b';ctx.lineWidth=5;ctx.stroke();}
-      const [x,y]=region.label;ctx.fillStyle='#fffdf2ee';ctx.beginPath();ctx.arc(x,y,17,0,Math.PI*2);ctx.fill();caption(region.key,x,y+10,30);
+      const [x,y]=region.label;
+      const big=touchPaper&&region.paint!==region.key-1;
+      ctx.fillStyle='#fffdf2f5';ctx.beginPath();ctx.arc(x,y,big?21:16,0,Math.PI*2);ctx.fill();
+      ctx.lineWidth=2;ctx.strokeStyle=big?'#527465':'#7e9574';ctx.stroke();
+      caption(region.key,x,y+(big?12:10),big?36:30);
     }
-    caption('ESCUELA',360,166,13);
-    for(const chip of M.PALETTE){
+    if(!touchPaper)caption('ESCUELA',360,166,13);
+    if(!touchPaper)for(const chip of M.PALETTE){
       box(chip.x,chip.y,chip.width,chip.height,chip.color,state.selectedColor===chip.key-1?'#153f36':'#799584',7);
       const color=[0,3,4].includes(chip.key-1)?'#fffef5':'#193e32';caption(chip.key,chip.x+chip.width/2,chip.y+20,19,color);caption(chip.name,chip.x+chip.width/2,chip.y+39,14,color);
       if(state.selectedColor===chip.key-1){ctx.strokeStyle='#fff6c8';ctx.lineWidth=2;ctx.strokeRect(chip.x+5,chip.y+5,chip.width-10,chip.height-10);}
     }
-    if(state.phase==='playing'){
+    if(state.phase==='playing'&&showBucket){
       const {x,y}=state.cursor;ctx.save();ctx.translate(x,y);ctx.strokeStyle='#ffffff';ctx.lineWidth=5;ctx.beginPath();ctx.arc(0,0,hovered?20:9,0,Math.PI*2);ctx.stroke();ctx.strokeStyle='#16483c';ctx.lineWidth=2;ctx.stroke();
       ctx.translate(9,-9);ctx.fillStyle=M.COLORS[state.selectedColor].color;ctx.fillRect(5,-22,20,17);ctx.strokeRect(5,-22,20,17);ctx.beginPath();ctx.arc(15,-23,8,Math.PI,Math.PI*2);ctx.stroke();ctx.restore();
     }
@@ -83,7 +97,10 @@
   }
   function render(){
     if(!opened)return;const task=M.TASKS[state.id],drawingRound=state.type==='drawing',playing=state.phase==='playing';
-    const feedback=$('missions-message'),touchScreen=touchInput.matches;
+    const feedback=$('missions-message'),touchScreen=isTouch();
+    const height=touchScreen&&drawingRound&&playing?PAPER_HEIGHT:M.HEIGHT;
+    if(canvas.height!==height)canvas.height=height;
+    dialog.dataset.touch=String(touchScreen);
     if(phaseKey!==state.phase){
       dialog.dataset.phase=state.phase;
       dialog.scrollTop=0;
@@ -95,7 +112,14 @@
     const repeated=state.phase==='intro'||(playing&&!drawingRound&&state.message===state.cards[state.index].prompt);
     if(feedback.hidden!==repeated)feedback.hidden=repeated;
     const message=state.phase==='paused'?'Misión en pausa. Puedes continuar cuando quieras.':state.message;
-    text('missions-message',touchScreen && drawingRound?message.replace('rellena con Enter / A','toca la figura').replace('pulsa Enter / A','toca la figura'):message);
+    let shown=message;
+    if(touchScreen&&drawingRound&&playing){
+      if(message.includes('rellena con Enter'))shown='Elige un color y toca su número en el dibujo.';
+      else if(message.startsWith('Color '))shown='Toca el '+M.COLORS[state.selectedColor].key+' en el dibujo.';
+      else if(message.startsWith('La zona tiene'))shown=message.split('. ')[0]+'.';
+      else if(message.startsWith('Coloca la cubeta'))shown='Toca una figura o mueve la cubeta con las flechas.';
+    }
+    text('missions-message',shown);
     $('missions-copy').hidden=state.phase!=='intro';$('missions-drawing-controls').hidden=!drawingRound||!playing;
     $('missions-questions').hidden=drawingRound||!playing;$('missions-timer').hidden=!drawingRound;
     if(drawingRound)syncTimer();
@@ -121,12 +145,14 @@
       caption(state.phase==='intro'?(drawingRound?'¡Pinta nuestra escuela!':'¡Aprendemos juntos!'):state.phase==='paused'?'MISIÓN EN PAUSA':state.won?'¡MISIÓN CONSEGUIDA!':'¡Puedes volver a intentar!',360,198,29);
       caption(state.phase==='intro'?'Lee la invitación y pulsa Comenzar.':state.phase==='paused'?'El juego espera. Tu tiempo está detenido.':state.won?'Tus avances quedan guardados.':'Vuelve a practicar cuando quieras.',360,252,19);
     }
-    canvas.setAttribute('aria-label',task.title+'. '+state.message);
+    canvas.setAttribute('aria-label',task.title+'. '+shown);
     if(phaseKey!==state.phase){phaseKey=state.phase;if(!playing){clear();K.focus($('missions-action'),false);}else if(drawingRound){K.clear();canvas.focus({preventScroll:true});}}
   }
   function open(config){
     if(opened)return;options=config;state=M.createState(config.id,config.game,config.hostId);questionKey='';phaseKey='';selectedAnswer=0;menuDirection='';menuAt=0;paintedColor=timerSecond=-1;clear();
-    const task=M.TASKS[state.id],touchScreen=touchInput.matches;
+    const task=M.TASKS[state.id],touchScreen=isTouch();
+    showBucket=!touchScreen;
+    delete dialog.dataset.answered;delete dialog.dataset.picture;
     dialog.dataset.mission=state.id;
     const touchCopy={
       dibujo:'Tienes 3 minutos y 30 segundos para pintar 12 zonas. Toca un color y luego la figura con el mismo número. Si te equivocas, vuelve a pintarla.',
@@ -137,7 +163,7 @@
     text('missions-title',task.title);text('missions-commission',task.commission);text('missions-copy',touchScreen&&touchCopy[state.id]||task.copy);
     text('missions-help',state.type==='drawing'?'Flechas / palanca: cubeta · Enter / A: rellenar · Z / X o LB / RB: color · 1 a 6: elegir color · E / START: pausa · Espacio / B: volver. También puedes tocar los colores y el dibujo.':'Flechas / cruceta: elegir · Enter / A: confirmar · E / START: pausa · Espacio / B: volver.');
     const host=C.find(config.game,state.hostId),portrait=$('missions-portrait'),context=portrait.getContext('2d');context.clearRect(0,0,portrait.width,portrait.height);C.draw(context,config.game,config.images,host,config.day,50,108,100);text('missions-host',host.name);
-    $('missions-palette').replaceChildren();M.COLORS.forEach((color,index)=>{const button=document.createElement('button');button.type='button';button.dataset.color=String(index);button.style.setProperty('--paint-color',color.color);button.textContent=color.key+' · '+color.name;button.addEventListener('click',()=>{M.color(state,index);render();});$('missions-palette').append(button);});
+    $('missions-palette').replaceChildren();M.COLORS.forEach((color,index)=>{const button=document.createElement('button');button.type='button';button.dataset.color=String(index);button.style.setProperty('--paint-color',color.color);button.textContent=color.key+' · '+color.name;button.setAttribute('aria-label','Color '+color.key+', '+color.name);button.addEventListener('click',()=>{M.color(state,index);render();});$('missions-palette').append(button);});
     opened=true;dialog.showModal();render();
   }
   function close(){if(!opened)return;const report=M.snapshot(state);opened=false;clear();dialog.close();options.onClose?.(report);}
@@ -153,6 +179,8 @@
     for(const direction of touch.values()){if(direction==='right')x++;if(direction==='left')x--;if(direction==='down')y++;if(direction==='up')y--;}
     const beforeX=state.cursor.x,beforeY=state.cursor.y;
     M.tick(state,dt,{x:padVector.x||x,y:padVector.y||y});events();
+    if(canvas.height===PAPER_HEIGHT)state.cursor.y=Math.min(state.cursor.y,PAPER_HEIGHT-10);
+    if(x||y||padVector.x||padVector.y)showBucket=true;
     if(state.phase!=='playing'||paintedColor!==state.selectedColor||soundChanged){render();return;}
     syncTimer();
     // A still drawing needs only the clock. Moving the bucket repaints the
@@ -183,8 +211,59 @@
     if(confirm){if(state.phase==='playing')action();else K.key({key:'Enter'},dialog,{defaultTarget:$('missions-action')});}
   }
   $('missions-action').addEventListener('click',action);$('missions-close').addEventListener('click',close);$('missions-pause').addEventListener('click',pause);$('missions-sound').addEventListener('click',()=>{options.onSoundChange?.(options.isSoundEnabled?.()===false);render();});
-  canvas.addEventListener('pointerdown',event=>{if(!opened||state.type!=='drawing'||state.phase!=='playing')return;event.preventDefault();const bounds=canvas.getBoundingClientRect();M.setCursor(state,(event.clientX-bounds.left)/bounds.width*M.WIDTH,(event.clientY-bounds.top)/bounds.height*M.HEIGHT);action();});
-  for(const button of document.querySelectorAll('[data-mission-direction]')){button.addEventListener('pointerdown',event=>{event.preventDefault();button.setPointerCapture(event.pointerId);touch.set(event.pointerId,button.dataset.missionDirection);button.classList.add('pressed');});for(const eventName of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(eventName,event=>{touch.delete(event.pointerId);button.classList.remove('pressed');});}
-  window.addEventListener('keyup',event=>held.delete(event.key.toLowerCase()));dialog.addEventListener('cancel',event=>{event.preventDefault();close();});dialog.addEventListener('close',()=>{if(opened)close();});
+  function playingArt(){return opened&&state.phase==='playing'&&state.type==='drawing';}
+  canvas.addEventListener('pointerdown',event=>{
+    if(!playingArt()||event.button>0||event.isPrimary===false)return;
+    event.preventDefault();
+    const rect=canvas.getBoundingClientRect();
+    if(!rect.width||!rect.height)return;
+    let x=(event.clientX-rect.left)*M.WIDTH/rect.width;
+    let y=(event.clientY-rect.top)*canvas.height/rect.height;
+    if(event.pointerType==='touch'||event.pointerType==='pen'){
+      // A finger is wider than the trunk or the small windows. The nearest
+      // visible number wins inside its badge. Never choose by current color.
+      const direct=M.hitRegion(state,x,y);
+      const distance=Math.min(direct?25:46,22*M.WIDTH/rect.width);
+      let best=distance,nearest=null;
+      for(const r of state.regions){
+        const d=Math.hypot(x-r.label[0],y-r.label[1]);
+        if(d<=best){nearest=r;best=d;}
+      }
+      if(nearest)[x,y]=nearest.label;
+      showBucket=false;
+    }else showBucket=true;
+    M.setCursor(state,x,y);action();
+  });
+  function nudge(direction){
+    if(!playingArt())return;
+    const dx=Number(direction==='right')-Number(direction==='left');
+    const dy=Number(direction==='down')-Number(direction==='up');
+    showBucket=true;
+    M.setCursor(state,state.cursor.x+dx*12,Math.min(canvas.height-10,state.cursor.y+dy*12));drawing();
+  }
+  for(const button of directions){
+    const direction=button.dataset.missionDirection;
+    button.addEventListener('pointerdown',event=>{
+      if(!playingArt()||event.button>0)return;
+      event.preventDefault();button.setPointerCapture(event.pointerId);
+      touch.set(event.pointerId,direction);syncDirections();nudge(direction);
+    });
+    button.addEventListener('pointermove',event=>{
+      if(!touch.has(event.pointerId))return;
+      const next=document.elementFromPoint(event.clientX,event.clientY)?.closest('[data-mission-direction]')?.dataset.missionDirection;
+      if(next!==touch.get(event.pointerId)){
+        touch.set(event.pointerId,next);syncDirections();
+        if(next)nudge(next);
+      }
+    });
+    for(const name of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(name,event=>{
+      if(touch.delete(event.pointerId))syncDirections();
+    });
+    button.addEventListener('click',event=>{if(!event.detail)nudge(direction);});
+  }
+  window.addEventListener('keyup',event=>held.delete(event.key.toLowerCase()));
+  dialog.addEventListener('cancel',event=>{event.preventDefault();close();});
+  // A queued close event from an earlier round can arrive after reopening.
+  dialog.addEventListener('close',()=>{if(opened&&!dialog.open)close();});
   window.MissionActivities={open,close,key,pad,tick,suspend(){if(opened&&state.phase==='playing'){M.pause(state);clear();render();}},isOpen:()=>opened,snapshot:()=>opened?M.snapshot(state):null};
 })();

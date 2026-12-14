@@ -148,6 +148,174 @@
   #theater-dialog .theater-now { display: none; }
 }
 
+/* El tablero y las cuatro teclas comparten el ancho. Las flechas de las
+   teclas se dibujan con el color de cada carril, sin glifos seleccionables. */
+#theater-dialog, #trompo-dialog {
+  --ritmo-scale: var(--touch-scale, 1);
+  --ritmo-tap: var(--touch-key, 52px);
+  --ritmo-menu: max(44px, calc(var(--ritmo-tap) * .88));
+  --ritmo-gap: clamp(5px, 1.6vmin, 15px);
+}
+#theater-dialog #theater-lanes {
+  min-width: 0; min-height: 0; object-fit: fill;
+  touch-action: none; cursor: pointer;
+}
+#theater-dialog .theater-dpad { gap: var(--ritmo-gap); }
+#theater-dialog .theater-dpad button {
+  display: grid; place-items: center;
+  height: max(var(--ritmo-tap), min(9dvh,calc(74px * var(--ritmo-scale))));
+  font-size: 0; border-radius: 10px;
+  box-shadow: inset 0 -4px #08192d, inset 0 2px #d9f8ff1f;
+}
+#theater-dialog .theater-dpad button::before {
+  content: ""; display: block;
+  width: min(72%, calc(var(--ritmo-tap) * .60)); aspect-ratio: 1;
+  background: currentColor; clip-path: polygon(50% 0,100% 51%,72% 51%,72% 100%,28% 100%,28% 51%,0 51%);
+  transform: rotate(var(--angle,0deg));
+}
+#theater-dialog [data-theater-direction="0"] { --angle: -90deg; }
+#theater-dialog [data-theater-direction="1"] { --angle: 180deg; }
+#theater-dialog [data-theater-direction="3"] { --angle: 90deg; }
+#theater-dialog .theater-dpad button:is(.note-active,:active) {
+  background: #365977; border-color: currentColor; box-shadow: inset 0 0 0 1px currentColor;
+}
+#theater-dialog button:focus-visible { outline: 3px solid #fff6c7; outline-offset: 2px; }
+#theater-dialog .theater-top-buttons button,
+#theater-dialog .theater-select select,
+#theater-dialog .theater-play {
+  min-height: var(--ritmo-menu);
+  font-size: calc(14px * var(--ritmo-scale));
+}
+#theater-dialog .theater-top-buttons button { min-width: var(--ritmo-menu); }
+#theater-dialog .theater-play { min-height: var(--ritmo-tap); font-size: calc(17px * var(--ritmo-scale)); }
+#theater-dialog #theater-sound { font: 900 calc(19px * var(--ritmo-scale))/1 system-ui; }
+#theater-dialog .theater-select select {
+  text-overflow: ellipsis; white-space: nowrap; overflow: hidden;
+}
+#theater-dialog .theater-overlay { touch-action: pan-y pinch-zoom; }
+#theater-dialog #theater-overlay-copy { touch-action: pan-y pinch-zoom; }
+#theater-dialog .theater-now { text-wrap: balance; }
+.tactil #theater-dialog[open] {
+  inset: var(--top) var(--right) var(--bottom) var(--left);
+  width: min(calc(1240px * var(--ritmo-scale)),100% - var(--left) - var(--right) - 10px);
+  height: calc(var(--viewport-height,100dvh) - var(--top) - var(--bottom) - 10px);
+  max-height: none;
+  padding: clamp(5px, 1.5vmin, 16px);
+  gap: min(var(--ritmo-gap), 1.35dvh);
+}
+.tactil #theater-dialog :is(.theater-mode-info,.theater-menu-help,.theater-help,.theater-kicker,figcaption) { display: none; }
+.tactil #theater-dialog:not([data-phase=playing]) :is(.theater-stats,.theater-timeline,#theater-pause) { display:none; }
+.tactil #theater-dialog .theater-top-buttons { gap: var(--ritmo-gap); }
+.tactil #theater-dialog #theater-close { margin-left: auto; }
+.tactil #theater-dialog .theater-header { flex-wrap: nowrap; }
+.tactil #theater-dialog .theater-now { font-size: calc(13px * var(--ritmo-scale)); min-height: 0; }
+.tactil #theater-dialog .theater-stats small { font-size: calc(10px * var(--ritmo-scale)); letter-spacing: 0; }
+.tactil #theater-dialog .theater-stats strong { font-size: clamp(13px,3.6vw,calc(20px * var(--ritmo-scale))); }
+.tactil #theater-dialog .theater-timeline span { font-size: calc(12px * var(--ritmo-scale)); }
+.tactil #theater-dialog .theater-overlay > div {
+  max-width: calc(450px * var(--ritmo-scale));
+  gap: min(var(--ritmo-gap),1.5dvh);
+  width: 100%;
+}
+.tactil #theater-dialog .theater-select { font-size: calc(13px * var(--ritmo-scale)); }
+.tactil #theater-dialog #theater-overlay-copy {
+  overflow: auto; line-height: 1.32; font-size: calc(15px * var(--ritmo-scale));
+}
+@media (orientation: portrait) and (min-height: 660px) {
+  .tactil #theater-dialog .theater-layout {
+    grid-template-columns: minmax(0,1fr);
+    grid-template-rows: minmax(0,.4fr) minmax(0,1fr);
+    gap: var(--ritmo-gap);
+  }
+  .tactil #theater-dialog .theater-stage-panel { display: flex; }
+  .tactil #theater-dialog .theater-top-buttons { width: 100%; }
+  .tactil #theater-dialog .theater-header > div:first-child { display: none; }
+  .tactil #theater-dialog #theater-pause { flex:1; }
+  .tactil #theater-dialog .theater-overlay h3 { font-size: calc(23px * var(--ritmo-scale)); }
+  .tactil #theater-dialog .theater-overlay > div { display:flex; flex-direction:column; min-height:0; max-height:100%; }
+  .tactil #theater-dialog .theater-overlay { grid-template-rows: minmax(0,1fr); }
+}
+@media (max-height: 489px) and (min-width: 480px) {
+  #theater-dialog[open][data-phase=playing] { grid-template-columns: minmax(210px,1.18fr) minmax(213px,1fr); }
+  .tactil #theater-dialog .theater-overlay > div { max-width: 900px; }
+  #theater-dialog .theater-overlay > div { align-content: safe center; }
+  #theater-dialog .theater-top-buttons button { font-size: clamp(12px,2.5vw,calc(14px * var(--ritmo-scale))); }
+  #theater-dialog .theater-select select { font-size: 14px; }
+}
+@media (max-height: 355px) {
+  #theater-dialog[open] { --ritmo-menu: 44px; --ritmo-tap: min(54px,var(--touch-key,52px)); }
+  #theater-dialog .theater-overlay { padding: 4px; }
+  #theater-dialog .theater-select { gap: 1px; }
+  #theater-dialog .theater-play { min-height: 44px; padding: 4px; }
+  #theater-dialog .theater-overlay h3 { font-size: 17px; }
+  #theater-dialog .theater-timeline { display: none; }
+}
+@media (max-height: 379px) and (max-width: 479px) {
+  #theater-dialog .theater-now { display: none; }
+  #theater-dialog .theater-overlay h3 { display:none; }
+  #theater-dialog #theater-overlay-copy { min-height: 1.4em; }
+}
+@media (max-width: 290px) {
+  #theater-dialog .theater-top-buttons button { font-size: 12px; padding: 2px; }
+  .tactil #theater-dialog .theater-stats small { font-size: clamp(8px,3.4vw,9px); }
+}
+/* Trompo. Durante una ronda la aguja, el mensaje y el botón no cambian
+   de lugar. En horizontal el lanzamiento queda junto a la mano derecha. */
+#trompo-dialog :is(#trompo-pause,#trompo-close) { touch-action: manipulation; min-height: var(--ritmo-menu); }
+#trompo-dialog #trompo-close { width: var(--ritmo-menu); height: var(--ritmo-menu); font-size: calc(20px * var(--ritmo-scale)); }
+#trompo-dialog #trompo-action { touch-action: none; min-height: var(--ritmo-tap); font-size: calc(18px * var(--ritmo-scale)); }
+#trompo-dialog #trompo-pause { font-size: calc(14px * var(--ritmo-scale)); margin: 0; }
+.tactil #trompo-dialog[open] {
+  --free-h: calc(var(--viewport-height,100dvh) - var(--top,0px) - var(--bottom,0px) - 10px);
+  --free-w: calc(100% - var(--left,0px) - var(--right,0px) - 10px);
+  display: grid; max-width:none; width:min(calc(860px * var(--ritmo-scale)),var(--free-w));
+  max-height: var(--free-h); gap: var(--ritmo-gap);
+  padding: clamp(9px,2.3vmin,22px); overflow:auto; overscroll-behavior:contain;
+  inset:var(--top,0px) var(--right,0px) var(--bottom,0px) var(--left,0px);
+}
+.tactil #trompo-dialog .trompo-help { display:none; }
+.tactil #trompo-dialog .trompo-heading { flex-wrap: nowrap; gap: .5em; }
+.tactil #trompo-dialog .trompo-heading h2 { min-width: 0; font-size: clamp(17px,4.7vw,calc(23px * var(--ritmo-scale))); line-height: 1.1; }
+.tactil #trompo-dialog .trompo-top-actions { gap: var(--ritmo-gap); }
+.tactil #trompo-dialog .trompo-score {
+  font-size: calc(15px * var(--ritmo-scale)); margin: 0; line-height:1.2;
+}
+.tactil #trompo-dialog #trompo-message {
+  min-height: 0; font-size: calc(16px * var(--ritmo-scale)); line-height: 1.3; margin: auto 0;
+  touch-action: pan-y pinch-zoom; text-wrap: balance;
+}
+.tactil #trompo-dialog #trompo-meter { width:96%; height: calc(26px * var(--ritmo-scale)); margin: 5px auto; }
+.tactil #trompo-dialog #trompo-needle { width: calc(6px * var(--ritmo-scale)); }
+.tactil #trompo-dialog #trompo-canvas { min-width:0; min-height:0; max-height: none; height:100%; object-fit:contain; }
+@media (orientation: portrait), (min-height: 531px), (max-width:449px) {
+  .tactil #trompo-dialog[open] {
+    grid-template-columns: minmax(0,1fr);
+    height: min(var(--free-h), calc(39vw + 300px * var(--ritmo-scale)),calc(670px * var(--ritmo-scale)));
+    grid-template-rows: auto auto minmax(52px,1fr) auto minmax(0,auto) auto;
+    align-content: safe center;
+  }
+  .tactil #trompo-dialog #trompo-message { min-height: min(14dvh,calc(47px * var(--ritmo-scale))); }
+}
+@media (orientation: landscape) and (max-height:530px) and (min-width:450px) {
+  .tactil #trompo-dialog[open] {
+    height:var(--free-h); grid-template-columns:minmax(0,1fr) clamp(155px,31vw,calc(245px * var(--ritmo-scale)));
+    grid-template-rows: auto auto minmax(0,1fr) auto;
+    grid-template-areas: "title title" "field score" "field message" "meter action";
+  }
+  .tactil #trompo-dialog .trompo-score { row-gap:3px; font-size:calc(14px * var(--ritmo-scale)); }
+  .tactil #trompo-dialog #trompo-message { font-size:calc(14px * var(--ritmo-scale)); }
+}
+@media (max-width:305px) {
+  .tactil #trompo-dialog .trompo-heading { flex-direction:column; gap:4px; }
+  .tactil #trompo-dialog .trompo-top-actions { width:100%; }
+  .tactil #trompo-dialog #trompo-pause { flex:1; }
+  .tactil #trompo-dialog .trompo-score { font-size:13px; }
+}
+@media (max-height:350px), (max-width:305px) {
+  .tactil #trompo-dialog[open] { --ritmo-menu:44px;--ritmo-tap:min(var(--touch-key,52px),54px);padding:7px;gap:5px; }
+  .tactil #trompo-dialog #trompo-message { font-size:14px; }
+}
+
 /* Escondidas. El reloj y las pistas sustituyen a los indicadores del patio
    mientras se juega. La cruceta y el botón A conservan su posición. */
 #hide-seek-dialog {

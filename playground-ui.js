@@ -4,13 +4,18 @@
   const dialog=$('playground-dialog'),canvas=$('playground-canvas'),ctx=canvas.getContext('2d'),held=new Set(),touch=new Map();
   let state=null,options={},opened=false,padVector={x:0,y:0},lastPhase='';
   const deposits=[],labels=new Map();
+  const arrows=Array.from(document.querySelectorAll('[data-playground-direction]'));
+  const padArea=$('playground-directions'),actionButton=$('playground-action');
+  // Cover a quick tap even if the finger is already up before the next frame.
+  const tapUntil=new Map();
+  const compactLabels=()=>smallBoard?.matches||document.documentElement.classList.contains('tactil');
   let npc=null,lastSound=null,lastSecond=-1;
   function text(id,value){const node=$(id);if(node.textContent!==value)node.textContent=value;}
   const reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)')||{matches:false};
   const smallBoard=window.matchMedia?.('(max-width: 590px), (max-height: 530px)');
   const drawActor=(person,x,y,height=73,facing='down',motion=null)=>C.draw(ctx,options.game,options.images,person,options.day,x,y,height,facing,motion);
   function label(text,x,y,color='#fff1cf'){
-    const size=smallBoard?.matches?24:16,step=size+2;
+    const size=compactLabels()?24:16,step=size+2;
     ctx.font='bold '+size+'px "Trebuchet MS", sans-serif';ctx.textAlign='center';
     let cached=labels.get(text);
     if(!cached||cached.size!==size){
@@ -115,9 +120,12 @@
     const phaseKey=state.phase+':'+menu,changed=lastPhase!==phaseKey;
     if(changed){
       const cleanupRound=state.type==='cleanup';
+      dialog.dataset.activity=state.type;
+      dialog.dataset.controls=menu?'menu':'game';
+      for(const b of arrows)b.hidden=state.type==='football'&&['up','down'].includes(b.dataset.playgroundDirection);
       dialog.classList.toggle('cleanup-round',cleanupRound);$('playground-timer').hidden=!cleanupRound;
       $('playground-timer').classList.toggle('clock-paused',state.phase!=='playing');
-      $('playground-pause').disabled=state.phase==='intro'||state.phase==='complete';text('playground-pause',state.phase==='paused'?'▶ Seguir':'Ⅱ Pausa');
+      $('playground-pause').disabled=state.phase==='intro'||state.phase==='complete';text('playground-pause',state.phase==='paused'?'▶ Seguir':'Pausa');
       $('playground-directions').hidden=menu||state.type==='rope';
       text('playground-record',options.record?.won?'✓ Reto conseguido':'Nueva misión');
     }
@@ -133,10 +141,10 @@
     if(!redraw&&!changed)return;
     if(state.type==='football')football();else if(state.type==='rope')rope();else cleanup();
     if(menu){
-      ctx.fillStyle='#0b302ce0';ctx.fillRect(0,0,720,420);ctx.fillStyle='#ffe295';ctx.font=smallBoard?.matches?'bold 36px Georgia':'bold 29px Georgia';ctx.textAlign='center';
+      ctx.fillStyle='#0b302ce0';ctx.fillRect(0,0,720,420);ctx.fillStyle='#ffe295';ctx.font=compactLabels()?'bold 36px Georgia':'bold 29px Georgia';ctx.textAlign='center';
       ctx.fillText(state.phase==='paused'?'Reto en pausa':state.phase==='complete'?(state.won?'¡Reto conseguido!':state.reason==='timeout'?'¡Se acabó el tiempo!':'¡Sigue practicando!'):task.title,360,145);
       drawActor(options.player,294,298,112);drawActor(npc,428,298,112);
-      ctx.font=smallBoard?.matches?'bold 25px "Trebuchet MS", sans-serif':'bold 17px "Trebuchet MS", sans-serif';ctx.fillStyle='#fff1ce';ctx.fillText(state.phase==='intro'?'Lee las instrucciones y pulsa ¡Vamos!':state.phase==='paused'?'El reto te espera.':'Vuelve al patio cuando quieras.',360,354);
+      ctx.font=compactLabels()?'bold 25px "Trebuchet MS", sans-serif':'bold 17px "Trebuchet MS", sans-serif';ctx.fillStyle='#fff1ce';ctx.fillText(state.phase==='intro'?'Lee las instrucciones y pulsa ¡Vamos!':state.phase==='paused'?'El reto te espera.':'Vuelve al patio cuando quieras.',360,354);
     }
     if(changed){lastPhase=phaseKey;if(menu){clear();K.focus($('playground-action'),false);}else K.clear();}
   }
@@ -147,7 +155,10 @@
     else if(event.type==='timer-tick')options.sound?.(event.urgent?'cleanup-tick-urgent':'cleanup-tick');
     else options.sound?.({success:'correct',kick:'kick',jump:'throw',pickup:'correct',try:'try'}[event.type]);
   }}
-  function clear(){held.clear();touch.clear();padVector={x:0,y:0};document.querySelectorAll('[data-playground-direction]').forEach(b=>b.classList.remove('pressed'));}
+  function clear(){
+    held.clear();touch.clear();tapUntil.clear();padVector={x:0,y:0};
+    for(const b of arrows)b.classList.remove('pressed');
+  }
   function open(config){if(opened)return;options=config;deposits.length=0;state=P.createState(config.id);npc=C.find(config.game,P.TASKS[config.id].npc);labels.clear();lastSound=null;lastSecond=-1;if(config.autoStart)P.action(state);opened=true;lastPhase='';clear();$('playground-title').textContent=P.TASKS[config.id].title;$('playground-subtitle').textContent='LOS INSURGENTES · '+config.player.name;dialog.showModal();render();}
   function close(){if(!opened)return;const report=P.snapshot(state);opened=false;deposits.length=0;labels.clear();npc=null;clear();dialog.close();options.onClose?.(report);}
   function action(){if(!opened)return;if(state.phase==='complete'){close();return;}P.action(state);events();render();}
@@ -159,7 +170,14 @@
     const settled=state.type==='football'&&state.stage==='result'&&!state.keeperWalking;
     if(state.phase!=='paused')for(let i=deposits.length-1;i>=0;i--){deposits[i].age+=Math.max(0,Math.min(.05,dt));if(deposits[i].age>=.65)deposits.splice(i,1);}
     let x=(held.has('arrowright')||held.has('d')?1:0)-(held.has('arrowleft')||held.has('a')?1:0),y=(held.has('arrowdown')||held.has('s')?1:0)-(held.has('arrowup')||held.has('w')?1:0);
-    for(const dir of touch.values()){if(dir==='left')x--;if(dir==='right')x++;if(dir==='up')y--;if(dir==='down')y++;}
+    if(touch.size||tapUntil.size) {
+      const n=tapUntil.size;
+      for(const [dir,end] of tapUntil)if(end<=state.time)tapUntil.delete(dir);
+      if(n!==tapUntil.size)showHeld();
+      // A second finger on the same direction must not count twice.
+      x+=Number(down('right'))-Number(down('left'));
+      y+=Number(down('down'))-Number(down('up'));
+    }
     P.tick(state,dt,{x:padVector.x||x,y:padVector.y||y});events();
     // The clock keeps ticking even if the player stops. Draw once more when a
     // walk or a deposit ends so the resting pose and completion menu appear.
@@ -180,11 +198,69 @@
   }
   function pad({x,y,confirm:go,pause:stop,back}){padVector={x,y};if(back)close();else if(stop)pause();else if(go)action();}
   window.addEventListener('keyup',event=>held.delete(event.key.toLowerCase()));
-  for(const button of document.querySelectorAll('[data-playground-direction]')){
-    button.addEventListener('pointerdown',event=>{event.preventDefault();button.setPointerCapture(event.pointerId);touch.set(event.pointerId,button.dataset.playgroundDirection);button.classList.add('pressed');});
-    for(const eventName of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(eventName,event=>{touch.delete(event.pointerId);button.classList.remove('pressed');});
+  function down(dir){
+    if(tapUntil.has(dir))return true;
+    for(const input of touch.values())if(input.dir===dir)return true;
+    return false;
   }
-  $('playground-action').addEventListener('click',action);$('playground-pause').addEventListener('click',pause);$('playground-close').addEventListener('click',close);
+  function showHeld(){
+    for(const b of arrows)b.classList.toggle('pressed',down(b.dataset.playgroundDirection));
+  }
+  function canWalk(){return opened&&state.phase==='playing'&&!padArea.hidden;}
+  function nudge(dir){
+    tapUntil.set(dir,state.time+.065);
+    showHeld();
+  }
+  for(const button of arrows){
+    const dir=button.dataset.playgroundDirection;
+    button.addEventListener('pointerdown',event=>{
+      if(!canWalk()||event.button!==0||button.hidden)return;
+      event.preventDefault();
+      button.setPointerCapture(event.pointerId);
+      tapUntil.clear();
+      touch.set(event.pointerId,{dir,since:state.time});
+      showHeld();
+    });
+    button.addEventListener('pointermove',event=>{
+      const input=touch.get(event.pointerId);
+      if(!input)return;
+      const {clientX:x,clientY:y}=event;
+      const target=document.elementFromPoint(x,y)?.closest('[data-playground-direction]');
+      let next=target?.dataset.playgroundDirection;
+      if(!next){
+        // Keep the old direction across small gutters. Leave the pad to stop.
+        const box=padArea.getBoundingClientRect();
+        if(x>=box.left&&x<=box.right&&y>=box.top&&y<=box.bottom)return;
+        next=null;
+      }
+      if(input.dir===next)return;
+      input.dir=next;input.since=state.time;showHeld();
+    });
+    for(const kind of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(kind,event=>{
+      const input=touch.get(event.pointerId);
+      if(!input)return;
+      touch.delete(event.pointerId);
+      if(kind==='pointerup'&&input.dir&&canWalk()&&state.time-input.since<.065)
+        tapUntil.set(input.dir,input.since+.065);
+      showHeld();
+    });
+    // Screen reader activation has no pointer sequence.
+    button.addEventListener('click',event=>{if(!event.detail&&canWalk()&&!button.hidden)nudge(dir);});
+  }
+
+  // In live play use touch-down so a goalkeeper or jump is never delayed
+  // by the length of a tap. Menus and accessibility clicks use normal clicks.
+  let handledPress=false;
+  actionButton.addEventListener('pointerdown',event=>{
+    handledPress=event.button===0&&opened&&state.phase==='playing'&&event.pointerType==='touch';
+    if(handledPress){event.preventDefault();action();}
+  });
+  actionButton.addEventListener('click',event=>{
+    const duplicate=handledPress&&event.detail>0;
+    handledPress=false;
+    if(!duplicate)action();
+  });
+  $('playground-pause').addEventListener('click',pause);$('playground-close').addEventListener('click',close);
   $('playground-sound').addEventListener('click',()=>{options.onSoundChange?.(options.isSoundEnabled?.()===false);render();});
   dialog.addEventListener('cancel',event=>{event.preventDefault();close();});
   window.PlaygroundGames={open,close,tick,key,pad,suspend(){if(opened&&state.phase==='playing'){P.pause(state);clear();render();}},isOpen:()=>opened,snapshot:()=>state?P.snapshot(state):null};

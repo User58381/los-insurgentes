@@ -1,6 +1,6 @@
 /* Los retos mantienen los mandos fuera de la zona desplazable. */
 @media (max-width: 850px), (max-height: 860px), (pointer: coarse) {
-  :is(#playground-dialog, #trompo-dialog, #criss-dialog)[open] {
+  :is(#trompo-dialog, #criss-dialog)[open] {
     --patio-height: calc(var(--viewport-height, 100dvh) - var(--top, 0px) - var(--bottom, 0px) - 8px);
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -18,36 +18,32 @@
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
   }
-  #playground-dialog[open] { max-height: min(var(--patio-height), 58vw + 315px, 835px); grid-template-rows: auto auto minmax(88px, auto) minmax(43px, auto) auto; }
   #trompo-dialog[open] { max-height: min(var(--patio-height), 39vw + 275px, 620px); grid-template-rows: auto auto minmax(68px, auto) auto minmax(43px, auto) auto; }
   #criss-dialog[open] { max-height: min(var(--patio-height), 505px); max-width: 700px; grid-template-rows: auto minmax(0, auto) auto; }
 
-  .playground-heading, .trompo-heading { align-items: center; gap: 6px; }
-  .playground-heading { flex-wrap: wrap; }
-  .playground-heading h2, .trompo-heading h2 { font-size: clamp(17px, 4.8vw, 24px); line-height: 1.12; margin: 0; }
-  .playground-top-actions, .trompo-top-actions { margin: 0; gap: 4px; }
-  .playground-top-actions .uniform-button, #trompo-pause {
+  .trompo-heading { align-items: center; gap: 6px; }
+  .trompo-heading h2 { font-size: clamp(17px, 4.8vw, 24px); line-height: 1.12; margin: 0; }
+  .trompo-top-actions { margin: 0; gap: 4px; }
+  #trompo-pause {
     min-height: 40px;
     font-size: 14px;
     padding: 5px 8px;
   }
-  .playground-stats, .cleanup-round .playground-stats, .trompo-score {
+  .trompo-score {
     min-height: 0;
     margin: 0;
     gap: 4px;
     font-size: clamp(14px, 3.4vw, 16px);
   }
-  #playground-timer { gap: 5px; min-width: 0; padding: 3px 8px; }
-  #playground-timer strong { font-size: 21px; }
-  #playground-timer small, .playground-help, .trompo-help, #criss-dialog .menu-keyboard-help { display: none; }
-  #playground-canvas, #trompo-canvas {
+  .trompo-help, #criss-dialog .menu-keyboard-help { display: none; }
+  #trompo-canvas {
     min-height: 0;
     height: 100%;
     max-height: none;
     object-fit: contain;
   }
   #trompo-meter { margin: 4px auto; }
-  #playground-message, #trompo-message, .criss-dialog-scene {
+  #trompo-message, .criss-dialog-scene {
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -56,14 +52,7 @@
     font-size: clamp(14px, 3.7vw, 16px);
     line-height: 1.35;
   }
-  .playground-controls { gap: 8px; }
-  #playground-directions {
-    --pad-key: clamp(40px, 12vw, 50px);
-    grid-template-columns: repeat(3, var(--pad-key));
-    grid-template-rows: repeat(2, var(--pad-key));
-  }
-  #playground-directions button { padding: 0; }
-  #playground-action, #trompo-action, .criss-dialog-actions button {
+  #trompo-action, .criss-dialog-actions button {
     padding: 9px 7px;
     min-height: 46px;
     font-size: clamp(15px, 4vw, 18px);
@@ -77,56 +66,16 @@
   .criss-dialog-scene p { line-height: 1.4; margin-bottom: 6px; }
 }
 @media (max-height: 640px), (max-width: 470px) {
-  #playground-subtitle { display: none; }
-  .playground-top-actions { flex: 1 0 auto; }
-  .playground-top-actions button:not(#playground-sound) { flex: 1; }
   .trompo-heading { flex-wrap: nowrap; }
   .criss-dialog-scene { display: block; }
   #criss-portrait { width: clamp(55px, 18vw, 92px); float: left; margin-right: 8px; }
 }
 
-@media (max-width: 470px) and (orientation: portrait) {
-  #playground-dialog.cleanup-round:has(#playground-pause:disabled) {
-    max-height: min(var(--patio-height), 58vw + 340px);
-    grid-template-rows: auto auto minmax(72px, auto) minmax(95px, auto) auto;
-  }
-}
-
 /* En apaisado el tablero queda junto a la cruceta y al botón de acción. */
 @media (min-width: 450px) and (max-height: 530px) and (orientation: landscape) {
-  :is(#playground-dialog, #trompo-dialog)[open] {
+  #trompo-dialog[open] {
     height: var(--patio-height);
     grid-template-columns: minmax(0, 1fr) clamp(170px, 31vw, 245px);
-  }
-  #playground-dialog[open] {
-    grid-template-areas:
-      "title actions"
-      "field score"
-      "field controls"
-      "message message";
-    grid-template-rows: auto auto minmax(0, 1fr) auto;
-  }
-  .playground-heading { display: contents; }
-  .playground-heading > div:first-child { grid-area: title; align-self: center; }
-  .playground-top-actions { grid-area: actions; }
-  .playground-top-actions .uniform-button { min-height: 36px; padding: 4px 2px; font-size: 13px; }
-  #playground-sound { min-width: 33px; padding: 3px; }
-  .playground-stats { grid-area: score; justify-content: center; }
-  #playground-score { font-size: 13px; }
-  #playground-record, #playground-timer > span { display: none; }
-  #playground-timer { padding: 3px 6px; }
-  #playground-timer strong { font-size: 17px; }
-  #playground-canvas { grid-area: field; }
-  .playground-controls { grid-area: controls; flex-direction: column; justify-content: center; gap: 5px; }
-  #playground-directions { --pad-key: clamp(36px, 13vh, 50px); }
-  .playground-controls #playground-action { flex: none; padding: 5px; min-height: 40px; font-size: 15px; }
-  #playground-message {
-    grid-area: message;
-    font-size: 14px;
-    max-height: clamp(38px, var(--patio-height) - 252px, 130px);
-  }
-  #playground-dialog:has(#playground-directions[hidden]) #playground-message {
-    max-height: clamp(64px, var(--patio-height) - 190px, 145px);
   }
   #trompo-dialog[open] {
     grid-template-areas:
@@ -143,8 +92,231 @@
   #trompo-message { grid-area: message; font-size: 14px; }
   #trompo-action { grid-area: action; font-size: 15px; }
 }
-@media (max-height: 390px) and (max-width: 449px) {
-  #playground-directions { --pad-key: 36px; }
-  #playground-dialog[open] { gap: 4px; padding: 5px; }
-  .playground-top-actions .uniform-button, #playground-sound { min-height: 32px; padding: 3px; }
+
+/* La escala táctil también cubre teléfonos que solicitan el sitio de escritorio. */
+#playground-dialog[open],#criss-dialog[open] {
+  --p: var(--touch-scale,1);
+  --usable: calc(var(--viewport-height,100dvh) - var(--top,0px) - var(--bottom,0px) - 8px);
+  --pg-left: max(env(safe-area-inset-left,0px),4px);
+  --pg-right: max(env(safe-area-inset-right,0px),4px);
+  inset: var(--top,0px) var(--pg-right) var(--bottom,0px) var(--pg-left);
+  max-width: none;
+  margin: auto;
+  font-size: calc(16px * var(--p));
+  padding: clamp(7px,1.9vmin,1em);
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: clamp(5px,1.4vmin,.8em);
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+#criss-dialog[open] {
+  width: min(44em,100% - var(--pg-left) - var(--pg-right));
+  max-height: var(--usable);
+  grid-template-rows: auto minmax(0,auto) auto;
+}
+#criss-dialog .criss-dialog-heading {align-items:center}
+#criss-dialog .criss-dialog-heading p {font-size:.75em}
+#criss-dialog #criss-close {width:2.75em;height:2.75em;font-size:1em}
+#criss-dialog .criss-dialog-scene {margin:0;min-height:0;overflow-y:auto;touch-action:pan-y pinch-zoom}
+#criss-dialog .criss-dialog-scene p {font-size:1em;line-height:1.4}
+#criss-dialog #criss-name {font-size:1.45em}
+#criss-dialog .criss-mission-note {font-size:.9em}
+#criss-dialog .criss-dialog-actions {margin:0;gap:.5em}
+#criss-dialog .criss-dialog-actions button {min-height:3.25em;min-width:0;padding:.5em .8em;font-size:1em}
+#criss-dialog .menu-keyboard-help {display:none}
+#playground-dialog[open] {
+  --key: clamp(44px,min(var(--touch-key,52px) * 1.18,16vw,13dvh),5em);
+  width: min(57em,100% - var(--pg-left) - var(--pg-right));
+  max-height: var(--usable);
+  height: min(var(--usable),min(56vw,31.5em) + 23em);
+  grid-template-areas: "top" "stats" "board" "detail" "controls";
+  grid-template-rows: auto auto minmax(0,1fr) 4.85em auto;
+  overflow: hidden;
+  align-content: stretch;
+  border-width: 2px;
+  border-radius: .85em;
+}
+#playground-dialog .playground-heading {
+  grid-area: top;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .38em .8em;
+}
+#playground-title {font-size:1.24em;line-height:1.1;margin:0}
+#playground-subtitle,.playground-help {display:none}
+.playground-top-actions {flex:1;justify-content:flex-end;gap:.45em;margin:0}
+#playground-dialog .playground-top-actions button {
+  min-height:calc(44px * var(--p)); min-width:calc(44px * var(--p));
+  padding:.35em .66em;flex:1 0 auto;max-width:10em;white-space:nowrap;
+  touch-action:manipulation;font-size:.9em;line-height:1.1;
+}
+#playground-dialog #playground-sound {font-size:1.25em;flex:0 0 auto;padding:.14em}
+#playground-dialog .playground-stats {
+  grid-area:stats;align-items:center;font-size:1em;min-height:0;
+  margin:0;gap:.35em;justify-content:space-between;
+}
+#playground-record {font-size:.86em}
+#playground-timer {padding:.2em .55em;min-width:0;gap:.25em}
+#playground-timer span {font-size:1.15em}
+#playground-timer small {display:none}
+#playground-timer #cleanup-time {font-size:1.32em}
+#playground-dialog #playground-canvas {
+  grid-area:board;
+  min-height:0;min-width:0;max-height:100%;width:100%;height:auto;
+  align-self:center;object-fit:contain;border-radius:.6em;
+}
+#playground-dialog #playground-message {
+  grid-area:detail; min-height:0; color:#204439;
+  align-self:center; max-height:100%; margin:0; padding:0 .2em;
+  font-size:1em;line-height:1.34;
+  overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y pinch-zoom;
+}
+#playground-dialog[data-controls=menu] {
+  grid-template-rows:auto auto minmax(0,1fr) minmax(0,auto) auto;
+}
+#playground-dialog[data-controls=menu] #playground-message {max-height:min(31dvh,14em)}
+.playground-controls {grid-area:controls;gap:.65em;padding-bottom:4px;align-items:center}
+#playground-directions {
+  grid-template-columns:repeat(3,var(--key));
+  grid-template-rows:repeat(2,var(--key));
+  gap:clamp(5px,.38em,10px);
+  touch-action:none;
+}
+#playground-dialog[data-activity=football] #playground-directions {
+  grid-template-columns:repeat(2,min(1.28 * var(--key),21vw));
+  grid-template-rows:calc(1.35 * var(--key));
+}
+#playground-dialog[data-activity=football] #playground-directions button {grid-area:auto}
+#playground-dialog[data-activity=football] #playground-directions :is([data-playground-direction=up],[data-playground-direction=down]){display:none}
+#playground-directions button {
+  position:relative;display:grid;place-items:center;
+  padding:0;min-height:0;min-width:0;font-size:0;
+  border-radius:calc(12px * var(--p)); border:2px solid #54816b;
+  box-shadow:0 3px #355d4b,inset 0 2px #faffee;
+  background:linear-gradient(#f8fff1,#c9e6bc);color:#124d38;
+}
+#playground-directions button::before {
+  content:""; position:absolute;inset:0;margin:auto;width:51%;aspect-ratio:1;
+  clip-path:polygon(50% 0,100% 48%,65% 48%,65% 100%,35% 100%,35% 48%,0 48%);
+  background:currentColor;
+}
+#playground-directions [data-playground-direction=left]::before {transform:rotate(-90deg)}
+#playground-directions [data-playground-direction=down]::before {transform:rotate(180deg)}
+#playground-directions [data-playground-direction=right]::before {transform:rotate(90deg)}
+#playground-directions button.pressed {
+  background:#ffdb70;box-shadow:0 1px #9f6a25;border-color:#bf7525;transform:translateY(2px)
+}
+#playground-dialog #playground-action {
+  min-height:calc(var(--key) * 1.36);
+  font-size:1.08em;line-height:1.13;padding:.55em .38em;
+  margin:0;max-width:24em;border-radius:.82em;touch-action:none;
+}
+#playground-dialog[data-controls=menu] #playground-action,
+#playground-dialog[data-activity=rope] #playground-action {max-width:100%}
+#playground-dialog[data-controls=menu] #playground-action {min-height:3.1em;touch-action:manipulation}
+#playground-dialog #playground-action:active {transform:translateY(2px);filter:brightness(1.12)}
+#playground-dialog[open] button:focus-visible,#criss-dialog[open] button:focus-visible {
+  outline:3px solid #923d16;outline-offset:2px;
+}
+@media (orientation:portrait){
+  #playground-dialog.cleanup-round #playground-record {display:none}
+}
+@media (max-width:359px){
+  #playground-dialog #playground-action {font-size:.96em;padding-inline:.14em}
+  #playground-dialog .playground-stats {font-size:.9em}
+  #playground-dialog #playground-message {font-size:.9em}
+  .playground-controls {gap:.45em}
+}
+/* La posición de los mandos se mantiene al cambiar el texto de la misión.
+   En apaisado, cada pulgar tiene su lado y el tablero queda libre en medio. */
+@media (orientation:landscape) and (min-width:590px) and (max-height:700px),
+       (orientation:landscape) and (min-width:590px) and (any-pointer:coarse) {
+  #playground-dialog[open] {
+    --key:clamp(44px,min(var(--touch-key,52px) * 1.12,9vw,16dvh),5em);
+    height:var(--usable);width:min(69em,100% - var(--pg-left) - var(--pg-right));
+    padding:5px .45em 7px;
+    grid-template-areas:
+      "top top top"
+      "pad board action"
+      "stats detail detail";
+    grid-template-columns:auto minmax(0,1fr) min(19vw,11em);
+    grid-template-rows:auto minmax(0,1fr) 3.6em;
+    gap:5px .56em;
+  }
+  #playground-dialog[open] .playground-heading {flex-wrap:nowrap;gap:.35em}
+  #playground-dialog #playground-title {font-size:1.12em}
+  #playground-dialog .playground-top-actions {flex:0 0 auto;gap:.34em}
+  #playground-dialog .playground-top-actions button {padding:.3em .46em}
+  #playground-dialog #playground-subtitle,#playground-dialog #playground-record {display:none}
+  #playground-dialog .playground-stats {justify-content:center;font-size:.89em}
+  #playground-dialog #playground-message {font-size:.875em;line-height:1.25}
+  #playground-dialog .playground-controls {display:contents}
+  #playground-dialog #playground-directions {grid-area:pad;align-self:center;justify-self:center}
+  #playground-dialog #playground-action {grid-area:action;align-self:center;font-size:1em;min-height:min(28dvh,5.6em)}
+  #playground-dialog[data-activity=rope][data-controls=game] {
+    grid-template-columns:minmax(0,1fr) min(26vw,14em);
+    grid-template-areas:"top top" "board action" "detail stats";
+  }
+  #playground-dialog[data-controls=menu] {
+    grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);
+    grid-template-rows:auto auto minmax(0,1fr) auto;
+    grid-template-areas:"top top" "board stats" "board detail" "board action";
+  }
+  #playground-dialog[data-controls=menu] #playground-message {max-height:100%}
+  #playground-dialog[data-controls=menu] #playground-action {min-height:3em;padding:.35em}
+}
+@media (max-width:589px) and (max-height:480px) {
+  #playground-dialog[open] {
+    --key:clamp(44px,min(16vw,11dvh),53px);
+    gap:4px;padding:5px;
+    grid-template-rows:auto auto minmax(0,1fr) 3.5em auto;
+  }
+  #playground-dialog .playground-heading>div:first-child {display:none}
+  #playground-dialog .playground-top-actions {justify-content:center}
+  #playground-dialog #playground-message {font-size:.875em;line-height:1.25}
+  #playground-dialog[data-controls=menu] #playground-message {max-height:3.8em}
+}
+
+@media (max-width:589px) and (max-height:426px) {
+  #playground-dialog[open] {
+    grid-template-columns:minmax(0,1fr) auto;
+    grid-template-areas:"stats top" "board board" "detail detail" "controls controls";
+    grid-template-rows:auto minmax(0,1fr) 3.35em auto;
+  }
+  #playground-dialog .playground-top-actions {gap:4px}
+  #playground-dialog .playground-top-actions button {padding:.2em .36em;font-size:.83em}
+  #playground-dialog #playground-record {display:none}
+  #playground-dialog .playground-stats {font-size:.85em;flex-wrap:wrap;justify-content:center;gap:1px}
+  #playground-dialog #playground-timer {padding:.08em .35em}
+  #playground-dialog #playground-timer #cleanup-time {font-size:1.14em}
+  #playground-dialog[data-controls=menu] {grid-template-rows:auto minmax(0,1fr) minmax(0,auto) auto}
+}
+/* En móviles cortos, el tablero comparte la fila con la cruceta. */
+@media (min-width:430px) and (max-width:589px) and (max-height:426px) {
+  #playground-dialog[data-controls=game]:not([data-activity=rope]) {
+    --key:clamp(44px,9vw,53px);
+    grid-template-columns:auto minmax(0,1fr) 7em;
+    grid-template-areas:"stats top top" "pad board board" "detail detail action";
+    grid-template-rows:auto minmax(0,1fr) minmax(3.6em,auto);
+  }
+  #playground-dialog[data-controls=game]:not([data-activity=rope]) .playground-heading {
+    justify-self:end
+  }
+  #playground-dialog[data-controls=game]:not([data-activity=rope]) .playground-stats {
+    gap:.4em;flex-wrap:nowrap;white-space:nowrap;
+  }
+  #playground-dialog[data-controls=game]:not([data-activity=rope]) .playground-controls {display:contents}
+  #playground-dialog #playground-directions {grid-area:pad;place-self:center}
+  #playground-dialog[data-controls=game] #playground-message {max-height:5em}
+  #playground-dialog[data-controls=game]:not([data-activity=rope]) #playground-action {
+    grid-area:action;align-self:center;font-size:1em;padding:.3em;min-height:3.6em;
+  }
+}
+@media (min-width:850px) and (min-height:861px) {
+  html:not(.tactil) #playground-subtitle,html:not(.tactil) .playground-help,
+  html:not(.tactil) #criss-dialog .menu-keyboard-help {display:block}
 }

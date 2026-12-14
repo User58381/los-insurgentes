@@ -22,6 +22,7 @@
   let studentProfile=null,characterConfirmed=!!recovered,lastAutosave=0,saveNotice=false;
   let camera={x:1034,y:1080}, mapOpen=false, toastTimer=0, animationHandle=0;
   const held=new Set(), touch=new Map(), images={};
+  const heldSince=new Map(),quickSteps=new Map();
   const quizDialog=$('quiz-dialog'), mapDialog=$('map-dialog'), victoryDialog=$('victory-dialog');
   const welcomeDialog=$('welcome-dialog'), trompoDialog=$('trompo-dialog');
   const uniformDialog=$('uniform-dialog'),crissDialog=$('criss-dialog');
@@ -77,7 +78,7 @@
 
     // A phone can report a 980px-wide layout viewport in desktop mode.
     // Scale the interface independently so buttons keep a usable touch area.
-    const coarse=window.matchMedia('(any-pointer: coarse)').matches;
+    const coarse=document.documentElement.classList.contains('tactil')||window.matchMedia('(any-pointer: coarse)').matches;
     const portraitZoom=coarse?Math.min(width/440,height/800):Math.min(width/510,height/930);
     const landscapeZoom=coarse?Math.min(width/1050,height/450):Math.min(width/1440,height/810);
     const hudZoom=Math.max(1,portraitZoom,landscapeZoom);
@@ -147,7 +148,7 @@
     return u.name+' · '+u.uniform+'. '+u.description;
   }
   function clearInput() {
-    held.clear();touch.clear();
+    held.clear();touch.clear();heldSince.clear();quickSteps.clear();
     document.querySelectorAll('[data-direction]').forEach(b=>b.classList.remove('pressed'));
     state.player.walking=false;
   }
@@ -490,7 +491,9 @@
     const game=state.trompo;if(!game||!loaded)return;
     setText('trompo-round','Ronda '+game.round+' de 3');
     setText('trompo-score','Tú '+game.wins+' · '+guides.tops+' '+game.oliverWins);
-    const message=trompoPaused?'Pausa. Pulsa E / START o Enter / A para continuar.':game.message;
+    const tactile=document.documentElement.classList.contains('tactil');
+    const message=trompoPaused?(tactile?'En pausa. Toca Continuar para seguir.':'Pausa. Pulsa E / START o Enter / A para continuar.'):
+      tactile&&game.stage==='aim'?'Toca Lanzar cuando la aguja esté en la zona dorada.':game.message;
     if($('trompo-message').textContent!==message)$('trompo-message').textContent=message;
     setText('trompo-pause',trompoPaused?'▶ Continuar':'Ⅱ Pausa');
     setAttribute($('trompo-pause'),'aria-pressed',String(trompoPaused));
@@ -500,7 +503,9 @@
     const disabled=!trompoPaused&&game.stage==='spin';
     if(wasDisabled!==disabled)$('trompo-action').disabled=disabled;
     if(wasDisabled&&!$('trompo-action').disabled&&document.activeElement!==$('trompo-close'))keyboard.focus($('trompo-action'),false);
-    setText('trompo-action',trompoPaused?'Enter / A · Continuar':game.stage==='aim'?'Enter / A · Lanzar trompo':game.stage==='spin'?'Girando…':game.stage==='complete'?'Enter / A · Volver al patio':game.round===3?'Enter / A · Ver resultado':'Enter / A · Siguiente ronda');
+    const action=trompoPaused?'Continuar':game.stage==='aim'?(tactile?'Lanzar':'Lanzar trompo'):game.stage==='spin'?'Girando…':
+      game.stage==='complete'?'Volver al patio':game.round===3?'Ver resultado':'Siguiente ronda';
+    setText('trompo-action',(tactile||disabled?'':'Enter / A · ')+action);
     topCtx.imageSmoothingEnabled=false;
     topCtx.drawImage(images.map,327,699,630,194,0,0,720,280);
     topCtx.strokeStyle='#fff2c3';topCtx.lineWidth=4;topCtx.beginPath();topCtx.ellipse(360,142,98,89,0,0,Math.PI*2);topCtx.stroke();
@@ -537,7 +542,9 @@
       button.addEventListener('click',()=>submitAnswer(index));$('answers').append(button);
     });
     currentFeedback=quiz.feedback;
-    keyboard.focus(quiz.correct?$('next-question'):$('answers').children[selectedAnswer],false);
+    if(!quiz.feedback)quizDialog.scrollTop=0;
+    keyboard.focus(quiz.correct?$('next-question'):$('answers').children[selectedAnswer],quiz.correct);
+    if(quiz.feedback&&!quiz.correct)$('feedback').scrollIntoView?.({block:'nearest'});
   }
   function submitAnswer(index) {
     if(!state.quiz||state.quiz.correct)return false;
@@ -1055,6 +1062,14 @@
   function inputVector(controller) {
     let x=(held.has('arrowright')||held.has('d')?1:0)-(held.has('arrowleft')||held.has('a')?1:0);
     let y=(held.has('arrowdown')||held.has('s')?1:0)-(held.has('arrowup')||held.has('w')?1:0);
+    if(quickSteps.size){
+      const now=performance.now();
+      for(const [dir,end] of quickSteps){
+        if(now>=end){quickSteps.delete(dir);continue;}
+        if(Array.from(touch.values()).includes(dir))continue;
+        if(dir==='right')x++;if(dir==='left')x--;if(dir==='down')y++;if(dir==='up')y--;
+      }
+    }
     for(const direction of touch.values()){if(direction==='right')x++;if(direction==='left')x--;if(direction==='down')y++;if(direction==='up')y--;}
     if(controller.x)x=controller.x;if(controller.y)y=controller.y;
     return{x,y,run:window.SchoolControls?.alwaysRun()||keyboardRun||held.has(' ')||held.has('shift')||controller.run};
@@ -1129,7 +1144,18 @@
   uniformDialog.addEventListener('cancel',event=>{event.preventDefault();closeUniformGuide();});
   welcomeDialog.addEventListener('cancel',event=>event.preventDefault());
   $('title-music').addEventListener('click',()=>setSound(!(soundOn&&music.ready)));
-  $('trompo-action').addEventListener('click',interact);
+  // The needle keeps moving while a finger rests on the screen. Read it
+  // at contact, then ignore the synthetic click from that same gesture.
+  let launchPointer=null;
+  $('trompo-action').addEventListener('pointerdown',ev=>{
+    launchPointer=null;
+    if(ev.button!==0||ev.pointerType!=='touch'||trompoPaused||state.trompo?.stage!=='aim')return;
+    ev.preventDefault();launchPointer=ev.pointerId;interact();
+  });
+  $('trompo-action').addEventListener('click',ev=>{
+    if(ev.detail&&launchPointer!==null){launchPointer=null;return;}
+    interact();
+  });
   $('trompo-close').addEventListener('click',closeTrompo);
   $('trompo-pause').addEventListener('click',toggleTrompoPause);
   trompoDialog.addEventListener('cancel',event=>{event.preventDefault();closeTrompo();});
@@ -1154,10 +1180,59 @@
     $('map-run').textContent=keyboardRun?'Paso: correr':'Paso: caminar';
     $('movement-hint').textContent=keyboardRun?'Flechas · Correr':'Flechas · Caminar';
   });
-  for(const button of document.querySelectorAll('[data-direction]')){
-    button.addEventListener('pointerdown',event=>{event.preventDefault();button.setPointerCapture(event.pointerId);touch.set(event.pointerId,button.dataset.direction);button.classList.add('pressed');});
-    for(const name of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(name,event=>{touch.delete(event.pointerId);button.classList.remove('pressed');});
+  // Multiple contacts on the d-pad can point in different directions.
+  // Track each independently so a released finger cannot stop a second one.
+  const pad=$('dpad'),walkButtons=Array.from(pad.querySelectorAll('[data-direction]'));
+  function paintWalkButtons(){
+    for(const b of walkButtons)b.classList.toggle('pressed',Array.from(touch.values()).includes(b.dataset.direction));
   }
+  function setWalkContact(ev,direction){
+    if(touch.get(ev.pointerId)===direction)return;
+    if(direction){
+      const opposite={left:'right',right:'left',up:'down',down:'up'}[direction];
+      quickSteps.delete(opposite);
+    }
+    touch.set(ev.pointerId,direction);
+    paintWalkButtons();
+  }
+  function endWalk(ev){
+    const direction=touch.get(ev.pointerId),start=heldSince.get(ev.pointerId);
+    if(ev.type==='pointerup'&&direction&&start!=null&&performance.now()-start<45){
+      quickSteps.set(direction,start+45);
+    }
+    heldSince.delete(ev.pointerId);
+    if(touch.delete(ev.pointerId))paintWalkButtons();
+  }
+  for(const button of walkButtons){
+    button.addEventListener('pointerdown',ev=>{
+      if(ev.button!==0||!['play','hide-seek'].includes(state.phase))return;
+      ev.preventDefault();
+      if(button.hasPointerCapture?.(ev.pointerId)!==true)button.setPointerCapture(ev.pointerId);
+      heldSince.set(ev.pointerId,performance.now());
+      setWalkContact(ev,button.dataset.direction);
+    });
+    button.addEventListener('pointermove',ev=>{
+      if(!touch.has(ev.pointerId))return;
+      const hit=document.elementFromPoint(ev.clientX,ev.clientY)?.closest('[data-direction]');
+      if(hit&&pad.contains(hit)){setWalkContact(ev,hit.dataset.direction);return;}
+      // Ignore narrow gaps between keys, stop in the middle or off the pad.
+      const r=pad.getBoundingClientRect(),x=(ev.clientX-r.left)/r.width-.5,y=(ev.clientY-r.top)/r.height-.5;
+      if(Math.max(Math.abs(x),Math.abs(y))<.15||Math.max(Math.abs(x),Math.abs(y))>.56)setWalkContact(ev,null);
+    });
+    for(const name of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(name,endWalk);
+    button.addEventListener('click',ev=>{
+      if(ev.detail===0&&['play','hide-seek'].includes(state.phase))
+        quickSteps.set(button.dataset.direction,performance.now()+150);
+    });
+  }
+  // A secondary touch may never produce a click on Android. Let a second
+  // finger interact while the first one holds a direction.
+  const actionButton=$('action-button');
+  actionButton.addEventListener('pointerup',ev=>{
+    if(ev.pointerType==='touch'&&!ev.isPrimary&&document.elementFromPoint(ev.clientX,ev.clientY)?.closest('#action-button')){
+      ev.preventDefault();interact();
+    }
+  });
   window.addEventListener('keydown',event=>{
     if(event.defaultPrevented||event.altKey||event.ctrlKey||event.metaKey)return;
     if(window.GuestPass?.isOpen() || window.SchoolSala?.isOpen?.())return;

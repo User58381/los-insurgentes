@@ -5,6 +5,7 @@
   const ctx=canvas.getContext('2d',{alpha:false}),answers=Array.from(dialog.querySelectorAll('[data-saltos-answer]'));
   const buttons=Array.from(dialog.querySelectorAll('[data-sal-key]'));
   const recordKey='insurgentes-mario1-v1',keys=new Set(),pointers=new Map();
+  let quickStep=null;
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
   const dependencies=['mundos','engine','art','enemigos','premios','escena','fx','audio'];
   const names={star:'Invencible',wing:'Doble salto',magnet:'Imán',flower:'Flor de fuego',yoshi:'Yoshi',life:'Vida extra',mushroom:'Super Mario'};
@@ -20,7 +21,7 @@
   const text=(id,v)=>{const n=$(id),str=String(v);if(n.textContent!==str)n.textContent=str;};
   const isOpen=()=>Boolean(phase);
   function clear(){
-    keys.clear();pointers.clear();taps.clear();joystick=0;heldA=heldDown=edge=false;
+    keys.clear();pointers.clear();taps.clear();quickStep=null;joystick=0;heldA=heldDown=edge=false;
     for(const b of buttons)b.classList.remove('pressed');
     selection=-1;previousDirection=0;
   }
@@ -387,13 +388,15 @@
     previousDirection=dx;joystick=dx;heldA=jump&&!blockedA;
     if(go&&!blockedA)edge=true;
   }
-  function pressed(action){
-    if(!pointers.size)return false;
-    for(const value of pointers.values())if(value===action)return true;
+  function held(action){
+    for(const value of pointers.values())if(value.action===action)return true;
     return false;
   }
+  function pressed(action){
+    return held(action)||(quickStep?.action===action&&s.time<quickStep.end);
+  }
   function updateKeys(){
-    for(const b of buttons)b.classList.toggle('pressed',pressed(b.dataset.salKey));
+    for(const b of buttons)b.classList.toggle('pressed',held(b.dataset.salKey));
   }
   // Convert client pixels through the same object-fit:contain viewport as
   // the renderer. A press on a black margin or between boxes is never a vote.
@@ -420,27 +423,35 @@
     if(t&&t.q===s?.challenge&&Math.hypot(t.x-ev.clientX,t.y-ev.clientY)<=15)answer(t.index);
   });
   for(const type of ['pointercancel','lostpointercapture'])canvas.addEventListener(type,e=>taps.delete(e.pointerId));
-  // Keep the system's long-press lookup away from held controls only.
-  for(const type of ['contextmenu','selectstart','dragstart'])dialog.addEventListener(type,e=>e.preventDefault(),true);
-  const padArea=$('sal-pad');
-  padArea.addEventListener('touchstart',ev=>{
-    if(ev.target.closest('[data-sal-key]')&&ev.cancelable&&window.PointerEvent)ev.preventDefault();
-  },{passive:false});
+  const walk=dialog.querySelector('.sal-walk');
   for(const b of buttons){
     b.draggable=false;
     const action=b.dataset.salKey;
     b.addEventListener('pointerdown',ev=>{
       if(phase!=='playing'||ev.button!==0)return;
       ev.preventDefault();b.setPointerCapture(ev.pointerId);
-      pointers.set(ev.pointerId,action);if(action==='jump')edge=true;
+      pointers.set(ev.pointerId,{action,start:s.time});
+      if(action==='jump')edge=true;
+      else quickStep=null;
       updateKeys();
     });
     b.addEventListener('pointermove',ev=>{
       if(action==='jump'||!pointers.has(ev.pointerId))return;
-      const other=document.elementFromPoint(ev.clientX,ev.clientY)?.dataset.salKey;
-      if(other==='left'||other==='right'){pointers.set(ev.pointerId,other);updateKeys();}
+      const hit=document.elementFromPoint(ev.clientX,ev.clientY);
+      if(hit===walk)return; // let the finger cross the gap between arrows
+      const other=hit?.closest('[data-sal-key]')?.dataset.salKey;
+      const next=other==='left'||other==='right'?other:null;
+      if(next!==pointers.get(ev.pointerId).action){
+        pointers.set(ev.pointerId,{action:next,start:s.time});quickStep=null;updateKeys();
+      }
     });
     for(const type of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(type,ev=>{
+      const contact=pointers.get(ev.pointerId);
+      if(!contact)return;
+      // Even a tap completed between animation frames takes a small step.
+      if(type==='pointerup'&&contact.action&&contact.action!=='jump'&&s.time-contact.start<.065){
+        quickStep={action:contact.action,end:contact.start+.065};
+      }
       pointers.delete(ev.pointerId);updateKeys();
     });
 
@@ -460,7 +471,12 @@
   $('saltos-start').addEventListener('click',()=>confirm());
   $('sal-reset').addEventListener('click',()=>confirm(true));
   $('saltos-pause').addEventListener('click',pause);
-  answers.forEach((b,i)=>b.addEventListener('click',()=>answer(i)));
+  answers.forEach((b,i)=>{
+    b.addEventListener('click',()=>answer(i));
+    b.addEventListener('pointerup',ev=>{
+      if(ev.pointerType==='touch'&&!ev.isPrimary&&b.contains(document.elementFromPoint(ev.clientX,ev.clientY)))answer(i);
+    });
+  });
   function snapshot(){
     if(!s)return phase?{phase}:null;
     const q=s.challenge;

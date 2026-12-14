@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es" data-version="v26-3cf75f0be009b567">
+<html lang="es" data-version="v26-ed03d1d56bc34ff9">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
@@ -11,25 +11,25 @@
   <link id="game-style" rel="stylesheet" href="style.css?v=20d4c8834adb3a01d8dd">
   <link id="weather-style" rel="stylesheet" href="weather.css?v=e7967937380a58414477">
   <link id="controls-style" rel="stylesheet" href="controls.css?v=09dd293f2c7589816027">
-  <link id="hide-seek-style" rel="stylesheet" href="hide-seek.css?v=02c03470980d4527eb02">
+  <link id="hide-seek-style" rel="stylesheet" href="hide-seek.css?v=052f653457e8625f793c">
   <link id="sala-online-style" rel="stylesheet" href="sala-online.css?v=d8d3987ee3b9eca4e6ea">
   <link id="pase-invitado-style" rel="stylesheet" href="pase-invitado.css?v=8385d2d2ce103b43d1b6">
   <link id="ruleta-style" rel="stylesheet" href="ruleta.css?v=1bd472a803cb0032c68f">
-  <link id="pantallas-style" rel="stylesheet" href="pantallas.css?v=c3206926300727191dad">
-  <link id="arcade-style" rel="stylesheet" href="arcade.css?v=7650d75d5c79ebb31bad">
-  <link id="patio-responsive-style" rel="stylesheet" href="patio-responsive.css?v=df9c02b1162578211988">
-  <link id="ritmo-responsive-style" rel="stylesheet" href="ritmo-responsive.css?v=0de5a51c3db6f67f3fbc">
-  <link id="misiones-responsive-style" rel="stylesheet" href="misiones-responsive.css?v=3aa13f0c3ce113a44aa4">
+  <link id="pantallas-style" rel="stylesheet" href="pantallas.css?v=d70dcc6722407b778e98">
+  <link id="arcade-style" rel="stylesheet" href="arcade.css?v=b9327218ede65ec12a7c">
+  <link id="patio-responsive-style" rel="stylesheet" href="patio-responsive.css?v=ddcdb2eb12196cefd102">
+  <link id="ritmo-responsive-style" rel="stylesheet" href="ritmo-responsive.css?v=08fe190b89670d3dd54d">
+  <link id="misiones-responsive-style" rel="stylesheet" href="misiones-responsive.css?v=c435b062fcbb4531ce3e">
   <link id="menus-responsive-style" rel="stylesheet" href="menus-responsive.css?v=2ab671dad703cb0c37df">
-  <link id="saltos-style" rel="stylesheet" href="saltos.css?v=45082384578127bee084">
-  <script defer src="bootstrap.js?v=v26-3cf75f0be009b567"></script>
+  <link id="saltos-style" rel="stylesheet" href="saltos.css?v=f3cb07a835c79f72457b">
+  <script defer src="bootstrap.js?v=v26-ed03d1d56bc34ff9"></script>
 </head>
 <body>
   <main id="game-shell" aria-label="Aventura en la escuela Los Insurgentes">
-    <canvas id="world" tabindex="0" aria-label="Terreno de la escuela. Flechas para moverte, Enter para A, espacio para B y correr, E para pausa y mapa."></canvas>
+    <canvas id="world" data-juego="" tabindex="0" aria-label="Terreno de la escuela. Flechas para moverte, Enter para A, espacio para B y correr, E para pausa y mapa."></canvas>
     <div id="oliver-invitation" class="speech-bubble" hidden><strong>Oliver</strong><span>¿Quieres jugar trompo conmigo?</span></div>
     <div id="criss-invitation" class="speech-bubble" hidden><strong>Criss</strong><span>¿Me ayudas a limpiar la explanada?</span></div>
-    <div id="world-ui">
+    <div id="world-ui" data-juego="">
       <header id="hud">
         <div class="hud-title"><span id="player-name" class="school-name player-name" aria-label="Personaje que controlas">LOS INSURGENTES</span><span id="objective">Entra por el portón azul</span></div>
         <div class="hud-actions">
@@ -106,7 +106,7 @@
       <button id="uniform-return" class="primary-button" type="button">Enter / A · Volver con el director</button>
       <p class="fine-print uniform-pad-help">Flechas · Elegir o leer &nbsp; Enter / A · Confirmar &nbsp; Espacio / B · Volver.</p>
     </dialog>
-    <dialog id="trompo-dialog" aria-labelledby="trompo-title">
+    <dialog id="trompo-dialog" data-juego="" aria-labelledby="trompo-title">
       <div class="trompo-heading"><h2 id="trompo-title">El reto del trompo</h2><div class="trompo-top-actions"><button id="trompo-pause" class="uniform-button" type="button" aria-pressed="false">Ⅱ Pausa</button><button id="trompo-close" class="close-button" type="button" aria-label="Volver a la explanada">✕</button></div></div>
       <div class="trompo-score"><span id="trompo-round">Ronda 1 de 3</span><b id="trompo-score">Tú 0 · Oliver 0</b></div>
       <canvas id="trompo-canvas" width="720" height="280" aria-label="Tú y Oliver lanzan sus trompos en la explanada"></canvas>
@@ -115,7 +115,7 @@
       <button id="trompo-action" class="primary-button" type="button">Enter / A · Lanzar trompo</button>
       <p class="trompo-help">Enter / A · Lanzar o continuar &nbsp; E / START · Pausa &nbsp; Espacio / B · Patio. Gana el trompo que gira más tiempo.</p>
     </dialog>
-    <dialog id="theater-dialog" aria-labelledby="theater-title">
+    <dialog id="theater-dialog" data-juego="" aria-labelledby="theater-title">
       <header class="theater-header"><div><p id="theater-player" class="theater-player"></p><h2 id="theater-title">El teatro de Los Insurgentes</h2></div><div class="theater-top-buttons"><button id="theater-sound" type="button" aria-label="Silenciar ensayo" aria-pressed="true">♫</button><button id="theater-pause" type="button">Ⅱ Pausa</button><button id="theater-close" type="button">✕ Explanada</button></div></header>
       <div class="theater-stats"><div><small>PUNTOS</small><strong id="theater-score">0</strong></div><div><small>RÉCORD</small><strong id="theater-record">0</strong></div><div><small>RACHA</small><strong id="theater-combo">0</strong></div><div><small>PRECISIÓN</small><strong id="theater-accuracy">—</strong></div></div>
       <div class="theater-timeline"><progress id="theater-progress" value="0" max="156" aria-label="Avance de la canción"></progress><span id="theater-time">0:00 / 2:36</span></div>
@@ -132,13 +132,13 @@
       </div>
       <footer class="theater-help">Flechas · Tocar al ritmo &nbsp; Enter / A · Confirmar &nbsp; E / START · Pausa &nbsp; Espacio / B · Explanada</footer>
     </dialog>
-    <dialog id="criss-dialog" aria-labelledby="criss-name">
+    <dialog id="criss-dialog" data-juego="" aria-labelledby="criss-name">
       <header class="criss-dialog-heading"><p class="eyebrow">UNA MISIÓN PARA CUIDAR TU ESCUELA</p><button id="criss-close" class="close-button" type="button" aria-label="Volver al patio">✕</button></header>
       <div class="criss-dialog-scene"><canvas id="criss-portrait" width="200" height="230" role="img" aria-label="Criss te invita a limpiar la explanada"></canvas><div><h2 id="criss-name">Criss</h2><p id="criss-message"></p><p class="criss-mission-note">9 residuos · 90 segundos · 3 botes · Orgánica e inorgánica</p></div></div>
       <div class="criss-dialog-actions"><button id="criss-accept" class="primary-button" type="button">Enter / A · ¡Sí, te ayudo!</button><button id="criss-later" class="uniform-button" type="button">Después</button></div>
       <p class="menu-keyboard-help">Flechas / cruceta · Elegir &nbsp; Enter / A · Confirmar &nbsp; Espacio / B · Volver</p>
     </dialog>
-    <dialog id="playground-dialog" aria-labelledby="playground-title">
+    <dialog id="playground-dialog" data-juego="" aria-labelledby="playground-title">
       <header class="playground-heading"><div><p id="playground-subtitle" class="eyebrow"></p><h2 id="playground-title"></h2></div><div class="playground-top-actions"><button id="playground-sound" class="uniform-button" type="button" aria-label="Silenciar sonido" aria-pressed="true">♫</button><button id="playground-pause" class="uniform-button" type="button">Ⅱ Pausa</button><button id="playground-close" class="uniform-button" type="button">✕ Patio</button></div></header>
       <div class="playground-stats"><strong id="playground-score"></strong><span id="playground-record"></span><div id="playground-timer" class="cleanup-timer" hidden><span aria-hidden="true">⌛</span><div><small>TIEMPO</small><strong id="cleanup-time" role="timer" aria-live="off" aria-label="Tiempo restante: 1 minuto 30 segundos">1:30</strong></div></div></div>
       <canvas id="playground-canvas" width="720" height="420" aria-label="Reto con tus compañeros"></canvas>
@@ -146,7 +146,7 @@
       <div class="playground-controls"><div id="playground-directions" aria-label="Movimiento"><button type="button" data-playground-direction="up" aria-label="Arriba">↑</button><button type="button" data-playground-direction="left" aria-label="Izquierda">←</button><button type="button" data-playground-direction="down" aria-label="Abajo">↓</button><button type="button" data-playground-direction="right" aria-label="Derecha">→</button></div><button id="playground-action" class="primary-button" type="button">Enter / A · ¡Vamos!</button></div>
       <p class="playground-help">Flechas / joystick · Mover &nbsp; Enter / A · Acción &nbsp; E / START · Pausa &nbsp; Espacio / B · Patio</p>
     </dialog>
-    <dialog id="missions-dialog" aria-labelledby="missions-title">
+    <dialog id="missions-dialog" data-juego="" aria-labelledby="missions-title">
       <header class="mission-heading"><canvas id="missions-portrait" width="100" height="120" aria-hidden="true"></canvas><div><p id="missions-commission" class="eyebrow"></p><h2 id="missions-title"></h2><p id="missions-host"></p></div><button id="missions-close" class="close-button" type="button" aria-label="Volver a la escuela">✕</button></header>
       <p id="missions-copy" class="mission-invitation"></p>
       <div class="mission-status"><strong id="missions-progress"></strong><span id="missions-record"></span><div id="missions-timer" class="cleanup-timer" hidden><span aria-hidden="true">⌛</span><div><small>TIEMPO</small><strong id="missions-time" role="timer" aria-live="off">3:30</strong></div></div><button id="missions-sound" class="uniform-button" type="button" aria-pressed="true" aria-label="Silenciar sonido">♫</button><button id="missions-pause" class="uniform-button" type="button">Ⅱ Pausa</button></div>
@@ -157,7 +157,7 @@
       <button id="missions-action" class="primary-button" type="button">Enter / A · Comenzar</button>
       <p id="missions-help" class="fine-print">Flechas / palanca · Mover o elegir &nbsp; Enter / A · Confirmar &nbsp; E / START · Pausa &nbsp; Espacio / B · Volver</p>
     </dialog>
-    <dialog id="quiz-dialog" aria-labelledby="quiz-title">
+    <dialog id="quiz-dialog" data-juego="" aria-labelledby="quiz-title">
       <div class="dialog-top"><p id="quiz-subject" class="eyebrow"></p><span id="quiz-progress"></span></div>
       <h2 id="quiz-title"></h2>
       <p id="passage" class="passage" hidden></p>
@@ -209,7 +209,7 @@
         </section>
       </div>
     </dialog>
-    <dialog id="arcade-dialog" aria-labelledby="arcade-title">
+    <dialog id="arcade-dialog" data-juego="" aria-labelledby="arcade-title">
       <header><span>★ &nbsp; LA MAQUINITA &nbsp; ★</span><h2 id="arcade-title">Elige tu juego</h2></header>
       <div class="arcade-options">
         <button id="arcade-mario" type="button">
@@ -224,7 +224,7 @@
       <p id="arcade-notice" role="status">Flechas para elegir · Enter o A para jugar</p>
       <button type="button" id="arcade-exit">Volver a la escuela</button>
     </dialog>
-    <dialog id="saltos-dialog" class="notranslate" translate="no" aria-label="Mario 1 educativo">
+    <dialog id="saltos-dialog" data-juego="" class="notranslate" translate="no" aria-label="Mario 1 educativo">
       <header class="sal-top">
         <button id="saltos-back" type="button" aria-label="Volver a elegir juego">‹ Juegos</button>
         <div class="sal-score"><b id="sal-level">1-1</b><span id="sal-lives" aria-label="Vidas"></span><span id="sal-coins"></span><strong id="sal-points"></strong></div>
@@ -271,7 +271,7 @@
         <button id="saltos-jump" type="button" data-sal-key="jump">Saltar</button>
       </div>
     </dialog>
-    <dialog id="pacman-dialog" aria-labelledby="pacman-title">
+    <dialog id="pacman-dialog" data-juego="" aria-labelledby="pacman-title">
       <header class="pac-header"><div><p id="pacman-player" class="pac-player"></p><h2 id="pacman-title">PAC-MAN <span>EDUCATIVO</span></h2></div><div class="pac-top-buttons"><button id="pacman-pause" type="button">Pausa</button><button id="pacman-close" type="button" aria-label="Volver a elegir juego">‹ Juegos</button></div></header>
       <div class="pac-stats"><div><small>PUNTOS</small><strong id="pacman-score">0</strong></div><div><small>RÉCORD</small><strong id="pacman-record">0</strong></div><div><small>NIVEL</small><strong id="pacman-level">1</strong></div><div><small>VIDAS</small><strong id="pacman-lives" aria-label="Vidas restantes">♥♥♥</strong></div></div>
       <div class="pac-lesson"><p id="pacman-operation">Busca una bolita grande</p><span id="pacman-power">SIN PODER</span><div id="pacman-answers" class="pac-answers" aria-label="Respuestas en los fantasmas" hidden><span id="pacman-answer-0"></span><span id="pacman-answer-1"></span><span id="pacman-answer-2"></span><span id="pacman-answer-3"></span></div></div>
@@ -311,7 +311,7 @@
       <div class="school-refresh-tools"><div><h3>Actualizar el juego</h3><p>Comprueba si hay una versión nueva. Se aplicará al cerrar el editor y volver al juego; tus avances se conservan.</p></div><button id="school-clear-cache" class="uniform-button" type="button">↻ Buscar actualización</button></div>
       <p class="school-editor-help">Los ajustes se guardan en este navegador. Una copia exportada te permite recuperarlos si borras los datos del navegador.</p>
     </dialog>
-    <dialog id="victory-dialog" aria-labelledby="victory-title">
+    <dialog id="victory-dialog" data-juego="" aria-labelledby="victory-title">
       <p class="eyebrow">RETO COMPLETADO</p><div class="victory-stars" aria-hidden="true">★ ★ ★</div>
       <h2 id="victory-title">¡Las tres estrellas son tuyas!</h2>
       <p>Exploraste tu escuela y superaste los retos de sumas, lectura y números.</p>

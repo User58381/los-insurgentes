@@ -691,3 +691,77 @@ test('rendimiento: la cámara descansa con una ventana abierta y vuelve a dibuja
    T.frame(300);assert(draws>0);
  }
 });
+
+test('táctil: adapta los blancos al ancho de escritorio del celular y al giro',async()=>{
+ const {window:w,document:d}=await runtime(),html=d.documentElement;
+ assert(!html.classList.contains('tactil'));
+ w.innerWidth=980;w.innerHeight=1650;
+ w.dispatchEvent({type:'pointerdown',pointerType:'touch'});
+ assert(html.classList.contains('tactil'));
+ const scale=()=>Number(html.style['--touch-scale']);
+ assert(scale()>2&&scale()<2.6);
+ w.innerHeight=460;w.dispatchEvent({type:'resize'});
+ assert(scale()>1&&scale()<1.3);
+ w.innerWidth=320;w.innerHeight=480;w.dispatchEvent({type:'resize'});
+ assert.equal(scale(),1);
+});
+
+test('táctil: protege avisos y mandos sin bloquear selección y menús del formulario',async()=>{
+ const {document:d}=await runtime();
+ const caption=d.getElementById('playground-message');
+ caption.textContent='Recogiste una botella.';
+ const card=d.createElement('span');
+ d.getElementById('map-arcade').append(card);
+ const input=d.createElement('input');
+ d.getElementById('world-ui').append(input);
+ for(const type of ['selectstart','contextmenu','dragstart']){
+  for(const target of [caption,card,d.querySelector('[data-direction]'),d.getElementById('theater-now'),d.getElementById('missions-message'),input,d.body]){
+   const e={type,target,cancelable:true};
+   d.dispatchEvent(e);
+   assert.equal(!!e.defaultPrevented,target!==input&&target!==d.body,type+' '+target.id);
+  }
+ }
+ const end={type:'touchend',cancelable:true,touches:[]};
+ caption.dispatchEvent(end);assert(end.defaultPrevented);
+ const pinch={type:'touchend',cancelable:true,touches:[{}]};
+ caption.dispatchEvent(pinch);assert(!pinch.defaultPrevented);
+});
+
+test('táctil: un paso breve, dos dedos, cambio de dirección y cancelación en el patio',async()=>{
+ const r=await runtime(),T=r.window.__test,d=r.document;
+ beginAdventure(r);
+ const left=d.querySelector('[data-direction="left"]'),right=d.querySelector('[data-direction="right"]');
+ const fire=(type,id)=>left.dispatchEvent({type,pointerId:id,button:0,pointerType:'touch'});
+ let now=1000;r.window.performance.now=()=>now;
+ const step=()=>T.frame(now+=35);
+ const player=T.getState().player;
+ T.frame(now);const initial=player.x;
+ fire('pointerdown',1);fire('pointerup',1);fire('lostpointercapture',1);step();
+ assert(player.x<initial);
+ const afterTap=player.x;step();assert.equal(player.x,afterTap);
+ fire('pointerdown',2);fire('pointerdown',3);fire('pointercancel',2);
+ assert(left.classList.contains('pressed'));step();assert(player.x<afterTap);
+ d.elementFromPoint=()=>right;
+ fire('pointermove',3);assert(right.classList.contains('pressed'));
+ const beforeTurn=player.x;step();assert(player.x>beforeTurn);
+ fire('pointercancel',3);assert(!right.classList.contains('pressed'));
+ const stopped=player.x;step();assert.equal(player.x,stopped);
+ fire('pointerdown',4);T.openMap();T.closeMap();step();
+ assert(!left.classList.contains('pressed'));assert.equal(player.x,stopped);
+});
+
+test('táctil: Pac-Man permite reanudar sin esperar un clic y evita una segunda pausa',async()=>{
+ const r=await runtime(),{window:w,document:d}=r;beginAdventure(r);
+ w.__test.openPacman();
+ const pause=d.getElementById('pacman-pause'),start=d.getElementById('pacman-start');
+ const stage=()=>w.PacmanArcade.snapshot().phase;
+ function release(button){
+  d.elementFromPoint=()=>button;
+  for(const type of ['pointerdown','pointerup'])button.dispatchEvent({type,pointerType:'touch',pointerId:1,button:0});
+ }
+ release(start);assert.notEqual(stage(),'intro');
+ release(pause);assert.equal(stage(),'paused');
+ pause.dispatchEvent({type:'click',detail:1});assert.equal(stage(),'paused');
+ release(start);assert.notEqual(stage(),'paused');
+ pause.click();assert.equal(stage(),'paused');
+});

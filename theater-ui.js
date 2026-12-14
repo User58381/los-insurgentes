@@ -13,12 +13,28 @@
   // rather than asking for layout in the animation loop or on every tap.
   let stageVisible=true,hud={};
   const progress=$('theater-progress');
+  const pads=Array.from(dialog.querySelectorAll('[data-theater-direction]'));
+  const touchLayout=()=>document.documentElement.classList.contains('tactil');
+  // Adapt the drawing surface, not the song timing. Each interactive column
+  // always spans one quarter of the board, in line with the four buttons.
+  function drawLanes(){
+    R.draw(state,laneCtx,{width:laneCanvas.width,height:laneCanvas.height,reducedMotion});
+  }
   if(window.ResizeObserver){
     new ResizeObserver(([entry])=>{
       const visible=entry.contentRect.width>0&&entry.contentRect.height>0;
       if(visible&&!stageVisible&&opened)drawScene();
       stageVisible=visible;
     }).observe(scene);
+    new ResizeObserver(([entry])=>{
+      const {width:w,height:h}=entry.contentRect;
+      if(!opened||w<=0||h<=0)return;
+      const scale=Math.max(288/w,275/h,Math.min(420/w,500/h));
+      const width=Math.min(680,Math.round(w*scale/4)*4),height=Math.min(860,Math.round(h*scale));
+      if(laneCanvas.width===width&&laneCanvas.height===height)return;
+      laneCanvas.width=width;laneCanvas.height=height;
+      drawLanes();
+    }).observe(laneCanvas);
   }
   function text(id,value){const node=$(id),next=String(value);if(node.textContent!==next)node.textContent=next;}
   function timeLabel(seconds){seconds=Math.max(0,Math.floor(seconds));return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');}
@@ -139,10 +155,10 @@
     if(hud.elapsed!==state.elapsed){hud.elapsed=state.elapsed;progress.value=state.elapsed;}
     if(changed||hud.buffering!==buffering){
       hud.buffering=buffering;
-      text('theater-now',stage==='playing'?(buffering?'Cargando la canción…':'Pulsa la flecha cuando coincida con la de arriba'):stage==='complete'?'¡Canción completa!':stage==='paused'?'Música y flechas detenidas':'Flechas para elegir · Enter para confirmar');
+      text('theater-now',stage==='playing'?(buffering?'Cargando la canción…':'Al coincidir las flechas, toca el botón o la columna'):stage==='complete'?'¡Canción completa!':stage==='paused'?'Música y flechas detenidas':'Flechas para elegir · Enter para confirmar');
     }
     if(stageVisible)drawScene();
-    R.draw(state,laneCtx,{reducedMotion});
+    drawLanes();
     if(!changed)return;
     const menu=['intro','paused','complete','audioerror'].includes(stage);
     dialog.dataset.phase=stage;dialog.classList.toggle('theater-compact',!['intro','audioerror'].includes(stage));
@@ -154,12 +170,13 @@
       const rewards=window.SchoolSala?.repeatScores?.()
         ?'Cada 10 aciertos suman 5 puntos al marcador. Al terminar, gana 10, 20 o 30 más al alcanzar 50 %, 75 % o 90 % de precisión.'
         :'Tu grupo gana 10 puntos por cada meta nueva de precisión (50%, 75% y 90%).';
-      text('theater-overlay-copy','Sigue la guitarra del maestro Ángel. Toca las flechas al llegar arriba. '+rewards);
+      text('theater-overlay-copy','Sigue la guitarra del maestro Ángel. Cuando las flechas coincidan arriba, toca el botón o la columna del mismo color. '+rewards);
       text('theater-play','Enter / A · Sí, ensayar');
     }
     else if(stage==='paused'){text('theater-overlay-title','Ensayo en pausa');text('theater-overlay-copy','La canción y las flechas te esperan. Elige continuar o volver a la explanada.');text('theater-play','Enter / A · Continuar ensayo');}
     else if(stage==='complete'){text('theater-overlay-title','¡Bravo, '+(callbacks.player?.name||'artista')+'!');text('theater-overlay-copy','Ensayaron toda la canción. '+report.hits+' de '+report.notes+' flechas · '+report.accuracy+'% de precisión · mejor racha: '+report.bestCombo+'. ¡El director José Guadalupe y toda la escuela los aplauden!');text('theater-play','Enter / A · Ensayar otra vez');}
     else if(stage==='audioerror'){text('theater-overlay-title','La canción no se pudo cargar');text('theater-overlay-copy','Vuelve a intentarlo o actualiza el juego con el paquete completo. También puedes regresar a la explanada.');text('theater-play','Enter / A · Volver a intentar');}
+    if(menu&&touchLayout())text('theater-play',$('theater-play').textContent.replace('Enter / A · ',''));
     uiPhase=stage;
     if(menu)K.focus($('theater-play'));else{dialog.scrollTop=0;K.clear();laneCanvas.focus({preventScroll:true});}
   }
@@ -190,9 +207,24 @@
     if(state.phase==='playing'){R.advance(state,audio.currentTime);audio.pause();playEpoch++;R.pause(state);heldKeys.clear();padHeld.fill(false);saveRecord();render();}
   }
   function failAudio(){if(!opened||state.phase==='complete')return;playEpoch++;audio.pause();state.phase='audioerror';buffering=false;render();}
-  function hit(lane){if(!opened||state.phase!=='playing'||audio.paused||buffering)return;R.hit(state,lane,audio.currentTime);events();render();}
+  const releaseTimers=[];
+  function hit(lane){
+    if(!opened||state.phase!=='playing'||audio.paused||buffering)return;
+    R.hit(state,lane,audio.currentTime);
+    const button=pads[lane];
+    if(button){
+      button.classList.add('note-active');
+      clearTimeout(releaseTimers[lane]);
+      releaseTimers[lane]=setTimeout(()=>button.classList.remove('note-active'),125);
+    }
+    events();render();
+  }
   function key(event){
     if(!opened||event.altKey||event.ctrlKey||event.metaKey)return false;const key=event.key.toLowerCase();
+    if(state.phase==='playing'&&(key==='enter'||key===' ')&&pads.includes(document.activeElement)){
+      if(!event.repeat)hit(pads.indexOf(document.activeElement));
+      return true;
+    }
     if(K.isBack(event)){if(!event.repeat)close();return true;}
     if(key==='e'||key==='p'){if(!event.repeat)togglePause();return true;}
     if(state.phase!=='playing')return K.key(event,dialog,{filter:node=>!node.hasAttribute('data-theater-direction'),defaultTarget:$('theater-play')});
@@ -225,8 +257,18 @@
   $('theater-sound').addEventListener('click',()=>{setEnabled(!enabled);callbacks.onSoundChange?.(enabled);});
   $('theater-mode').addEventListener('change',()=>{if(!['intro','complete','audioerror'].includes(state.phase))return;saveRecord();record.mode=R.MODES[$('theater-mode').value]?$('theater-mode').value:'easy';resetState();saveRecord();render();});
   $('theater-offset').addEventListener('change',()=>{state.offsetMs=Number($('theater-offset').value)||0;record.offsetMs=state.offsetMs;saveRecord();render();});
-  for(const button of dialog.querySelectorAll('[data-theater-direction]')){
-    button.addEventListener('pointerdown',event=>{event.preventDefault();hit(Number(button.dataset.theaterDirection));});
+  laneCanvas.addEventListener('pointerdown',event=>{
+    if(event.button!==0||!opened||state.phase!=='playing')return;
+    const bounds=laneCanvas.getBoundingClientRect();
+    const lane=Math.floor((event.clientX-bounds.left)*4/bounds.width);
+    if(!Number.isInteger(lane)||lane<0||lane>3)return;
+    event.preventDefault();hit(lane);
+  });
+  for(const button of pads){
+    button.addEventListener('pointerdown',event=>{
+      if(event.button!==0)return;
+      event.preventDefault();hit(Number(button.dataset.theaterDirection));
+    });
     button.addEventListener('click',event=>{if(event.detail===0)hit(Number(button.dataset.theaterDirection));});
   }
   window.addEventListener('keyup',event=>heldKeys.delete(event.key.toLowerCase()));
