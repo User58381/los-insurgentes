@@ -93,94 +93,51 @@
 }
 #honor-dialog .honor-group {
   margin:0;
-  padding:4px;
-  border:2px solid var(--frame);
-  background:linear-gradient(120deg,#731131,#c73739,#72112d);
-  box-shadow:0 4px 0 #071b20, inset 0 0 0 2px #681522;
-}
-#honor-dialog h3 {
-  color:#ffe9a8;
-  margin:0;
-  padding:1px 0 5px;
+  min-width:0;
   display:flex;
-  align-items:center;
-  justify-content:center;
-  gap:.65em;
-  font:bold clamp(18px, 3dvh, 25px)/1.15 'Trebuchet MS', Arial, sans-serif;
-  text-shadow:0 2px #580d28;
+  flex-direction:column;
+  filter:drop-shadow(0 3px 0 #072620);
 }
-#honor-dialog h3::before,#honor-dialog h3::after {
-  content:"";
-  width:3em;
-  height:2px;
-  background:linear-gradient(90deg,transparent,#e69a45);
-}
-#honor-dialog h3::after {transform:scaleX(-1)}
-#honor-dialog .honor-portrait {
-  background:#162740;
-  border:1px solid #ffe49c;
-  height:auto;
-  aspect-ratio:3/2;
-  width:100%;
-}
-#honor-dialog img {
-  width:100%;
-  height:100%;
-  object-fit:contain;
+#honor-dialog .honor-podium {
   display:block;
-  border:none;
-  border-radius:0;
-  image-rendering:pixelated;
-  user-select:none;
+  width:100%;
+  height:auto;
+  flex:none;
+  aspect-ratio:1064/468;
+  pointer-events:none;
 }
 #honor-dialog figcaption {
+  flex:1;
   display:grid;
   grid-template-columns:repeat(3,minmax(0,1fr));
-  color:#311726;
-  background:#6b1723;
-  font-size:clamp(14px,min(1.65vw,2.4dvh),19px);
-  line-height:1.09;
-  font-weight:800;
-  gap:2px;
-  padding-top:2px;
+  padding:1.7% 1.35% 2.1%;
+  color:var(--cream);
+  background:#0e423e;
+  border:2px solid #d9ad63;
+  border-top:none;
+  border-radius:0 0 5px 5px;
+  font:700 clamp(14px,1.7vw,20px)/1.14 'Trebuchet MS',Arial,sans-serif;
 }
 #honor-dialog figcaption>div {
-  background:linear-gradient(#fffbeb,#f8deb1);
-  border:2px solid #edbd72;
-  padding:4px 2px 6px;
   display:grid;
-  justify-items:center;
-  grid-template-rows:auto 1fr;
-  align-items:center;
+  place-items:center;
+  position:relative;
+  padding:0 3px;
   text-wrap:balance;
   overflow-wrap:anywhere;
 }
-#honor-dialog figcaption>div:nth-child(2) {
-  color:#551526;
-  border-color:#ffc948;
-  background:linear-gradient(#fff5cc,#ffd678);
+#honor-dialog .honor-rank {
+  position:absolute;
+  width:1px;height:1px;
+  overflow:hidden;
+  clip-path:inset(50%);
+  white-space:nowrap;
 }
-#honor-dialog .honor-medal {
-  position:relative;
-  margin:-.98em auto .15em;
-  width:2.35em;
-  height:2.45em;
-  display:block;
-  color:#3f2624;
-}
-#honor-dialog .honor-medal svg {display:block;width:100%;height:100%}
-#honor-dialog .honor-medal b {
-  position:absolute;inset:0 0 20%;display:grid;place-items:center;
-  font-size:1.13em;
-}
-#honor-dialog .medal-1 {--metal:#ffd44a;--rim:#a85c1d}
-#honor-dialog .medal-2 {--metal:#d7e9f0;--rim:#53647e}
-#honor-dialog .medal-3 {--metal:#ffa46c;--rim:#994330}
-
+#honor-dialog .honor-name {max-width:100%}
 @media (max-height:565px) {
   #honor-dialog {
     --gap:10px;
-    width:min(1000px,calc(100% - 22px),max(464px,calc(300dvh - 478px)));
+    width:min(1024px,calc(100% - 22px),max(464px,calc(395dvh - 506px)));
     max-height:calc(100dvh - 18px);
     border-width:2px;
     padding:3px;
@@ -190,26 +147,30 @@
   #honor-dialog .honor-close {top:4px}
   #honor-dialog h2 {font-size:clamp(21px,6dvh,29px);text-shadow:0 2px #071d23}
   #honor-dialog header p {font-size:12px;margin-top:2px}
-  #honor-dialog .honor-group {padding:2px}
-  #honor-dialog h3 {font-size:16px;padding:0 0 2px}
-  #honor-dialog figcaption {font-size:clamp(12px,3.5dvh,16px)}
-  #honor-dialog figcaption>div {padding:2px 1px 3px}
-  #honor-dialog .honor-medal {margin-top:-1em;width:2em;height:2.08em}
+  #honor-dialog figcaption {font-size:clamp(12px,1.85vw,17px)}
 }
-@media (max-width:640px) and (min-height:620px), (max-width:539px) and (min-height:405px), (max-width:465px) {
+/* En vertical se muestran los dos podios juntos cuando hay suficiente altura. */
+@media (max-width:640px) and (min-height:620px), (max-width:539px) {
   #honor-dialog {
     --gap:clamp(8px,2.6vw,16px);
-    width:min(534px,calc(100% - 20px),max(285px,calc(150dvh - 340px)));
+    width:min(568px,calc(100% - 20px),max(285px,calc(83dvh - 100px)));
     max-height:calc(100dvh - 22px);
     padding:3px;
     border-width:2px;
   }
   #honor-dialog .honor-sprig {width:clamp(36px,13vw,69px)}
-  #honor-dialog header {padding:14px 34px 13px 0}
+  #honor-dialog header {padding:14px 36px 13px 0}
   #honor-dialog .honor-close {top:7px;right:-2px}
-  #honor-dialog h2 {font-size:clamp(21px,6.55vw,32px)}
-  #honor-dialog h2 svg {display:none}
+  #honor-dialog h2 {font-size:clamp(21px,6.55vw,32px);gap:.3em}
   #honor-dialog header p {font-size:clamp(11px,3vw,14px);margin-top:6px;letter-spacing:0}
+  #honor-dialog .honor-photos {grid-template-columns:minmax(0,1fr)}
+  #honor-dialog figcaption {font-size:clamp(13px,3.9vw,19px)}
+}
+@media (max-width:539px) and (max-height:619px) {
+  #honor-dialog {
+    --gap:8px;
+    width:min(calc(100% - 20px),max(285px,calc(185dvh - 282px)));
+  }
   #honor-dialog .honor-choices {
     display:grid;
     grid-template-columns:1fr 1fr;
@@ -224,29 +185,22 @@
     color:#4e2026;background:linear-gradient(#ffe599,#ffbd54);
     border-color:#ffedac;box-shadow:0 2px #753829;
   }
-  #honor-dialog .honor-photos {grid-template-columns:minmax(0,1fr)}
   #honor-dialog[data-group="0"] #honor-group-1,
-  #honor-dialog[data-group="1"] #honor-group-0,
-  #honor-dialog h3 {display:none}
-  #honor-dialog figcaption {font-size:clamp(14px,4.3vw,19px)}
-  #honor-dialog figcaption>div {min-height:4.4em}
-  #honor-dialog .honor-medal {margin-top:-.8em}
-}
-@media (max-width:539px) and (max-height:590px) {
-  #honor-dialog {--gap:8px}
-  #honor-dialog .honor-sprig {display:none}
-  #honor-dialog header {text-align:left;padding:9px 45px 9px 2px}
+  #honor-dialog[data-group="1"] #honor-group-0 {display:none}
+  #honor-dialog header {padding:9px 45px 9px 2px}
   #honor-dialog .honor-close {top:4px}
-  #honor-dialog h2 {justify-content:flex-start;font-size:21px}
+  #honor-dialog h2 {font-size:21px}
   #honor-dialog header p {font-size:11px;margin-top:3px}
   #honor-dialog figcaption {font-size:14px}
-  #honor-dialog .honor-medal {width:1.9em;height:1.98em}
 }
-@media (max-width:390px) {
+@media (max-width:465px), (max-width:539px) and (max-height:619px) {
   #honor-dialog .honor-sprig {display:none}
   #honor-dialog header {text-align:left;padding-left:3px}
   #honor-dialog h2 {justify-content:flex-start}
 }
-
-#honor-dialog [hidden] { display:none!important }
+@media (max-width:360px) {
+  #honor-dialog h2 svg {display:none}
+  #honor-dialog header p span {margin:0 .12em}
+}
+#honor-dialog [hidden] {display:none!important}
 #honor-dialog .honor-status {color:var(--cream);font-size:clamp(15px,2.2vw,20px);text-align:center;margin:2em auto;padding:0 1em;line-height:1.4}

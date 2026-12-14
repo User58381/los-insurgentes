@@ -1,5 +1,5 @@
 {
-  "version": "v26-355314d9f2443364",
+  "version": "v26-28190a803b6a946e",
   "assets": {
     "Pacman_Educativo_Web.html": "50d94181dff87ea1e2e1",
     "adventure-save.js": "7db5179781a8d99c3cbd",
@@ -61,8 +61,8 @@
     "hide-seek-engine.js": "d220688a109c373ce15e",
     "hide-seek-ui.js": "e7280865f15e790fc8f2",
     "hide-seek.css": "052f653457e8625f793c",
-    "honor.css": "eccca1bf93d4ccf0a799",
-    "honor.js": "f0d05957afb5c1258299",
+    "honor.css": "9806b8d6a72622968f9a",
+    "honor.js": "cb6bd876b21933beb163",
     "juego-puntos.js": "2166262e20c89c28a262",
     "keyboard.js": "82d437e74ec233067767",
     "lector-maquinita.js": "7abea9d229f22e547c5f",

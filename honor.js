@@ -8,9 +8,9 @@
   const origin=point(0,0), edge=point(1,0), lower=point(0,1), end=point(1,1);
   const board=Object.freeze({x:lower.x,y:origin.y,w:edge.x-lower.x,h:end.y-origin.y});
   const target=Object.freeze({id:'honor',label:'Ver cuadro de honor',x:948,y:Math.round(board.y+board.h/2)});
-  const groups = [{label:'3.º A'},{label:'6.º B'}];
+  // Columnas de gala de izquierda a derecha, en orden de premiación 2, 1, 3.
+  const groups = [{label:'3.º A',gala:[0,0,0]},{label:'6.º B',gala:[1,1,0]}];
   let pending=null;
-  const portraits=[];
   const places = [2,1,3];
   const ranks = ['','Primer lugar','Segundo lugar','Tercer lugar'];
   let canvas, view, sign, dialog, hooks, held=0, swipe;
@@ -19,7 +19,7 @@
     return p.x>=912 && p.x<963 && p.y>=board.y-9 && p.y<=board.y+board.h+13;
   }
 
-  // Letrero pequeño, prerenderizado una vez. Los retratos solo se piden al abrir.
+  // Letrero pequeño, prerenderizado una vez. Los podios se dibujan al abrir.
   function makeSign() {
     const s = document.createElement('canvas');
     s.width=124*3; s.height=48*3;
@@ -87,8 +87,6 @@
     return u>=-pad && u<=span+pad && v>=-pad && v<=height+pad;
   }
 
-  // Marcos y medallas en una cuadrícula de píxeles. El texto se mantiene seleccionable
-  // y los nombres siguen el mismo orden horizontal que en las fotos de cada grupo.
   const star='<svg viewBox="0 0 11 11" aria-hidden="true" shape-rendering="crispEdges"><path fill="#dfa147" d="M5 0h1v2h1v2h4v2H9v1H8v2h1v2H7v-1H6V9H5v1H4v1H2V9h1V7H2V6H0V4h4V2h1z"/><path fill="#ffe587" d="M5 1h1v2h1v2h3L7 7v2H6V8H5v1H4V7L1 5h3V3h1z"/></svg>';
   const evergreen=`<svg class="honor-sprig" viewBox="0 0 41 29" aria-hidden="true" shape-rendering="crispEdges">
     <path fill="#10392e" d="M1 4h13V1h7v3h10v3h7v3h-5v2h-9v3h-5v6h-4v4H9v3H5v-4H2v-7h3v-5H1z"/>
@@ -98,22 +96,108 @@
     <path fill="#ff6c51" d="M3 2h5v4H3zM13 6h4v4h-4zM7 11h4v4H7z"/>
     <path fill="#fff2b0" d="M4 2h2v2H4zM14 6h2v2h-2zM8 11h2v2H8z"/>
   </svg>`;
-  function medal(place){
-    return `<span class="honor-medal medal-${place}" aria-label="${ranks[place]}" role="img">
-      <svg viewBox="0 0 24 25" aria-hidden="true" shape-rendering="crispEdges">
-        <path fill="#8a2630" d="M6 14h12v4h2v7h-2v-1h-2v-1h-2v2h-2v-4h-1v4H9v-2H7v1H5v1H3v-6h2v-3h1z"/>
-        <path fill="#ee4742" d="M6 16h5v3H9v3H7v-1H5v-2h1zM13 16h4v3h1v2h-2v1h-1v-3h-2z"/>
-        <path fill="var(--rim)" d="M7 0h10v2h3v3h2v10h-2v3h-3v2H7v-2H4v-3H2V5h2V2h3z"/>
-        <path fill="var(--metal)" d="M8 1h8v2h3v3h2v8h-2v3h-3v1H8v-1H5v-3H3V6h2V3h3z"/>
-        <path fill="#fff9d6" d="M8 2h6v1H9v1H7v2H6V4h2z"/>
-      </svg><b aria-hidden="true">${place}</b></span>`;
+  // Podio en las mismas coordenadas que el boceto aprobado. Los nombres quedan
+  // fuera del lienzo para poder leerlos con un lector de pantalla o ampliar el texto.
+  const metals = [
+    null,
+    ['#874312','#ca7422','#ffbe32','#ffe474','#fff4ad','#704111'],
+    ['#405779','#7485a1','#a7bed8','#d1e6fa','#f5fcff','#304b68'],
+    ['#7b3625','#b55b37','#e68b51','#ffb57a','#ffe1ab','#78381e']
+  ];
+  function drawPodium(surface,group,atlas) {
+    const c=surface.getContext('2d');
+    const floor=468, centers=[187,532,877];
+    c.imageSmoothingEnabled=false;
+    const box=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h);};
+    function gradient(y,h,...colors){
+      const fill=c.createLinearGradient(0,y,0,y+h);
+      colors.forEach((color,i)=>fill.addColorStop(i/(colors.length-1),color));
+      return fill;
+    }
+    function cut(x,y,w,h,s,color){
+      box(x+s,y,w-2*s,s,color);
+      box(x,y+s,w,h-2*s,color);
+      box(x+s,y+h-s,w-2*s,s,color);
+    }
+    function glint(x,y,s,color='#ffe58f'){
+      box(x-s,y-4*s,2*s,8*s,color);box(x-4*s,y-s,8*s,2*s,color);
+      box(x-2*s,y-2*s,4*s,4*s,color);box(x-s,y-s,2*s,2*s,'#fffbd8');
+    }
+    function lettering(text,x,y,size,color){
+      c.textAlign='center';
+      c.font='bold '+size+'px Georgia, serif';
+      c.fillStyle=color;c.fillText(text,x,y);
+    }
+    function medal(x,y,rank){
+      const a=metals[rank];
+      function octagon(offset,radius,color){
+        const k=radius/6;
+        [3,2,1,0,0,0,0,0,0,1,2,3].forEach((dx,j)=>
+          box(x-radius+dx*k,y+offset-radius+j*k,2*(radius-dx*k),k,color));
+      }
+      for(const d of [-1,1]){
+        c.save();c.translate(x,y);c.scale(d,1);
+        for(let j=0;j<6;j++){
+          box(4+4*j,15+7*j,25,7,'#762133');
+          box(8+4*j,15+7*j,17,7,'#ce263f');
+          box(16+4*j,15+7*j,4,7,'#ff5b50');
+        }
+        c.restore();
+      }
+      octagon(3,42,'#40282a');octagon(0,42,a[0]);octagon(0,36,a[4]);
+      octagon(2,30,a[1]);octagon(0,24,a[3]);
+      lettering(String(rank),x,y+16,46,a[5]);glint(x-28,y-26,2,'#fff');
+    }
+    // Borde superior y listón del grupo.
+    cut(0,26,1064,470,14,'#d9ad63');
+    cut(3,29,1058,464,12,'#255e52');
+    cut(11,37,1042,452,8,gradient(37,440,'#0d3736','#206050','#0e423e'));
+    centers.forEach((x,i)=>{
+      const light=c.createRadialGradient(x,245,2,x,245,208);
+      light.addColorStop(0,i===1?'#eadd8565':'#8ae7c232');light.addColorStop(1,'#27746700');
+      box(x-170,38,340,412,light);
+    });
+    for(const [x,y,s] of [[88,116,3],[245,91,2],[318,204,2],[61,281,2],
+                           [410,134,3],[424,268,2],[57,206,1],[280,294,1]]){
+      glint(x,y,s);glint(1064-x,y,s);
+    }
+    for(const d of [-1,1]){
+      c.save();c.translate(532,0);c.scale(d,1);
+      for(let j=0;j<7;j++){
+        const w=84+Math.abs(3-j)*7;
+        box(80,17+j*8,w,8,'#68162b');box(80,17+j*8,w-6,7,'#bc3340');
+      }
+      box(110,22,8,52,'#61142a');c.restore();
+    }
+    cut(410,4,244,70,9,'#062d2b');cut(410,0,244,70,9,'#f6bf5d');
+    cut(414,4,236,62,6,gradient(0,65,'#d63342','#8b192e'));
+    box(427,6,210,3,'#f26958');lettering(group.label,532,51,48,'#fff2c9');
+
+    // La fila frontal de gala comparte los pivotes de los pies con el patio.
+    const frames=window.SchoolGame.STUDENT_FRAMES[0];
+    for(const j of [0,2,1]){
+      const rank=places[j],x=centers[j],a=metals[rank];
+      const base=[337,310,355][j],h=floor-base,w=rank===1?352:340,left=x-w/2;
+      box(left-2,base+2,w+4,h+5,'#082329');box(left,base,w,h,a[0]);
+      box(left+6,base+7,w-12,h-14,gradient(base,h,a[3],a[2],a[1]));
+      box(left+13,base+17,w-26,h-32,a[1]);
+      box(left+16,base+20,w-32,h-38,gradient(base,h,a[2],a[3]));
+      box(left-3,base-6,w+6,16,a[0]);box(left,base-6,w,7,a[4]);box(left+5,base+1,w-10,5,a[2]);
+      cut(x-78,base-10,156,12,4,'#1a1d2849');
+      const [sx,sy,sw,sh,ax,ay]=frames[group.gala[j]];
+      c.drawImage(atlas,sx,sy,sw,sh,x-ax,base-6-ay,sw,sh);
+      const my=Math.floor((base+floor)/2)-6-(rank===3?2:0);
+      for(const d of [-1,1]){
+        box(x+75*d-35,my-2,70,4,a[1]);box(x+75*d-35,my+2,70,3,a[4]);glint(x+d*119,my,2,a[4]);
+      }
+      medal(x,my,rank);
+    }
   }
   function groupCard(g,i){
-    const award=(name,j)=>`<div>${medal(places[j])}<span>${name}</span></div>`;
+    const award=place=>`<div><span class="honor-rank">${ranks[place]} · </span><span class="honor-name"></span></div>`;
     return `<figure class="honor-group" id="honor-group-${i}" aria-label="${g.label}">
-      <h3>${g.label}</h3>
-      <div class="honor-portrait"><img draggable="false" alt="Alumnos destacados de ${g.label}" decoding="async"></div>
-      <figcaption>${places.map((_,j)=>award('',j)).join('')}</figcaption>
+      <canvas class="honor-podium" width="1064" height="468" aria-hidden="true"></canvas>
+      <figcaption>${places.map(award).join('')}</figcaption>
     </figure>`;
   }
   function choose(index) {
@@ -125,16 +209,14 @@
   function close(){
     if(!isOpen()) return;
     pending?.abort();pending=null;
-    for(const url of portraits)URL.revokeObjectURL(url);
-    portraits.length=0;
     dialog.close();
     dialog.replaceChildren();
     held=0;swipe=null;
     hooks.onModalChange?.();
     canvas.focus({preventScroll:true});
   }
-  // Only authenticated school sessions can open this media. No names, photos
-  // or decryption keys are retained in browser storage or included in URLs.
+  // El paquete escolar mantiene los nombres en su cabecera cifrada. No se
+  // crean imágenes de los retratos ni se guardan datos personales en el DOM al salir.
   async function loadCards(){
     const status=dialog.querySelector('.honor-status');
     const area=dialog.querySelector('.honor-photos');
@@ -145,27 +227,32 @@
     const controller=pending=new AbortController();
     const path='assets/cuadro.bin';
     try{
+      const atlas=new Image(), sheet=window.SchoolGame.ASSET_PATHS.students;
+      atlas.src=window.INSURGENTES_ASSETS?.students||window.SchoolAssets?.url(sheet)||sheet;
       const [key,response]=await Promise.all([
         window.SchoolSala.honorKey(),
-        fetch(window.SchoolAssets?.url(path)||path,{signal:controller.signal})
+        fetch(window.SchoolAssets?.url(path)||path,{signal:controller.signal}),
+        atlas.decode()
       ]);
+      if(pending!==controller)return;
       if(!response.ok)throw new Error();
       const data=new Uint8Array(await response.arrayBuffer());
       const bytes=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:data.subarray(0,12)},key,data.subarray(12)));
+      let names;
+      try{
+        const split=bytes.indexOf(10);
+        if(split<1)throw new Error('Cabecera inválida');
+        names=JSON.parse(new TextDecoder().decode(bytes.subarray(0,split))).names;
+      }finally{bytes.fill(0);}
       if(pending!==controller || !isOpen())return;
-      const split=bytes.indexOf(10),meta=JSON.parse(new TextDecoder().decode(bytes.subarray(0,split)));
-      const start=split+1,mid=start+meta.bytes;
-      const images=[bytes.subarray(start,mid),bytes.subarray(mid)];
-      const cards=area.querySelectorAll('figure');
-      await Promise.all(Array.from(cards,async (card,i)=>{
-        const img=card.querySelector('img');
-        const url=URL.createObjectURL(new Blob([images[i]],{type:'image/webp'}));
-        portraits.push(url);
-        img.src=url;
-        card.querySelectorAll('figcaption > div > span:last-child').forEach((el,j)=>el.textContent=meta.names[i][j]);
-        await img.decode();
-      }));
-      if(pending!==controller || !isOpen())return;
+      area.querySelectorAll('figure').forEach((card,i)=>{
+        drawPodium(card.querySelector('.honor-podium'),groups[i],atlas);
+        card.querySelectorAll('.honor-name').forEach((el,j)=>{
+          const name=names[i][j];
+          if(typeof name!=='string'||!name.trim())throw new Error('Falta un reconocimiento');
+          el.textContent=name;
+        });
+      });
       status.hidden=true;
       area.hidden=false;
       dialog.querySelector('.honor-choices').hidden=false;
