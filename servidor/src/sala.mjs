@@ -4,7 +4,7 @@ import { readWorld, spinGroup } from './world.mjs';
 // Entry point for the shared school rooms. All sheet access is server-side.
 const ORIGIN = 'https://user58381.github.io';
 const GROUPS = ['3A', '6B'];
-const ROOMS = { outside: [1215, 1295], classroom: [1280, 800], classroom6b: [1280, 800] };
+const ROOMS = { outside: [1215, 1295], classroom: [1280, 800], classroom6b: [1280, 800], juntas: [1280, 800], direccion: [1280, 800] };
 const DIRECTIONS = new Set(['down', 'up', 'left', 'right']);
 const AVATARS = new Set(['boy', 'girl']);
 const AGES = { session: 8 * 3600000, presence: 35000, sheets: 300000, retry: 30000, offlineLogin: 72 * 3600000, greeting: 4500, limits: 300000 };
@@ -347,6 +347,12 @@ async function joinStage(reference, operation) {
   }
 }
 async function findMember(env, id, requestedGroup, now) {
+  // Separate game-only student. Its stable identity survives an avatar change.
+  if (/^IX[0-9A-F]{24}$/.test(id)) {
+    if ((requestedGroup !== undefined && requestedGroup !== '3A') ||
+        await tokenHash(id) !== '16310a750aa6623b1d03d13338b742b486c9e3dcd97d4fcd389fcb387997ea82') return null;
+    return {group:'3A', member:await keyed(env,'game-student:alex'), displayName:'Alex'};
+  }
   if (!ID.test(id) || (requestedGroup !== undefined && !GROUPS.includes(requestedGroup))) return null;
   const groups = await joinStage('J03', () => rosters(env));
   const candidates = requestedGroup === undefined ? GROUPS : [requestedGroup];
@@ -630,6 +636,13 @@ export default {
         case 'join': result = await join(request, env, input); break;
         case 'resume': result = await resume(env, input.token); break;
         case 'sync': result = await sync(env, input, ctx); break;
+        case 'honor': {
+          const {active} = authenticated(env, await sessionHash(input.token), Date.now());
+          if (!GROUPS.includes(active.group_id)) fail('forbidden');
+          if (!/^[a-f0-9]{64}$/.test(env.HONOR_KEY || '')) fail('unavailable');
+          result = {key:env.HONOR_KEY};
+          break;
+        }
         case 'editor': result = await editor(env, input.token); break;
         case 'score': result = await score(env, input); break;
         case 'save': {

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es" data-version="v26-3281296ee20ac47b">
+<html lang="es" data-version="v26-91c8f8a7d0fa44de">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
@@ -8,6 +8,7 @@
   <meta name="description" content="La aventura del saber: entra con tu ID, explora Los Insurgentes, resuelve retos y juega con tus compañeros.">
   <title>Los Insurgentes · La aventura del saber</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231a5554'/%3E%3Cpath d='M32 10l6 14 15 2-11 10 3 16-13-8-13 8 3-16-11-10 15-2z' fill='%23ffd168'/%3E%3C/svg%3E">
+  <link id="honor-style" rel="stylesheet" href="honor.css?v=eccca1bf93d4ccf0a799">
   <link id="game-style" rel="stylesheet" href="style.css?v=20d4c8834adb3a01d8dd">
   <link id="weather-style" rel="stylesheet" href="weather.css?v=c21fefc971b4f26d521c">
   <link id="controls-style" rel="stylesheet" href="controls.css?v=09dd293f2c7589816027">
@@ -22,7 +23,7 @@
   <link id="misiones-responsive-style" rel="stylesheet" href="misiones-responsive.css?v=c435b062fcbb4531ce3e">
   <link id="menus-responsive-style" rel="stylesheet" href="menus-responsive.css?v=2ab671dad703cb0c37df">
   <link id="saltos-style" rel="stylesheet" href="saltos.css?v=f3cb07a835c79f72457b">
-  <script defer src="bootstrap.js?v=v26-3281296ee20ac47b"></script>
+  <script defer src="bootstrap.js?v=v26-91c8f8a7d0fa44de"></script>
 </head>
 <body>
   <main id="game-shell" aria-label="Aventura en la escuela Los Insurgentes">
@@ -191,7 +192,7 @@
           <p><b>+10</b> por cada meta nueva. En la maquinita, consigue 1, 3, 5 y 10 sumas en una partida. En el teatro, alcanza 50 %, 75 % y 90 % de precisión.</p>
           </div>
           <p><b>+20</b> por cada ronda de trompo que ganes o cada gol del patio si fuiste la última persona en patear el balón.</p>
-          <p>El cartel suma puntos del juego. Las calificaciones se llevan por separado.</p></details><p>Habla con Romina en la explanada para jugar escondidas. Busca a Oliver frente a los salones para retarlo al trompo.</p><p>En el teatro, a la izquierda de la explanada, puedes ensayar una canción con el maestro Ángel. Acércate a las escaleras y pulsa Enter o A.</p><p class="fine-print">Flechas para moverte; Enter es A. Mantén espacio (B) para correr. E abre o cierra la pausa y el mapa. En teléfono: cruceta y A.</p><div class="keyboard-options"><button id="map-run" class="uniform-button" type="button" aria-pressed="false">Paso: caminar</button><button id="map-sound" class="uniform-button" type="button" aria-pressed="true">♫ Sonido activado</button></div><p class="controller-help">Xbox 360: joystick o cruceta para caminar; A para actuar; B para correr o cerrar; X / START para abrir el mapa; Y para sonido. En los retos, elige con la cruceta y confirma con A.</p><a class="download-link" href="https://github.com/User58381/los-insurgentes/archive/refs/heads/main.zip">Descargar los archivos del juego</a></div>
+          <p>El cartel suma puntos del juego. Las calificaciones se llevan por separado.</p></details><p>Entra a Dirección y gira a la izquierda en la sala de juntas para visitar la oficina. En el patio, toca el cuadro de honor junto a la cooperativa para ver los retratos de 3.º A y 6.º B.</p><p>Habla con Romina en la explanada para jugar escondidas. Busca a Oliver frente a los salones para retarlo al trompo.</p><p>En el teatro, a la izquierda de la explanada, puedes ensayar una canción con el maestro Ángel. Acércate a las escaleras y pulsa Enter o A.</p><p class="fine-print">Flechas para moverte; Enter es A. Mantén espacio (B) para correr. E abre o cierra la pausa y el mapa. En teléfono: cruceta y A.</p><div class="keyboard-options"><button id="map-run" class="uniform-button" type="button" aria-pressed="false">Paso: caminar</button><button id="map-sound" class="uniform-button" type="button" aria-pressed="true">♫ Sonido activado</button></div><p class="controller-help">Xbox 360: joystick o cruceta para caminar; A para actuar; B para correr o cerrar; X / START para abrir el mapa; Y para sonido. En los retos, elige con la cruceta y confirma con A.</p><a class="download-link" href="https://github.com/User58381/los-insurgentes/archive/refs/heads/main.zip">Descargar los archivos del juego</a></div>
         <section class="adventure-tools"><h3>Juega con tus compañeros</h3><p>Encuéntralos en la escuela o elige un reto aquí. Habla con Criss para desbloquear su misión.</p><div id="challenge-list" class="challenge-list"></div><button id="map-character" class="uniform-button" type="button">Cambiar personaje</button></section>
         <section class="adventure-tools"><h3>Misiones de los maestros</h3><p>Habla con cada docente para aprender con su comisión. El dibujo se juega dentro del salón con el maestro Ángel.</p><div id="teacher-mission-list" class="challenge-list"></div></section>
         <section class="adventure-tools" id="personal-saves"><h3>Tu partida</h3><div class="cloud-save"><p id="cloud-status" role="status" aria-live="polite">Entra con tu ID para recuperar tu partida.</p><button id="cloud-save-now" class="uniform-button" type="button" disabled>Guardar en la nube ahora</button></div><p id="adventure-save-status" role="status">Se guarda automáticamente en este navegador.</p><div class="backup-buttons"><button id="adventure-export" class="uniform-button" type="button">Guardar copia completa</button><button id="adventure-import" class="uniform-button" type="button">Restaurar copia</button></div><input id="adventure-import-file" type="file" accept=".json,application/json" hidden><p class="fine-print">Al entrar con tu ID recuperas estrellas, retos, récords y el último lugar guardado. Antes de cambiar de equipo, espera a que aparezca «Partida guardada en la nube». También puedes descargar una copia personal.</p><p id="update-status" class="fine-print" role="status">Las actualizaciones conservan tu partida.</p></section>

@@ -1,6 +1,8 @@
 (function () {
   'use strict';
   const G=window.SchoolGame;
+  const Dir=window.SchoolDireccion;
+  let normalScale=1;
   // The existing character definitions own the labels. The renderer only
   // needs the short display label of the character hosting each activity.
   const guideName=id=>G.STUDENTS.find(actor=>actor.id===id)?.name||'Compañero';
@@ -73,7 +75,7 @@
     // Aim for 485 map units vertically on phones and 760 across on desktops.
     // Keep room to navigate on short displays, even in landscape.
     const preferred=Math.max(1.38,width/760,height/485);
-    scale=Math.max(width/G.WORLD.outside.width,height/G.WORLD.classroom.height,
+    normalScale=scale=Math.max(width/G.WORLD.outside.width,height/G.WORLD.classroom.height,
       Math.min(preferred,width/235,height/260));
 
     // A phone can report a 980px-wide layout viewport in desktop mode.
@@ -89,6 +91,11 @@
     snapCamera();
   }
   function cameraTarget() {
+    if (Dir.has(state.scene)) {
+      scale=Dir.scale(width,height,headerHeight,normalScale);
+      return Dir.camera(state.player,width,height,headerHeight,scale);
+    }
+    scale=normalScale;
     const world=G.WORLD[state.scene];
     const halfW=width/scale/2,halfH=height/scale/2;
     const x=state.player.x,y=state.player.y-Math.min(54,halfH*.30);
@@ -141,7 +148,7 @@
     $('toast').textContent=message;$('toast').classList.add('visible');
     clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('visible'),4200);
   }
-  function settingsOpen(){return !!(window.GuestPass?.isOpen()||window.SchoolWeather?.isOpen()||window.SchoolControls?.isOpen()||window.SchoolSala?.isOpen?.());}
+  function settingsOpen(){return !!(window.SchoolHonor?.isOpen()||window.GuestPass?.isOpen()||window.SchoolWeather?.isOpen()||window.SchoolControls?.isOpen()||window.SchoolSala?.isOpen?.());}
   function settingsVisibility(){clearInput();enableWorldControls(!settingsOpen()&&!mapOpen&&!schoolEditorOpen&&state.phase==='play');syncMusic();}
   function uniformDescription(){
     if(window.SchoolWeather?.isWinter?.())return 'Invierno · Chamarra y pantalón del conjunto escolar: rojo para niñas y azul marino para niños, polo roja y tenis blancos.';
@@ -157,6 +164,7 @@
     for(const id of ['world','hud','touch-controls'])$(id).inert=!enabled;
   }
   function flashTransition() {
+    clearTimeout(toastTimer);$('toast').classList.remove('visible');
     clearInput();snapCamera();$('fade').classList.add('flash');
     setTimeout(()=>$('fade').classList.remove('flash'),150);
   }
@@ -190,13 +198,19 @@
       $('start-button').textContent=state.started?'CONTINUAR AVENTURA':'PULSA ENTER / START PARA JUGAR';
       $('load-status').textContent=state.started?'Tu partida está lista.':'Tu escuela. Tu gran aventura.';
     }
+    $('adventure-save-status').hidden=!!studentProfile?.temporary;
     $('adventure-save-status').textContent=progressStore?.status()||'';
     $('adventure-save-status').classList.remove('save-error');
   }
   function loadStudentProfile(profileKey,student){
     if(!profileKey)throw new Error('Falta el perfil de alumno.');
     // One guest pass can be shared. Never restore or write another person's adventure.
-    const nextStore=student?.role==='guest'?null:Save.createStore(G,C,progressStorage,profileKey);
+    // In a shared cabinet the teacher's local copy only lives for this turn.
+    const memory=new Map();
+    const storage=student?.temporary ? {
+      getItem:key=>memory.get(key)??null, setItem:(key,value)=>memory.set(key,value), removeItem:key=>memory.delete(key)
+    } : progressStorage;
+    const nextStore=student?.role==='guest'?null:Save.createStore(G,C,storage,profileKey);
     if(progressStore)saveProgress();
     progressStore=nextStore;
     studentProfile=student;
@@ -469,6 +483,7 @@
     if(state.phase==='uniform')return closeUniformGuide();
     if(mapOpen)return null;
     if(state.quiz){if(state.quiz.correct)nextQuestion();return null;}
+    if(G.nearby(state)?.id==='honor'){window.SchoolHonor.open();return;}
     const sharedKick=window.SchoolSala?.identity?.() ? dir=>window.SchoolWorld?.kick(dir) : null;
     const action=G.interact(state,sharedKick);drainEvents();syncUI();saveProgress();return action;
   }
@@ -631,7 +646,7 @@
     const points=$('points'), score=Number.isFinite(livePoints)?livePoints:state.points;
     setText('points',score+(Number.isFinite(livePoints)?' puntos del juego':' puntos'));
     if(points.dataset.compact!==score+' pts')points.dataset.compact=score+' pts';
-    setText('location-tag',state.scene==='classroom6b'?'Salón 6.º B · Maestro '+guides.sixth:state.scene==='classroom'?G.STATIONS.classroom.name:p.y>1150?'Entrada · Los Insurgentes':p.y<520?'Cancha de fútbol':Math.hypot(p.x-G.SCOREBOARD.x,p.y-G.SCOREBOARD.y)<65?'Marcador · Explanada':p.y>960?'Fuente y mural':'Patio de la escuela');
+    setText('location-tag',Dir.has(state.scene)?Dir.names[state.scene]:state.scene==='classroom6b'?'Salón 6.º B · Maestro '+guides.sixth:state.scene==='classroom'?G.STATIONS.classroom.name:p.y>1150?'Entrada · Los Insurgentes':p.y<520?'Cancha de fútbol':Math.hypot(p.x-G.SCOREBOARD.x,p.y-G.SCOREBOARD.y)<65?'Marcador · Explanada':p.y>960?'Fuente y mural':'Patio de la escuela');
     const playing=state.phase==='play'&&!state.quiz&&!mapOpen&&!schoolEditorOpen;
     const target=playing?G.nearby(state):null;
     setHidden($('interaction'),!target);
@@ -828,6 +843,7 @@
     ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
     ctx.font='bold 14px Trebuchet MS';
     for(const label of G.MAP_LABELS){
+      if(label===G.MAP_LABELS[17])continue;
       const labelY=label.y===938&&Math.abs(label.x-G.SCOREBOARD.x)<103?label.y-41:label.y;
       let layout=mapLayout.get(label);
       if(!layout||layout.text!==label.text){
@@ -864,9 +880,12 @@
     placeInvitation('criss-invitation',G.TEACHERS.find(t=>t.id==='criss').positions.outside,61);
     ctx.save();ctx.translate(width/2,height/2);ctx.scale(scale,scale);ctx.translate(-camera.x,-camera.y);
     ctx.imageSmoothingEnabled=false;
-    ctx.drawImage(state.scene==='outside'?images.map:images.room,0,0,world.width,world.height);
+    if (Dir.has(state.scene)) Dir.paint(ctx,state,time,media.matches);
+    else ctx.drawImage(state.scene==='outside'?images.map:images.room,0,0,world.width,world.height);
     if(state.scene==='outside'){
       drawMapLabels(view);
+      window.SchoolHonor.draw(ctx,view);
+      if(onScreen(view,Dir.door.x,Dir.door.y,48,90,0))Dir.entry(ctx,time,media.matches);
       if(onScreen(view,G.SCOREBOARD.x,G.SCOREBOARD.y-37,106,95,5))drawScoreboard(G.SCOREBOARD.x,G.SCOREBOARD.y-37);
       for(const actor of G.challengeActors(state)){
         if(!onScreen(view,actor.x,actor.y,32,82,8))continue;
@@ -905,7 +924,7 @@
       ctx.save();ctx.textAlign='center';ctx.font='bold 19px Trebuchet MS';
       ctx.fillStyle='#173e42';ctx.fillRect(465,174,303,26);ctx.fillStyle='#fff2ca';
       ctx.fillText('6.º B · Maestro '+guides.sixth,616,194);ctx.restore();
-    }else{
+    }else if(state.scene==='classroom'){
       marker(view,640,166,'Lectura',state.completed.classroom,time);
       ctx.save();ctx.font='bold 17px Trebuchet MS';ctx.fillStyle='#28554d';ctx.textAlign='center';ctx.fillText(classroomLabel()+' · El cuaderno de '+guides.reading,640,85);ctx.restore();
     }
@@ -918,13 +937,15 @@
     // Keep name placement independent of sprite clipping, including names
     // moved above a player near an edge. Sort only visible bodies by depth.
     const actors=[];
+    window.PatioDetalles.collect(actors,state.scene,view);
     for(const student of classmates)if(onScreen(view,student.x,student.y,35,58,12))actors.push({student,y:student.y});
     for(const teacher of teachers)if(onScreen(view,teacher.x,teacher.y,50,75,12))actors.push({teacher,y:teacher.y});
     if(state.scene==='classroom'&&onScreen(view,G.ARCADE.x,G.ARCADE.y,40,G.ARCADE.height+3,9))actors.push({arcade:true,y:G.ARCADE.y});
     actors.push({player:true,y:state.player.y});
     actors.sort((a,b)=>a.y-b.y);
-    for(const actor of actors){if(actor.student)drawClassmate(actor.student);else if(actor.teacher)drawTeacher(actor.teacher);else if(actor.arcade)drawArcade();else drawPlayer();}
+    for(const actor of actors){if(actor.detalle)window.PatioDetalles.draw(ctx,actor,time,media.matches);else if(actor.student)drawClassmate(actor.student);else if(actor.teacher)drawTeacher(actor.teacher);else if(actor.arcade)drawArcade();else drawPlayer();}
     const onlineNames=state.phase==='play'?window.SchoolSala?.draw?.(ctx,state.scene,time,media.matches,drawStudentSprite,view):undefined;
+    if(Dir.has(state.scene))Dir.foreground(ctx,state);
     drawActorNames(classmates,teachers,onlineNames);
     keepPlayerVisible(onlineNames?.[0]);
     if(state.scene==='outside')window.RominaHideSeek.draw(ctx,time);
@@ -1050,6 +1071,7 @@
       window.SchoolSala.pad(x,y,edge(0),edge(1)||edge(9),timestamp,controllerMenu);
       gamepadButtons=pressed.slice();return {x:0,y:0,run:false};
     }
+    if(window.SchoolHonor?.isOpen()){window.SchoolHonor.pad({x,y,confirm:edge(0),back:edge(1),pause:edge(9),timestamp});gamepadButtons=pressed.slice();return {x:0,y:0,run:false};}
     if(window.SchoolWeather?.isOpen()){window.SchoolWeather.pad({x,y,confirm:edge(0),back:edge(1),pause:edge(9),timestamp});gamepadButtons=pressed.slice();return {x:0,y:0,run:false};}
     if(window.SchoolControls?.isOpen()){window.SchoolControls.pad({x,y,confirm:edge(0),back:edge(1)||edge(9),timestamp});gamepadButtons=pressed.slice();return {x:0,y:0,run:false};}
     if(schoolEditorOpen){
@@ -1273,6 +1295,7 @@
   window.addEventListener('keydown',event=>{
     if(event.defaultPrevented||event.altKey||event.ctrlKey||event.metaKey)return;
     if(window.GuestPass?.isOpen() || window.SchoolSala?.isOpen?.())return;
+    if(window.SchoolHonor?.isOpen()){if(window.SchoolHonor.key(event))event.preventDefault();return;}
     if(window.SchoolWeather?.isOpen()){if(window.SchoolWeather.key(event))event.preventDefault();return;}
     if(window.SchoolControls?.isOpen())return;
     if(window.RominaHideSeek.isOpen()&&window.RominaHideSeek.key(event)){event.preventDefault();return;}
@@ -1463,7 +1486,7 @@
     },
     onLeft(pagehide){
       // Finish activity-specific cleanup while the outgoing profile still owns its record store.
-      for(const module of [window.RominaHideSeek,window.CharacterSelect,window.MissionActivities,window.PlaygroundGames,window.TheaterRehearsal,window.PacmanArcade,window.SaltosArcade,window.SchoolEditor,window.SchoolControls,window.SchoolWeather]){
+      for(const module of [window.RominaHideSeek,window.CharacterSelect,window.MissionActivities,window.PlaygroundGames,window.TheaterRehearsal,window.PacmanArcade,window.SaltosArcade,window.SchoolEditor,window.SchoolControls,window.SchoolWeather,window.SchoolHonor]){
         if(module?.isOpen?.())module.close?.();
       }
       for(const popup of [welcomeDialog,trompoDialog,quizDialog,victoryDialog,uniformDialog,crissDialog,mapDialog]){
@@ -1478,6 +1501,7 @@
     },
     notify:showToast
   });
+  window.SchoolHonor.init({onModalChange:settingsVisibility,canOpen:()=>loaded&&state.phase==='play'&&state.scene==='outside'&&!state.quiz&&!mapOpen&&!schoolEditorOpen&&!settingsOpen()&&!document.querySelector('dialog[open]')});
   window.SchoolWeather?.init({onModalChange:settingsVisibility});
   if(window.ResizeObserver){
     // Browser chrome can change 100dvh without a window resize.

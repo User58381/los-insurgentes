@@ -32,7 +32,7 @@
   }
   function hint(){
     $('titulo').textContent='Escanea tu ID';
-    $('guia').textContent='Acerca tu tarjeta QR al lector.';
+    $('guia').textContent='Acerca tu QR de alumno o maestro al lector.';
     $('pie').textContent='Continúa la misma partida que juegas en casa.';
   }
   function idle(message=''){
@@ -106,6 +106,7 @@
     ++attempt;
     clearInterval(timer);clearTimeout(durationTimer);
     scannerUntil=0;
+    cancelD();
     scanner.limpiar();
     show('cerrando','Cerrando sesión…');
     $('titulo').textContent='Fin del turno';
@@ -222,17 +223,47 @@
     error(){if(state()==='listo'){status('Lectura incompleta. Escanea de nuevo.',true);beep([293,220]);}}
   });
   function consume(e){e.preventDefault();e.stopImmediatePropagation();}
+  // A teacher scan starts with D, also the right-hand movement key. Hold
+  // that first key briefly so a scan cannot nudge another player's avatar.
+  let pendingD=null;
+  function cancelD(){
+    if(pendingD)clearTimeout(pendingD.timer);
+    pendingD=null;
+  }
+  function waitForPrefix(e){
+    cancelD();
+    const w=frame.contentWindow, target=e.target;
+    const press=pendingD={released:false};
+    const replay=type=>target.dispatchEvent(new w.KeyboardEvent(type,{
+      key:e.key,code:e.code,bubbles:true,cancelable:true,shiftKey:e.shiftKey
+    }));
+    press.timer=setTimeout(()=>{
+      pendingD=null;
+      if(state()!=='jugando'||document.hidden||!target.isConnected)return;
+      replay('keydown');
+      if(press.released)w.requestAnimationFrame(()=>replay('keyup'));
+    },55);
+  }
+  function onKeyUp(e){
+    if(pendingD && /^[Dd]$/.test(e.key))pendingD.released=true;
+  }
   function onKey(e){
-    if(pass?.isOpen()){guestActivity();return;}
     const key=e.key, end=key==='Enter'||key==='Tab'||e.code==='NumpadEnter';
     if(e.altKey || e.metaKey || e.ctrlKey || key==='F11')return;
-    if(state()==='jugando'){
-      if(remaining()<=0){consume(e);finish();return;}
-      // Stray cards must not select quiz answers or press E / Enter in game.
-      if(key==='I'||key==='i')scannerUntil=performance.now()+1400;
+    const visitor=pass?.isOpen(), playing=state()==='jugando';
+    if(visitor || playing){
+      if(playing && remaining()<=0){consume(e);finish();return;}
+      // D can be a hex digit in a guest pass. O never is.
+      if((playing && /^[Ii]$/.test(key)) || /^[Oo]$/.test(key)){
+        cancelD();
+        scannerUntil=performance.now()+1400;
+      }
       if(performance.now()<scannerUntil && (key.length===1 || end)){
         consume(e);scannerUntil=end?0:performance.now()+1050;
+      }else if(playing && e.isTrusted && !e.repeat && /^[Dd]$/.test(key)){
+        consume(e);waitForPrefix(e);
       }
+      if(visitor)guestActivity();
       return;
     }
     if(state()!=='listo'){
@@ -246,16 +277,23 @@
     if(end){consume(e);scanner.terminar();return;}
     if(key==='Backspace'){consume(e);scanner.borrar();return;}
     if(key.length!==1)return;
-    if(!readLength && key.toUpperCase()!=='I')return;
+    const start=/^[IiDd]$/.test(key);
+    if(!readLength && !start)return;
     consume(e);
-    if(key.toUpperCase()==='I'){unlock();fullscreen();}
+    if(!readLength && start){unlock();fullscreen();}
     scanner.escribir(key);
   }
   function paste(e){
-    if(pass?.isOpen() || state()!=='listo')return;
-    consume(e);unlock();scanner.escribir(e.clipboardData?.getData('text/plain')||'');
+    const text=e.clipboardData?.getData('text/plain')||'';
+    if(pass?.isOpen() || state()!=='listo'){
+      if(/DOC/i.test(text))consume(e);
+      return;
+    }
+    consume(e);unlock();scanner.escribir(text);
   }
   window.addEventListener('keydown',onKey,true);
+  window.addEventListener('keyup',onKeyUp,true);
+  window.addEventListener('blur',cancelD);
   window.addEventListener('paste',paste,true);
   window.addEventListener('focus',tick);
   window.addEventListener('online',()=>{if(state()==='listo'&&!readLength)status(readyText);});
@@ -302,6 +340,8 @@
     pass?.close();
     w.addEventListener('maquinita-fin',onClosed);
     w.addEventListener('keydown',onKey,true);
+    w.addEventListener('keyup',onKeyUp,true);
+    w.addEventListener('blur',cancelD);
     w.addEventListener('paste',paste,true);
     w.addEventListener('pagehide',()=>{
       game=null;

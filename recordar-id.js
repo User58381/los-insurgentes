@@ -9,7 +9,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  const valid = id => typeof id === 'string' && /^ID[0-9A-F]{8}$/.test(id);
+  const valid = id => typeof id === 'string' && /^(?:ID[0-9A-F]{8}|IX[0-9A-F]{24})$/.test(id);
   async function seal(crypto, scope, input) {
     const id = input.trim().toUpperCase();
     if (!valid(id)) throw Error('ID no compatible');

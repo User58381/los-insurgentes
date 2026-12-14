@@ -1,0 +1,80 @@
+/* Integración de la sala y del patio con la API del juego. */
+(function (root, install) {
+  'use strict';
+  if (typeof module === 'object' && module.exports) module.exports = install;
+  else install(root.SchoolGame, root.SchoolDireccion);
+})(globalThis, function install(game, rooms) {
+  'use strict';
+  if (game.WORLD.juntas) return game;
+  const base = {...game};
+  Object.assign(game.WORLD, {juntas:game.WORLD.classroom, direccion:game.WORLD.classroom});
+  game.OUTSIDE_RECTS.push([110,156,78,35], [1017,154,85,36]);
+  game.ROOM_RECTS.push([386,206,40,24]);
+
+  // Se reutilizan los personajes del patio, incluso si después cambia su grupo.
+  for (const actor of game.TEACHERS) {
+    if (actor.group === 'Director') actor.positions.direccion = rooms.staff.director;
+    if (actor.group === 'Administrativo · Dirección') actor.positions.juntas = rooms.staff.recepcion;
+  }
+  game.roomEntrance = scene => rooms.has(scene) ? rooms.door : base.roomEntrance(scene);
+  game.classmatesInScene = (state, sixth, time) =>
+    rooms.has(state.scene) ? [] : base.classmatesInScene(state, sixth, time);
+  game.canStand = (scene, x, y, radius) => rooms.has(scene)
+    ? Number.isFinite(x) && Number.isFinite(y) && rooms.canStand(scene,x,y,radius)
+    : base.canStand(scene,x,y,radius);
+
+  // El motor base mueve al jugador y al balón en el patio. Aquí solo se simula
+  // al visitante de los interiores, con los mismos pasos de hasta cuatro píxeles.
+  game.move = function (state, x, y, dt, run) {
+    if (!rooms.has(state.scene)) return base.move(state,x,y,dt,run);
+    if (state.phase !== 'play' || state.quiz) return;
+    const p = state.player;
+    const dx = Math.max(-1,Math.min(1,x)), dy = Math.max(-1,Math.min(1,y));
+    const length = Math.hypot(dx,dy);
+    if (length <= .08) { p.walking=false; return; }
+    p.facing = Math.abs(dx)>Math.abs(dy) ? (dx<0?'left':'right') : (dy<0?'up':'down');
+    const distance = (run?255:165)*Math.max(0,Math.min(.05,dt));
+    const steps = Math.max(1,Math.ceil(distance/4));
+    const step = distance/steps/Math.max(1,length);
+    const ox=p.x, oy=p.y;
+    for (let i=0;i<steps;i++) {
+      if (rooms.canStand(state.scene,p.x+dx*step,p.y)) p.x+=dx*step;
+      if (rooms.canStand(state.scene,p.x,p.y+dy*step)) p.y+=dy*step;
+    }
+    const travelled = Math.hypot(p.x-ox,p.y-oy);
+    p.walking = travelled>.0001;
+    p.time += travelled/165;
+  };
+  game.tick = function (state, dt, input={}) {
+    if (!rooms.has(state.scene) || state.phase === 'trompo') return base.tick(state,dt,input);
+    game.move(state,input.x||0,input.y||0,dt,input.run);
+  };
+
+  const doorPriority = new Set(['gate','leave','emilio-door','scoreboard']);
+  game.nearby = function (state) {
+    if (rooms.has(state.scene)) return rooms.nearby(state);
+    const target = base.nearby(state);
+    if (state.scene !== 'outside' || doorPriority.has(target?.id)) return target;
+    if (rooms.byDoor(state.player,game.CLASSROOM_DOOR,game.EMILIO_DOOR)) return rooms.door;
+    const honor = globalThis.SchoolHonor;
+    if ((!target || target.id.startsWith('teacher-') || target.id==='director' || target.id==='bicentenario')
+        && honor?.near(state.player)) return honor.target;
+    return target;
+  };
+  game.interact = function (state, kick) {
+    if (state.phase !== 'play' || state.quiz) return base.interact(state,kick);
+    const target = game.nearby(state);
+    if (target?.id.startsWith('dir-')) {
+      rooms.interact(state,target);
+      return target.id;
+    }
+    if (rooms.has(state.scene) || target?.id === 'honor') return null;
+    return base.interact(state,kick);
+  };
+  game.objective = state => state.phase==='play' && rooms.has(state.scene)
+    ? rooms.objective(state) : base.objective(state);
+  game.snapshot = state => ({
+    ...base.snapshot(state), objective:game.objective(state), nearby:game.nearby(state)?.label || null
+  });
+  return game;
+});

@@ -23,7 +23,7 @@ for path in sorted(ROOT.rglob('*')):
     if not path.is_file() or relative.startswith(('.', 'tests/', 'tools/')):continue
     if '/' in relative and not relative.startswith('assets/'):continue
     if relative in ('index.html','maquinita.html','version.json','preparar_version.py'):continue
-    if path.suffix.lower() not in ('.js','.css','.png','.jpg','.webp','.svg','.mp3','.ogg','.wav','.m4a','.html'):continue
+    if path.suffix.lower() not in ('.js','.css','.png','.jpg','.webp','.svg','.mp3','.ogg','.wav','.m4a','.html','.bin'):continue
     assets[relative]=hashlib.sha256(path.read_bytes()).hexdigest()[:20]
 cabinet=ROOT/'maquinita.html'
 cabinet_html=re.sub(r'(?:pase-invitado\.(?:js|css)|maquinita\.css|maquinita\.js|lector-maquinita\.js|assets/escuela-intro\.png)\?v=[A-Za-z0-9._-]+',

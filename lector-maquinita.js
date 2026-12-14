@@ -5,18 +5,19 @@
   else root.LectorMaquinita = build();
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
-  const COMPLETO = /^(?:ID|INV-)[0-9A-F]{8}$/;
-  const FRAGMENTO = /^(?:I|IN|INV|(?:ID|INV-)[0-9A-F]{0,7})$/;
-  const largo = texto => texto.startsWith('INV-') ? 12 : 10;
+  const COMPLETO = /^(?:(?:ID|INV-)[0-9A-F]{8}|(?:DOC|IX)[0-9A-F]{24})$/;
+  const FRAGMENTO = /^(?:I|IN|INV|(?:ID|INV-)[0-9A-F]{0,7}|D|DO|(?:DOC|IX)[0-9A-F]{0,23})$/;
+  const largo = texto => texto.startsWith('D') ? 27 : texto.startsWith('IX') ? 26 : texto.startsWith('INV-') ? 12 : 10;
   const REPOSO = 250, SIN_ENTER = 900, INACTIVIDAD = 4000;
 
   function crear({leer, parcial = () => {}, error = () => {}}) {
-    let texto = '', terminado = false, pendiente;
+    let texto = '', terminado = false, ultimaD = false, pendiente;
 
     function limpiar() {
       clearTimeout(pendiente);
       texto = '';
       terminado = false;
+      ultimaD = false;
       parcial(0);
     }
 
@@ -45,9 +46,16 @@
     function escribir(entrada) {
       if (typeof entrada !== 'string' || !entrada) return;
       for (const tecla of entrada) {
-        if (tecla === 'I' || tecla === 'i') {
+        const letra = /^[a-finovx]$/.test(tecla) ? tecla.toUpperCase() : tecla;
+        // La D también es un dígito hexadecimal. Reiniciar solo al detectar DO.
+        const docente = ultimaD && letra === 'O';
+        ultimaD = letra === 'D';
+        if (docente) {
+          texto = 'DO';
+          terminado = false;
+        } else if (letra === 'I' || (!texto && letra === 'D')) {
           // Una nueva I siempre inicia la última tarjeta, incluso al pegar varias.
-          texto = 'I';
+          texto = letra;
           terminado = false;
         } else if (!texto) {
           continue; // Los botones de la maquinita también emiten 1 y 5.
@@ -56,7 +64,7 @@
         } else if (texto.length <= largo(texto)) {
           // Conservar un carácter de exceso para rechazar la lectura. Un código
           // mal formado o demasiado largo no debe convertirse en otro válido.
-          texto += /^[a-fnv]$/.test(tecla) ? tecla.toUpperCase() : tecla;
+          texto += letra;
         }
       }
       if (texto) {
@@ -69,6 +77,7 @@
       if (!texto) return;
       if (texto.length > largo(texto)) return limpiar();
       texto = texto.slice(0, -1);
+      ultimaD = texto.endsWith('D');
       terminado = false;
       programar();
       parcial(texto.length);

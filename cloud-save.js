@@ -67,19 +67,20 @@
       if(button)button.disabled=!active || state==='busy' || state==='ok' || state==='locked';
     }
     function meta(s,dirty){
+      if(!s.metaKey)return; // Shared teacher turn, no local copy to track.
       const value=JSON.stringify({rev:s.rev,dirty});
       if(value===s.lastMeta)return;
       try {root.localStorage.setItem(s.metaKey,value);s.lastMeta=value;}catch{/* Private browsing. */}
     }
-    function begin(key,cloud,points){
+    function begin(key,cloud,points,temporary=false){
       active=null;
       if(!cloud || !Number.isSafeInteger(cloud.rev) || !Number.isSafeInteger(cloud.seq) ||
           cloud.rev<0 || cloud.seq<0 || (cloud.data && cloud.data.v!==1)){
         status('Nube no disponible. Conserva una copia de tu partida.','locked');return;
       }
-      const metaKey='insurgentes-profile:'+key+':cloud-v1';
+      const metaKey=temporary?null:'insurgentes-profile:'+key+':cloud-v1';
       let previous={};
-      try {previous=parse(root.localStorage.getItem(metaKey));}catch{/* Optional. */}
+      if(metaKey)try {previous=parse(root.localStorage.getItem(metaKey));}catch{/* Optional. */}
       active={key,metaKey,previous,rev:cloud.rev,seq:cloud.seq,remote:cloud.data,points,
         current:null,records:{},confirmed:'',latest:'',packet:null,ackSeq:cloud.seq,
         due:Infinity,retryAt:0,blocked:false};

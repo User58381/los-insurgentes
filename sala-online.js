@@ -6,7 +6,7 @@
   const cabinet = window.frameElement?.dataset?.maquinita === 'escolar';
   const groups = {'3A': '3.º A', '6B': '6.º B', G: 'Invitado'};
   const groupLabel = (name, group) => group === 'G' ? name : name + ' · ' + groups[group];
-  const rooms = {outside: 'Patio', classroom: 'Salón de 3.º A', classroom6b: 'Salón de 6.º B'};
+  const rooms = {outside: 'Patio', classroom: 'Salón de 3.º A', classroom6b: 'Salón de 6.º B', juntas: 'Sala de juntas', direccion: 'Dirección'};
   const directions = ['down', 'left', 'right', 'up'];
   const pollMs = 900;
   let channel = null, nextSocket = 0, classmates = [], present = new Set();
@@ -171,16 +171,19 @@
        (profile.group === '6B' && profile.characterId === 'emilio'));
   }
   function isTeacher() { return teacherProfile(session); }
+  // In the shared cabinet the staff role selects the correct sprite and
+  // keeps teaching sessions out of the ranking. It never enables editing.
+  function canEditSchool() { return !cabinet && isTeacher(); }
   function isGuest() { return session?.role === 'guest' && session.group === 'G'; }
   function showEditorAccess() {
     const tools=document.getElementById('teacher-tools'), button=document.getElementById('teacher-edit');
-    const allowed=isTeacher();
+    const allowed=canEditSchool();
     if(tools)tools.hidden=!allowed;
     if(button)button.disabled=!allowed;
   }
   async function verifyEditor() {
     const owner=session;
-    if(!isTeacher())return false;
+    if(!canEditSchool())return false;
     try {
       const check=await post({action:'editor',token:owner.token});
       return owner===session && check.ok===true && teacherProfile(check) &&
@@ -633,14 +636,18 @@
       const data = await post(request);
       if (attempt !== joinAttempt) { release(data.token); return; }
       const guest = data.role === 'guest' && data.group === 'G';
+      const teacher = teacherProfile(data);
+      const cabinetCard = source === 'cabinet';
       if ((guest !== (data.group === 'G')) || (!restoring && guest !== (source === 'guest')) ||
+          (data.role === 'teacher' && !teacher) ||
+          (cabinetCard && teacher !== request.studentId.startsWith('DOC')) ||
           !data.token || !data.playerId || !/^[a-f0-9]{64}$/i.test(data.profileKey) || !Object.hasOwn(groups, data.group)) {
         release(data.token); throw new Error();
       }
       setClassmates(guest ? [] : data.classmates);
       session = {token:data.token, playerId:data.playerId, name:displayName(data), group:data.group,
         characterId:data.characterId, live:data.transport==='ws', repeatScores:data.scoring===2,
-        role:guest?'guest':teacherProfile(data)?'teacher':'student'};
+        role:guest?'guest':teacher?'teacher':'student'};
       showEditorAccess();
       applyOnline(data.online, false);
       ui.id.value = '';
@@ -648,11 +655,12 @@
       applyScore(data);
       lastResponse = Date.now();
       if (dialog.open) dialog.close();
-      if (!guest) window.SchoolCloud?.begin(data.profileKey,data.cloud,personal);
+      const temporary = cabinet && teacher;
+      if (!guest) window.SchoolCloud?.begin(data.profileKey,data.cloud,personal,temporary);
       window.dispatchEvent(new CustomEvent('sala-joined', {detail: {profileKey: data.profileKey, group: data.group, role:session.role, personalPoints: personal}}));
       hooks.onJoined(data.profileKey, restoring, {
         displayName: session.name, group: session.group, groupLabel: groups[session.group],
-        characterId: data.characterId, avatar: data.avatar, ...(guest?{role:'guest'}:isTeacher()?{role: 'teacher'}:{})
+        characterId: data.characterId, avatar: data.avatar, ...(guest?{role:'guest'}:teacher?{role:'teacher',temporary}:{})
       });
       if (data.world) window.SchoolWorld?.receive?.(data.world, session.playerId, sent);
       if(!guest && !isTeacher() && (source==='remember' || source==='manual')) {
@@ -1009,11 +1017,10 @@
     return '';
   }
   async function enterCabinet(id){
-    if(!/^ID[0-9A-F]{8}$/.test(id) || !ui || !endpoint() || joining || session ||
+    if(typeof id!=='string' || !/^(?:ID[0-9A-F]{8}|(?:DOC|IX)[0-9A-F]{24})$/.test(id) || !ui || !endpoint() || joining || session ||
         document.getElementById('start-button').disabled)return 'El lector aún no está listo.';
     await enter({action:'join',studentId:id},'cabinet');
     if(!session)return connectionText || 'Vuelve a escanear tu tarjeta.';
-    if(isTeacher()){leaveCabinet();return 'Usa una tarjeta de alumno.';}
     if(document.getElementById('welcome-dialog')?.open)document.getElementById('welcome-continue').click();
     return '';
   }
@@ -1023,12 +1030,20 @@
     if(dialog.open)dialog.close();
     if(session)resetSession('',false,true);
   }
+  async function honorKey(){
+    const owner=session;
+    if(!owner || isGuest())throw new Error('Acceso escolar requerido.');
+    const {key}=await post({action:'honor',token:owner.token});
+    if(owner!==session || !/^[a-f0-9]{64}$/.test(key))throw new Error('Sesión cerrada.');
+    return crypto.subtle.importKey('raw',Uint8Array.from(key.match(/../g),h=>parseInt(h,16)),'AES-GCM',false,['decrypt']);
+  }
   window.SchoolSala = {
+    honorKey,
     repeatScores: () => session?.repeatScores===true,
     ...(cabinet ? {enterCabinet,leaveCabinet} : {}),
     classmates:()=>classmates, classmateName:id=>classmateNames.get(id)||'', activeCharacters:()=>present,
     prepareUpdate, cancelUpdate, isResuming: () => resuming,
-    init, draw, open, refreshSidebar, isTeacher, isGuest, enterGuest, verifyEditor, submitScore, wake: () => schedule(0), authenticated: () => Boolean(session), personalPoints: () => personal, isOpen: () => Boolean(dialog?.open), totals: () => totals, updatedAt: () => updatedAt,
+    init, draw, open, refreshSidebar, isTeacher: canEditSchool, isGuest, enterGuest, verifyEditor, submitScore, wake: () => schedule(0), authenticated: () => Boolean(session), personalPoints: () => personal, isOpen: () => Boolean(dialog?.open), totals: () => totals, updatedAt: () => updatedAt,
     identity: () => session ? groupLabel(online.get(session.playerId)?.label || session.name,session.group) : '',
     pad(x, y, confirm, back, timestamp, menu) {
       if (back) dialog.close();
