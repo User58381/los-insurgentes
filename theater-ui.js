@@ -102,7 +102,8 @@
     const {director,admin}=cast;
     if(director){drawStaff(director,1,836,434,62);caption('Director José Guadalupe',829,450);}
     if(admin)drawStaff(admin,2,121,435,52);
-    cast.seated.forEach((teacher,i)=>drawStaff(teacher,3,222+(i%7)*83,584+Math.floor(i/7)*48,53));
+    const columns=Math.max(7,Math.ceil(cast.seated.length/2));
+    cast.seated.forEach((teacher,i)=>drawStaff(teacher,3,222+(i%columns)*498/(columns-1),584+Math.floor(i/columns)*48,53));
     const hit=state.lastJudgment&&['perfect','good','ok'].includes(state.lastJudgment.kind),age=hit?state.judgeTime-state.lastJudgment.at:2;
     if(hit&&age>=0&&age<.6&&!reducedMotion){
       stageCtx.globalAlpha=1-age/.6;for(let i=0;i<8;i++){stageCtx.fillStyle=R.COLORS[i%4];const x=176+i*87,y=367-Math.sin(i+age*5)*6-age*17;stageCtx.fillRect(x,y,4,4);}stageCtx.globalAlpha=1;

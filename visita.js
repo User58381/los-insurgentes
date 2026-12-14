@@ -44,6 +44,23 @@
     if (actor.group === 'Director') actor.positions.direccion = rooms.staff.director;
     if (actor.group === 'Administrativo · Dirección') actor.positions.juntas = rooms.staff.recepcion;
   }
+  // Personal en la explanada, justo a la derecha de las gradas del teatro.
+  const claudia=game.TEACHERS.find(actor=>actor.id==='claudia');
+  claudia.name='Doña Claudia';
+  claudia.positions.outside={x:426,y:818,facing:'down'};
+  claudia.greeting='¡Qué gusto verte! Entre todos podemos mantener limpia la explanada.';
+  const alex={id:'alex',name:'Alex',group:'Personal de apoyo',style:'boy',
+    assetKey:'staffAlex',assetPath:'assets/personal-apoyo.webp',
+    frames:[[164,26,330,674,165,664],[686,26,294,674,143,664],[1192,26,294,674,150,664],[1676,26,330,674,165,664]],
+    positions:{outside:{x:490,y:818,facing:'down'}},
+    greeting:'¿Ya viste los foquitos de 3.º A? ¡Prenden al ritmo del pino de la explanada!'};
+  game.TEACHERS.push(alex);
+  const greeters=[claudia,alex];
+  const available=(state,actor)=>state.player?.id!==actor.id && !state.activeCharacters?.has(actor.id);
+  game.teachersInScene=state=>{
+    const people=base.teachersInScene(state);
+    return state.scene==='outside'?people.filter(actor=>!actor.greeting||available(state,actor)):people;
+  };
   game.roomEntrance = scene => rooms.has(scene) ? rooms.door : base.roomEntrance(scene);
   game.classmatesInScene = (state, sixth, time) =>
     rooms.has(state.scene) ? [] : base.classmatesInScene(state, sixth, time);
@@ -88,11 +105,27 @@
     if ((!target || target.id.startsWith('teacher-') || target.id==='director' || target.id==='bicentenario'
         || (target.id==='challenge-criss' && state.player.x>=940))
         && honor?.near(state.player)) return honor.target;
+    // Conservar los retos y elegir la persona más cercana al saludar.
+    if(!target || target.id.startsWith('teacher-')){
+      const distance=spot=>Math.hypot(state.player.x-spot.x,state.player.y-spot.y);
+      let closest=target,reach=target?Math.min(44,distance(target)):44;
+      for(const actor of greeters){
+        const spot=actor.positions.outside,d=distance(spot);
+        if(d>=reach || !available(state,actor))continue;
+        reach=d;
+        closest={...spot,id:'greet-'+actor.id,label:'Saludar a '+actor.name,message:actor.name+' · '+actor.greeting};
+      }
+      return closest;
+    }
     return target;
   };
   game.interact = function (state, kick) {
     if (state.phase !== 'play' || state.quiz) return base.interact(state,kick);
     const target = game.nearby(state);
+    if(target?.id.startsWith('greet-')){
+      state.events.push({type:'toast',text:target.message});
+      return target.id;
+    }
     if (target?.id.startsWith('dir-')) {
       rooms.interact(state,target);
       return target.id;

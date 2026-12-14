@@ -172,6 +172,15 @@
        (profile.group === '6B' && profile.characterId === 'emilio'));
   }
   function isTeacher() { return teacherProfile(session); }
+  // Las tarjetas de apoyo anteriores al retrato llegan sin characterId.
+  // Solo la sala autenticada puede asociar ese perfil con el personaje.
+  function characterFor(profile) {
+    if(profile.group!=='P')return profile.characterId;
+    return !isGuest() && profile.role==='staff' ? profile.characterId||'alex' : null;
+  }
+  function staffSprite(profile) {
+    return teacherProfile(profile) || (profile?.role==='staff' && profile.group==='P' && profile.characterId==='alex');
+  }
   // In the shared cabinet the teacher role selects the correct sprite and
   // keeps teaching sessions out of the ranking. It never enables editing.
   function canEditSchool() { return !cabinet && isTeacher(); }
@@ -347,7 +356,7 @@
     const next = new Map();
     for (const item of Array.isArray(list) ? list : []) {
       if (!item || typeof item.playerId !== 'string' || !Object.hasOwn(groups, item.group)) continue;
-      next.set(item.playerId, {playerId: item.playerId, characterId:item.characterId, name: displayName(item), group: item.group,
+      next.set(item.playerId, {playerId: item.playerId, characterId:characterFor(item), name: displayName(item), group: item.group,
         role: teacherProfile(item) ? 'teacher' : item.group==='G' ? 'guest' : item.group==='P' ? 'staff' : 'student',
         room: Object.hasOwn(rooms, item.room) ? item.room : null, joinedAt: item.joinedAt || 0});
     }
@@ -650,7 +659,7 @@
       }
       setClassmates(guest ? [] : data.classmates);
       session = {token:data.token, playerId:data.playerId, name:displayName(data), group:data.group,
-        characterId:data.characterId, live:data.transport==='ws', repeatScores:data.scoring===2,
+        characterId:characterFor(data), live:data.transport==='ws', repeatScores:data.scoring===2,
         role:guest?'guest':teacher?'teacher':staff?'staff':'student'};
       showEditorAccess();
       applyOnline(data.online, false);
@@ -664,7 +673,7 @@
       window.dispatchEvent(new CustomEvent('sala-joined', {detail: {profileKey: data.profileKey, group: data.group, role:session.role, personalPoints: personal}}));
       hooks.onJoined(data.profileKey, restoring, {
         displayName: session.name, group: session.group, groupLabel: groups[session.group],
-        characterId: data.characterId, avatar: data.avatar, ...(guest?{role:'guest'}:teacher?{role:'teacher',temporary}:staff?{role:'staff'}:{})
+        characterId: session.characterId, avatar: data.avatar, ...(guest?{role:'guest'}:teacher?{role:'teacher',temporary}:staff?{role:'staff'}:{})
       });
       if (data.world) window.SchoolWorld?.receive?.(data.world, session.playerId, sent);
       if(!guest && !isTeacher() && (source==='remember' || source==='manual')) {
@@ -846,8 +855,8 @@
       context.stroke();
       if (!self) {
         const person=online.get(peer.playerId);
-        const teacher=teacherProfile(person) && window.SchoolGame?.TEACHERS?.find(t=>t.id===person.characterId);
-        if(teacher)sprite(context, {...teacher,kind:'staff',x,y,facing:peer.dir,time,walking},53);
+        const staff=staffSprite(person) && window.SchoolGame?.TEACHERS?.find(t=>t.id===person.characterId);
+        if(staff)sprite(context, {...staff,kind:'staff',x,y,facing:peer.dir,time,walking},53);
         else sprite(context, {kind: 'student', groupCode: peer.group, style: peer.avatar === 'girl' ? 'girl' : 'boy',
           x, y, facing: peer.dir, time, walking}, 45);
       }
@@ -872,8 +881,12 @@
       let width = Math.min(natural, bounds ? view.right-view.left-8 : Infinity);
       // Keep the local name inside the viewport, even at the corners of the field.
       let center = bounds ? Math.max(view.left+width/2+4, Math.min(view.right-width/2-4, x)) : x;
-      const above = y - (teacherProfile(member) ? 77 : 69);
+      const above = y - (staffSprite(member) ? 77 : 69);
       let labelTop = bounds && above < view.top+3 ? y+11 : above;
+      // Al saludar desde el frente, colocar el nombre bajo los pies para
+      // que se vean el rostro y la gorra de la persona que está saludando.
+      if(bounds && view.greeters?.some(a=>Math.abs(center-a.x)<width/2+16 &&
+          labelTop+19>a.y-53 && labelTop<a.y+3) && y+30<view.bottom) labelTop=y+11;
       // Mantener legible la fachada desde los dos pasillos de Usos múltiples.
       const board = scene==='outside' && window.PatioDetalles?.frontage;
       if (bounds && board && labelTop+19>board.y && labelTop<board.y+board.h+3) {

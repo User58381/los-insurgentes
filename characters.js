@@ -3,6 +3,7 @@
   // Source-pixel joints and shoe bounds: down, left, right, up. Each outfit
   // keeps hands, long hair, dresses and coats outside the moving legs.
   const STAFF_LEGS={
+    alex:[[530,43,165,288],[530,35,139,220],[530,69,154,260],[530,43,165,288]],
     angel:[[429,37,133,229],[429,39,114,190],[425,71,146,221],[425,38,138,239]],
     raul:[[238,46,108,171],[227,31,81,131],[216,27,78,130],[211,37,103,169]],
     claudia:[[230,31,78,125],[222,44,84,125],[214,56,94,133],[210,31,76,122]],
@@ -27,7 +28,7 @@
     [[26,97],[56,109],[25,96],[56,111],[26,97],[45,118],[23,95],[57,116]],
     [[19,85],[41,97],[20,87],[47,104],[18,88],[41,102],[18,86],[42,102]]
   ];
-  function list(game){return [...game.STUDENTS.map(actor=>({...actor,kind:'student',group:game.classroomLabel()})),...game.TEACHERS.map(actor=>({...actor,kind:'staff',style:'girl'}))];}
+  function list(game){return [...game.STUDENTS.map(actor=>({...actor,kind:'student',group:game.classroomLabel()})),...game.TEACHERS.map(actor=>({...actor,kind:'staff',style:actor.style||'girl'}))];}
   // Keep directory entries recognizable when loading older saves.
   function selectable(game){return list(game).filter(actor=>actor.selectable!==false);}
   // A student without a matching NPC still has a save-compatible model.
@@ -44,7 +45,8 @@
     // groups, so only a server-confirmed character key may link to an NPC.
     const teacherId={'3A':'angel','6B':'emilio'}[student.group];
     const teacher=student.role==='teacher' && teacherId && student.characterId===teacherId;
-    const match=teacher?game.TEACHERS.find(actor=>actor.id===teacherId):
+    const support=student.role==='staff' && student.group==='P' && student.characterId==='alex';
+    const match=teacher||support?game.TEACHERS.find(actor=>actor.id===student.characterId):
       student.group==='3A'&&game.STUDENTS.find(actor=>actor.id===student.characterId);
     select(game,state,match?match.id:roomStudent.id);
     if(!match&&student.avatar==='girl')state.player.style='girl';
@@ -179,9 +181,18 @@
     const overlap=Math.max(1,Math.round(sh*.012)),lowerY=cut-overlap,lowerH=sh-lowerY,legHeight=lowerH*scale;
     const phase=(Number(motion.time)||0)*13,wave=Math.sin(phase),sideView=facing==='left'||facing==='right';
     const unit=height/(spec.key==='students'?45:53),stride=(sideView?2.8:.55)*unit,lift=(sideView?1.6:1.8)*unit;
-    for(const [start,width,side] of [[left,split-left,-1],[split,right-split,1]]){
+    // Alex's profile shows one whole sneaker. Swing two overlapping copies
+    // from the hip instead of splitting that shoe through the middle.
+    const profile=sideView && spec.key==='staffAlex';
+    const legs=profile?[[left,right-left,-1],[left,right-left,1]]:[[left,split-left,-1],[split,right-split,1]];
+    for(const [start,width,side] of legs){
       const step=side*wave,footLift=Math.min(legHeight*.45,Math.max(0,step)*lift);
       ctx.save();ctx.translate(dx+start*scale,dy+lowerY*scale);
+      if(profile){
+        const narrow=.19*Math.abs(wave);
+        ctx.translate(width*scale*narrow/2,0);
+        ctx.scale(1-narrow,1);
+      }
       // A fixed joint and a small overlap prevent detached feet or holes.
       ctx.transform(1,0,step*stride/legHeight,1-footLift/legHeight,0,0);
       ctx.drawImage(image,sx+start,sy+lowerY,width,lowerH,0,0,width*scale,legHeight);ctx.restore();

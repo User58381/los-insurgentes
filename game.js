@@ -763,7 +763,10 @@
       }else nearby.push({...actor,name:actor.name+' · 3.º A'});
       if(nearby.length>=limit)break;
     }
-    for(const teacher of teachers)if(distance(teacher)<145*145)nearby.push({...teacher,name:teacherLabel(teacher)});
+    for(const teacher of teachers)if(distance(teacher)<145*145){
+      if(teacher.greeting)nearby.unshift(teacher);
+      else nearby.push({...teacher,name:teacherLabel(teacher)});
+    }
     if(!nearby.length)return;
     ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
     const font='bold '+Math.max(10,14/scale)+'px Trebuchet MS';
@@ -776,6 +779,7 @@
     ]);
     if(state.scene==='outside'){
       placed.push(window.PatioDetalles.frontage, {x:Dir.door.x-35,y:Dir.door.y-9,w:70,h:47});
+      for(const teacher of teachers)if(teacher.greeting)placed.push({x:teacher.x-15,y:teacher.y-53,w:30,h:53});
     }
     if(!onlineNames.length)placed.push({x:state.player.x-16,y:state.player.y-54,w:32,h:62});
     const left=camera.x-width/(2*scale),right=camera.x+width/(2*scale);
@@ -949,6 +953,7 @@
       ctx.fillStyle='#173e42';ctx.fillRect(465,174,303,26);ctx.fillStyle='#fff2ca';
       ctx.fillText('6.º B · Maestro '+guides.sixth,616,194);ctx.restore();
     }else if(state.scene==='classroom'){
+      window.PatioDetalles.aula(ctx,view,time,media.matches);
       marker(view,640,166,'Lectura',state.completed.classroom,time);
       ctx.save();ctx.font='bold 17px Trebuchet MS';ctx.fillStyle='#28554d';ctx.textAlign='center';ctx.fillText(classroomLabel()+' · El cuaderno de '+guides.reading,640,85);ctx.restore();
     }
@@ -958,6 +963,7 @@
     const students=G.classmatesInScene(state,sixth,seconds);
     const classmates=hiddenIds?students.filter(actor=>!hiddenIds.has(actor.id)):students;
     const teachers=G.teachersInScene(state);
+    if(state.scene==='outside')view.greeters=teachers.filter(actor=>actor.greeting);
     // Keep name placement independent of sprite clipping, including names
     // moved above a player near an edge. Sort only visible bodies by depth.
     const actors=[];
