@@ -347,11 +347,11 @@ async function joinStage(reference, operation) {
   }
 }
 async function findMember(env, id, requestedGroup, now) {
-  // Separate game-only student. Its stable identity survives an avatar change.
+  // Staff use a separate group. Keep the original profile key across role and avatar updates.
   if (/^IX[0-9A-F]{24}$/.test(id)) {
-    if ((requestedGroup !== undefined && requestedGroup !== '3A') ||
+    if ((requestedGroup !== undefined && requestedGroup !== 'P') ||
         await tokenHash(id) !== '16310a750aa6623b1d03d13338b742b486c9e3dcd97d4fcd389fcb387997ea82') return null;
-    return {group:'3A', member:await keyed(env,'game-student:alex'), displayName:'Alex'};
+    return {group:'P', member:await keyed(env,'game-student:alex'), displayName:'Alex'};
   }
   if (!ID.test(id) || (requestedGroup !== undefined && !GROUPS.includes(requestedGroup))) return null;
   const groups = await joinStage('J03', () => rosters(env));
@@ -388,8 +388,8 @@ async function join(request, env, input) {
   }
   const { group, member, teacherRevision = null } = match;
   const teacher = teacherRevision && TEACHERS[group];
-  const role = teacher ? {role:'teacher'} : {};
-  const reviewed = !teacher && (profile(env, group, member) ||
+  const role = teacher ? {role:'teacher'} : group==='P' ? {role:'staff'} : {};
+  const reviewed = !teacher && group!=='P' && (profile(env, group, member) ||
     setting(env.ROSTER_JSON, []).find(item => item.classId === group)?.rows?.find(row=>cleanId(row?.id)===id));
   const characterId = teacher?.characterId || characterKey(group,reviewed?.characterId);
   const avatar = reviewed?.avatar==='girl'?'girl':'boy';
@@ -467,7 +467,7 @@ async function resume(env, token) {
     totalQuery(env), profileQuery(env.DB, hash)
   ]);
   const active = update.results[0];
-  const role = checkRole(env, active) ? {role:'teacher'} : active.group_id === 'G' ? {role:'guest'} : {};
+  const role = checkRole(env, active) ? {role:'teacher'} : active.group_id === 'G' ? {role:'guest'} : active.group_id==='P' ? {role:'staff'} : {};
   const profileKey = await keyed(env, 'profile:' + active.member_hash);
   remember(env, {...role, playerId:active.player_id, alias:active.alias, displayName:active.display_name,
     group:active.group_id, joinedAt:active.joined_at, avatar:active.base_avatar, characterId:active.character_id}, active.member_hash, active.expires_at, now);
@@ -526,11 +526,11 @@ async function sync(env, input, ctx) {
   const old = presence(env).get(active.member_hash)?.player;
   const last = old?.playerId===playerId ? old.greetedAt : 0;
   const guest = active.group_id === 'G';
-  remember(env,{...(teacher ? {role:'teacher'} : guest ? {role:'guest'} : {}), playerId, alias:active.alias, displayName:active.display_name, group:active.group_id,
+  remember(env,{...(teacher ? {role:'teacher'} : guest ? {role:'guest'} : active.group_id==='P' ? {role:'staff'} : {}), playerId, alias:active.alias, displayName:active.display_name, group:active.group_id,
     joinedAt:active.joined_at, room, x, y, dir, avatar:active.base_avatar, characterId:active.character_id,
     greetedAt:greeting==='hola' && last<=now-AGES.greeting ? now : last}, active.member_hash,active.expires_at,now);
   // A practice kick can move the shared ball, but carries no scorer.
-  const scorer = teacher ? {memberHash:null,group:null,playerId:null} :
+  const scorer = teacher || active.group_id==='P' ? {memberHash:null,group:null,playerId:null} :
     {memberHash:active.member_hash, group:active.group_id, playerId};
   const world = await readWorld(env, scorer, input, now, ctx);
   const local = cache(env);
@@ -575,7 +575,7 @@ async function score(env, input) {
       UNION ALL SELECT 1 FROM ${ledger} WHERE member_hash = ? AND once_only = 1 AND reward_key = ? LIMIT 1`)
       .bind(member, eventId, member, input.key).first();
     let added = 0, spin;
-    if (!teacher && !duplicate) {
+    if (!teacher && active.group_id!=='P' && !duplicate) {
       let points = reward.points;
       if (guest && input.key.startsWith('theater:')) {
         // One performance earns all new thresholds in a single spin.
@@ -638,7 +638,7 @@ export default {
         case 'sync': result = await sync(env, input, ctx); break;
         case 'honor': {
           const {active} = authenticated(env, await sessionHash(input.token), Date.now());
-          if (!GROUPS.includes(active.group_id)) fail('forbidden');
+          if (!GROUPS.includes(active.group_id) && active.group_id!=='P') fail('forbidden');
           if (!/^[a-f0-9]{64}$/.test(env.HONOR_KEY || '')) fail('unavailable');
           result = {key:env.HONOR_KEY};
           break;

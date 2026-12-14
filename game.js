@@ -98,7 +98,20 @@
     scale=normalScale;
     const world=G.WORLD[state.scene];
     const halfW=width/scale/2,halfH=height/scale/2;
-    const x=state.player.x,y=state.player.y-Math.min(54,halfH*.30);
+    const p=state.player, y=p.y-Math.min(54,halfH*.30);
+    let x=p.x;
+    // En pantallas angostas encuadrar la fachada al acercarse sin perder al jugador.
+    if(state.scene==='outside' && halfW<204 && p.y>660 && p.y<930){
+      const fade=Math.min(1,(p.y-660)/75,(930-p.y)/65);
+      const sign=window.SchoolHonor.board;
+      if(p.x>823 && p.x<sign.x){
+        const dx=Math.max(0,sign.x+sign.w+10-halfW-p.x);
+        x+=Math.min(halfW*.51,dx)*Math.min(1,(p.x-823)/75)*fade;
+      }else if(p.x>208 && p.x<439){
+        const dx=Math.max(0,p.x-halfW-154);
+        x-=Math.min(halfW*.55,dx)*Math.min(1,(439-p.x)/82)*fade;
+      }
+    }
     // At the north fence use the space behind the header as a margin.
     return {
       x:Math.max(halfW,Math.min(world.width-halfW,x)),
@@ -692,10 +705,18 @@
     const bubble=$(id),p=state.player;
     const x=actor&&width/2+(actor.x-camera.x)*scale,y=actor&&height/2+(actor.y-camera.y-offset)*scale;
     const hidden=!actor||actor.station||state.scene!=='outside'||state.phase!=='play'||!!state.quiz||mapOpen||schoolEditorOpen||
+      (id==='criss-invitation' && (Dir.byDoor(p,G.CLASSROOM_DOOR,G.EMILIO_DOOR)||
+        (p.x>868 && p.y<845)))||
       x<0||x>width||y<150||y>height-100||Math.hypot(actor.x-p.x,actor.y-p.y)>=180;
     setHidden(bubble,hidden);
     if(hidden)return;
-    bubble.style.left=Math.max(126,Math.min(width-126,x))+'px';
+    let center=Math.max(126,Math.min(width-126,x));
+    if(id==='criss-invitation'){
+      const edge=width/2+(window.SchoolHonor.board.x-camera.x)*scale;
+      if(edge<252){setHidden(bubble,true);return;}
+      center=Math.min(center,edge-126);
+    }
+    bubble.style.left=center+'px';
     bubble.style.top=y+'px';
   }
   function drawClassmate(student) {
@@ -753,6 +774,10 @@
       {x:tag.x-tag.w/2,y:tag.top,w:tag.w,h:16},
       {x:tag.actorX-16,y:tag.actorY-54,w:32,h:62}
     ]);
+    if(state.scene==='outside'){
+      placed.push(window.SchoolHonor.board, {x:Dir.door.x-35,y:Dir.door.y-9,w:70,h:47},
+        {x:970,y:783,w:90,h:76});
+    }
     if(!onlineNames.length)placed.push({x:state.player.x-16,y:state.player.y-54,w:32,h:62});
     const left=camera.x-width/(2*scale),right=camera.x+width/(2*scale);
     for(const actor of nearby){
@@ -843,7 +868,6 @@
     ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
     ctx.font='bold 14px Trebuchet MS';
     for(const label of G.MAP_LABELS){
-      if(label===G.MAP_LABELS[17])continue;
       const labelY=label.y===938&&Math.abs(label.x-G.SCOREBOARD.x)<103?label.y-41:label.y;
       let layout=mapLayout.get(label);
       if(!layout||layout.text!==label.text){
@@ -885,7 +909,7 @@
     if(state.scene==='outside'){
       drawMapLabels(view);
       window.SchoolHonor.draw(ctx,view);
-      if(onScreen(view,Dir.door.x,Dir.door.y,48,90,0))Dir.entry(ctx,time,media.matches);
+      if(onScreen(view,Dir.door.x,Dir.door.y,48,16,38))Dir.entry(ctx,time,media.matches);
       if(onScreen(view,G.SCOREBOARD.x,G.SCOREBOARD.y-37,106,95,5))drawScoreboard(G.SCOREBOARD.x,G.SCOREBOARD.y-37);
       for(const actor of G.challengeActors(state)){
         if(!onScreen(view,actor.x,actor.y,32,82,8))continue;

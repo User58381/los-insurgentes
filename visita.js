@@ -7,9 +7,37 @@
   'use strict';
   if (game.WORLD.juntas) return game;
   const base = {...game};
+  // La portada solo usa etiquetas de actividad. Al entrar, se muestran los
+  // nombres que ya define el juego, sin mantener otra lista en el HTML.
+  if (typeof document!=='undefined') document.defaultView.addEventListener('sala-joined',()=>{
+    const set=(selector, value)=>{
+      const node=document.querySelector(selector);
+      if(node && value)node.textContent=value;
+    };
+    const director=game.TEACHERS.find(a=>a.group==='Director');
+    if(director)set('#director-name','Director '+director.name.replace(/^Maestro /,''));
+    for(const label of document.querySelectorAll('.speech-bubble[id$="-invitation"]')){
+      const id=label.id.slice(0,-'-invitation'.length);
+      const actor=[...game.TEACHERS,...game.STUDENTS].find(a=>a.id===id);
+      if(actor){
+        set('#'+label.id+' strong',actor.name);
+        set('#'+id+'-name',actor.name);
+      }
+    }
+  },{once:true});
   Object.assign(game.WORLD, {juntas:game.WORLD.classroom, direccion:game.WORLD.classroom});
-  game.OUTSIDE_RECTS.push([110,156,78,35], [1017,154,85,36]);
+  game.OUTSIDE_RECTS.push([110,156,78,35], [1017,154,85,36], [169,857,45,13]);
   game.ROOM_RECTS.push([386,206,40,24]);
+
+  // El rótulo queda debajo del cuadro de honor y la hielera.
+  game.MAP_LABELS[16].y=882;
+  // Evitar que el paseo de una alumna cruce la nueva entrada de Dirección.
+  game.createState = (...args) => {
+    const state=base.createState(...args);
+    const walker=state.classmates.find(a=>a.homeX===820 && a.y===875);
+    if(walker)walker.x=walker.homeX=717;
+    return state;
+  };
 
   // Se reutilizan los personajes del patio, incluso si después cambia su grupo.
   for (const actor of game.TEACHERS) {

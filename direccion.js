@@ -10,10 +10,12 @@
   const has=room=>room==='juntas'||room==='direccion';
   const point=(x,y)=>({x:288+2*x,y:316+2*y});
   const staff={recepcion:{...point(308,57),facing:'down'},director:{...point(124,44),facing:'down'}};
-  const door={id:'dir-entrada',x:826,y:1045,label:'Entrar a dirección'};
+  // Última posición transitable en el lado de la explanada, antes del muro.
+  const door={id:'dir-entrada',x:811,y:886,label:'Entrar a dirección'};
   function byDoor(p,third,sixth){
-    const d=Math.hypot(p.x-door.x,p.y-door.y);
-    if(d>=46)return false;
+    // La franja izquierda queda libre para hablar con el director.
+    const dx=Math.abs(p.x-door.x),dy=door.y-p.y;
+    if(dy < -7 || Math.hypot(dx/31,dy/46)>=1)return false;
     // The editor allows moving the classroom to the same building. Use
     // adjacent halves of the doorway if that happens.
     return ![third,sixth].some(c=>Math.hypot(c.x-door.x,c.y-door.y)<34&&p.x<door.x-8);
@@ -51,7 +53,7 @@
     'dir-entrada':['juntas',point(176,162),'up','La oficina está a la izquierda. Para salir, vuelve a la puerta de abajo.'],
     'dir-oficina':['direccion',point(298,148),'left'],
     'dir-volver':['juntas',point(49,148),'right'],
-    'dir-patio':['outside',{x:door.x,y:door.y+6},'down']
+    'dir-patio':['outside',{x:door.x,y:door.y-22},'up']
   };
   function nearby(state){
     const p=state.player;
@@ -443,11 +445,26 @@
   }
   function entry(ctx,time,reduced){
     ctx.save();ctx.translate(door.x,door.y);ctx.scale(2,2);c=ctx;
-    box(-11,-43,22,32,'#a4643b','#412939');plank(-9,-42,18,30,'#8e4f33','#df9851');
-    box(-8,-39,16,16,'#5797a3');rect(-6,-37,12,10,'#84c9d6');rect(-1,-39,2,15,wood);rect(-8,-32,16,2,wood);
-    rect(5,-21,2,3,'#ffda76');rect(-11,-13,22,2,'#fad593');
-    const y=reduced?-46:-46+Math.round(Math.sin(time*3));
-    for(let j=0;j<5;j++)rect(-5+j,y+j,11-2*j,2,'#fff4ae');
+    // Acceso retranqueado: desde la explanada se alcanza a ver el piso
+    // a cuadros de la sala entre las dos hojas de vidrio.
+    soft(-15,1,32,17,'#3a204842');
+    box(-15,-2,30,19,'#ef984d','#683d36');
+    rect(-13,-1,26,16,'#fff2cb');
+    rect(-11,0,22,15,'#172837');
+    for(let row=0;row<4;row++)for(let col=0;col<6;col++)
+      rect(-6+2*col,6+row*2,2,2,(row+col)%2?'#55758c':'#d5e2df');
+    for(const x of [-11,5]){
+      box(x,0,6,15,'#2775a1','#162f4c');
+      rect(x+1,1,4,8,'#65bddc');rect(x+1,1,4,1,'#bcebf5');
+      line(x+1,6,x+4,3,'#98dceb');rect(x+1,9,4,1,'#18446b');
+      rect(x<0?x+4:x+1,8,1,3,'#ffcb58');
+    }
+    rect(-12,-2,24,2,'#ffe8ba');rect(-12,15,24,1,'#b06838');
+    box(-17,12,34,5,'#a19c94','#534959');rect(-16,13,32,2,'#ebdfca');
+    rect(-6,12,12,4,'#a53433');rect(-5,12,10,3,'#e15437');
+    const y=reduced?2:2+Math.round(Math.sin(time*3));
+    for(let j=0;j<5;j++)rect(-5+j,y+j,10-2*j,2,'#ffdb4e');
+    rect(-4,y,8,1,'#fff6a8');
     c=null;ctx.restore();
   }
   return {names,has,door,staff,byDoor,canStand,nearby,interact,objective,scale,camera,paint,entry,foreground};

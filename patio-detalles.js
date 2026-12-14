@@ -47,28 +47,11 @@
         for(let i=0;i<row.length;i++)if(colors[row[i]])box(x+i,y+j,1,1,colors[row[i]]);
       });
     }
-    function words(text,x,y,color,shadow){
-      const font={A:[14,17,17,31,17,17,17],D:[30,17,17,17,17,17,30],E:[31,16,16,30,16,16,31],
-        F:[31,16,16,30,16,16,16],I:[14,4,4,4,4,4,14],L:[16,16,16,16,16,16,31],
-        N:[17,25,25,21,19,19,17],R:[30,17,17,30,20,18,17],O:[14,17,17,17,17,17,14],
-        T:[31,4,4,4,4,4,4],V:[17,17,17,17,17,10,4],Z:[31,1,2,4,8,16,31]};
-      for(const phase of [1,0]){
-        let left=x;
-        for(const letter of text){
-          if(letter===' '){left+=3;continue;}
-          font[letter].forEach((row,j)=>{
-            for(let i=0;i<5;i++)if(row&(16>>i))
-              box(left+i,y+j+phase,1,1,phase?shadow:color);
-          });
-          left+=6;
-        }
-      }
-    }
-    paint({box,line,slab,panel,spot,bar,stamp,words});
+    paint({box,line,slab,panel,spot,bar,stamp});
     return image;
   }
 
-  // Frente de la cooperativa. Nevera horizontal con dos tapas correderas.
+  // Costado de Usos múltiples, hacia la explanada. Nevera horizontal con dos tapas correderas.
   function waterStand({box,line,slab,panel,stamp}){
     slab(2,63,86,12,'#261a3066');
     for(const x of [8,40,50,82])box(x,67,4,7,'#2b2530');
@@ -225,38 +208,6 @@
     }
   }
 
-  function crystal({line,box},x,y) {
-    for(const [u,v] of [[0,4],[4,0],[3,3],[-3,3]])
-      line(x-u,y-v,x+u,y+v,'#b6e7ff');
-    box(x-1,y-1,3,3,'#fff');
-  }
-  function house({box,line,slab,panel},x,y,w,color,trim) {
-    const h=(w>>1)+2;
-    box(x+1,y,w-2,h,color);box(x+w-5,y,4,h,trim);
-    for(let i=0;i<=w;i+=3)box(x+i,y,2,2,'#bed3de');
-    panel(x+(w>>1)-3,y+h-9,7,10,ruby);
-    box(x+(w>>1)+1,y+h-4,1,1,gold[3]);
-    for(const u of [x+2,x+w-8]) {
-      panel(u,y+3,6,7,gold);box(u+3,y+3,1,7,'#bc532f');box(u,y+6,6,1,'#bc532f');
-    }
-    box(x+3,y-h+3,4,9,trim);box(x+2,y-h+3,6,2,paper);
-    for(let i=0;i<h;i++){
-      const u=x+(w>>1)-i,v=y-h+i;
-      box(u,v,i*2+1,1,color);box(u,v,2,1,'#87d3fc');box(u+2*i-1,v,2,1,'#87d3fc');
-    }
-    line(x-1,y,x+(w>>1),y-h,paper,3);
-    line(x+(w>>1),y-h,x+w+1,y,paper,3);
-    for(let i=0;i<h-1;i+=4)for(let side of [-1,1])
-      box(x+(w>>1)+i*side-1,y-h+i,2,2,i%8?ruby[2]:teal[2]);
-    slab(x+(w>>1)-2,y-6,5,5,trim);
-    box(x+(w>>1)-1,y-5,3,3,gold[3]);
-  }
-  function bow({stamp},x,y){
-    stamp(x-6,y-5,['.RR.......RR.','RrrRR...RRrrR','RrryrRrRryrrR','RrRRryyrRRRrR','RrrrrRRrrrrrR','.RRRr..rRRRR.','...Rr..rR....','..Rr....rR...','..Rr....rR...','.Rr......rR..'],{R:'#b61533',r:'#fd4240',y:'#ffb152'});
-  }
-  function candy({stamp},x,y,red) {
-    stamp(x-5,y-5,['...wwrr...','.rrwwrrrw.','.rrrwwrww.','wwrrrwrwww','wwwrrrwwww','wwwwrrrwww','wwwrwrrrww','.wwrwwrrr.','.wrrrwwrr.','...rrww...'],{w:'#fffcd9',r:red?'#ff6243':'#4bc2ea'});
-  }
   const lights=[[22,60],[29,68],[17,79],[31,87],[13,94],[40,97],[13,111],[24,115],[39,121],[8,130],[34,133],[46,128]];
   function pine(p) {
     const {box,line,slab,spot,stamp,panel}=p;
@@ -294,49 +245,9 @@
       box(x+(size>>1)-3,y-3,3,3,'#f9a621');box(x+(size>>1)+1,y-3,3,3,'#ffe665');
     }
   }
-  function stage(p) {
-    const {box,panel,slab,line,words,spot}=p;
-    // Las escaleras originales de la derecha quedan libres.
-    slab(19,22,97,68,'#171830a0');
-    panel(16,16,98,69,['#422337','#72203e','#171d39','#fcba61']);
-    for(const [y,h,c] of [[33,9,'#1c2444'],[42,11,'#223054'],[53,15,'#28416d']])box(19,y,92,h,c);
-    for(let i=0;i<49;i++)box(20+(i*29)%90,31+(i*13)%32,1,1,i%3?'#68acd1':paper);
-    for(let x of [18,106])panel(x,17,6,66,ruby);
-    for(let x=21;x<=108;x+=6)slab(x,16,3,3,x%4===1?'#f9fda1':'#ff9073');
-    words('FELIZ NAVIDAD',28,23,'#ff9169','#8b122e');
-    crystal(p,31,38);crystal(p,61,36);crystal(p,95,39);
-    // Nieve, sombras y casitas de jengibre.
-    box(23,68,83,14,'#78c7ec');
-    for(let x=27;x<=103;x+=8)spot(x,68,6,2,'#c4ecff');
-    house(p,41,57,20,'#be5a41','#7b3442');
-    house(p,80,57,21,'#1d9f91','#184361');
-    house(p,58,53,24,'#c85038','#672d45');
-    for(let x=36;x<=102;x+=6)spot(x,69+Math.round(Math.sin(x*.2)),4,2,paper);
-    // Sendero nevado con bastones de caramelo.
-    for(let i=0;i<12;i++)box(66+Math.round(3*Math.sin(i/3))-(i>>1),70+i,6+i,1,'#dffaff');
-    for(const x of [52,91]){
-      line(x,64,x,76,paper,3);line(x-1,64,x-4,64,paper,3);
-      for(let y=65;y<=75;y+=4)box(x-1,y,3,2,ruby[2]);
-    }
-    panel(18,82,94,8,['#66273a','#a02839','#c0403b','#ffc976']);
-    // Tarima de madera.
-    for(let i=0;i<7;i++){
-      const y=90+6*i;
-      box(25,y,85,6,'#864333');box(25,y,84,5,i%2?'#e3a456':'#f0b169');
-      line(26,y,108,y,'#ffd896');
-      for(let x=32+11*(i%3);x<107;x+=37)box(x,y,1,6,'#b17041');
-      for(let j=0;j<3;j++)box(29+(17*i+27*j)%71,y+2,5,1,'#db9259');
-    }
-    panel(21,131,91,17,['#25162a','#5b1c33','#342239','#f8b657']);
-    for(let i=0;i<7;i++)if(i%2)candy(p,33+i*12,139,i===3);else bow(p,33+i*12,139);
-    panel(51,104,50,17,['#774329','#df985c','#ffefd1','#fffce3']);
-    words('TEATRO',58,109,'#5e2d29','#ffc476');
-    pine(p);
-  }
-
   const outdoors=[
-    {detalle:'teatro',x:176,top:725,y:875,w:117,h:151,paint:stage},
-    {detalle:'agua',x:234,top:954,y:1029,w:90,h:76,paint:waterStand},
+    {detalle:'pino',x:163,top:725,y:875,w:56,h:151,paint:pine},
+    {detalle:'agua',x:970,top:783,y:858,w:90,h:76,paint:waterStand},
     {detalle:'columpios',x:101,top:93,y:191,w:96,h:111,paint:swings},
     {detalle:'toboganes',x:1007,top:79,y:190,w:109,h:122,paint:slide}
   ];
@@ -361,7 +272,7 @@
         swingSeat(p,62,Math.round(Math.sin(angle+1.15)*2),ruby);
       });
       ctx.drawImage(a.phases[phase],a.x,a.top);
-    }else if(a.detalle==='teatro'&&!reduced){
+    }else if(a.detalle==='pino'&&!reduced){
       const phase=Math.floor(time*3)%4;
       if(!a.phases)a.phases=[];
       if(!a.phases[phase])a.phases[phase]=sheet(55,a.h,({box,spot})=>{

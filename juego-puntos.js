@@ -142,8 +142,8 @@
   }
 
   window.addEventListener('sala-joined', async event => {
-    // Teachers can play, but their practice must never enter student rankings.
-    if(event.detail.role==='teacher') {profile=null;clearTimeout(timer);return;}
+    // Teachers and support staff can play, but their practice must never enter student rankings.
+    if(['teacher','staff'].includes(event.detail.role)) {profile=null;clearTimeout(timer);return;}
     profile = event.detail.profileKey;
     const owner = profile;
     retryDelay = 1000;

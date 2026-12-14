@@ -4,7 +4,8 @@
   // A same-origin cabinet hosts this very game. A query string alone never
   // enables a second kind of login, and no credential crosses a frame URL.
   const cabinet = window.frameElement?.dataset?.maquinita === 'escolar';
-  const groups = {'3A': '3.º A', '6B': '6.º B', G: 'Invitado'};
+  const groups = {'3A': '3.º A', '6B': '6.º B', P: 'Personal de apoyo', G: 'Invitado'};
+  const colors = {'3A':'#ffd459','6B':'#6eebff',P:'#76f2bd',G:'#ffacda'};
   const groupLabel = (name, group) => group === 'G' ? name : name + ' · ' + groups[group];
   const rooms = {outside: 'Patio', classroom: 'Salón de 3.º A', classroom6b: 'Salón de 6.º B', juntas: 'Sala de juntas', direccion: 'Dirección'};
   const directions = ['down', 'left', 'right', 'up'];
@@ -171,7 +172,7 @@
        (profile.group === '6B' && profile.characterId === 'emilio'));
   }
   function isTeacher() { return teacherProfile(session); }
-  // In the shared cabinet the staff role selects the correct sprite and
+  // In the shared cabinet the teacher role selects the correct sprite and
   // keeps teaching sessions out of the ranking. It never enables editing.
   function canEditSchool() { return !cabinet && isTeacher(); }
   function isGuest() { return session?.role === 'guest' && session.group === 'G'; }
@@ -296,7 +297,7 @@
   async function submitScore(key, eventId) {
     const owner = session;
     if (!owner) throw Object.assign(new Error('Inicia sesión para registrar puntos.'), {code: 'expired'});
-    if (isTeacher()) return {added:0, personalPoints:0};
+    if (isTeacher() || owner.role === 'staff') return {added:0, personalPoints:0};
     try {
       const result = await post({action: 'score', token: owner.token, key, eventId});
       if (session === owner) {
@@ -347,7 +348,7 @@
     for (const item of Array.isArray(list) ? list : []) {
       if (!item || typeof item.playerId !== 'string' || !Object.hasOwn(groups, item.group)) continue;
       next.set(item.playerId, {playerId: item.playerId, characterId:item.characterId, name: displayName(item), group: item.group,
-        role: teacherProfile(item) ? 'teacher' : item.group==='G' ? 'guest' : 'student',
+        role: teacherProfile(item) ? 'teacher' : item.group==='G' ? 'guest' : item.group==='P' ? 'staff' : 'student',
         room: Object.hasOwn(rooms, item.room) ? item.room : null, joinedAt: item.joinedAt || 0});
     }
     const newcomers = [];
@@ -493,7 +494,7 @@
     if (signedIn) {
       // Stop play immediately. Keep only the previous token for the last
       // awards, even when a different pupil signs in before the reply.
-      const scoring = leaving && !pagehide && signedIn.role !== 'teacher' &&
+      const scoring = leaving && !pagehide && signedIn.role !== 'teacher' && signedIn.role !== 'staff' &&
         window.SchoolGamePoints?.finish?.((key,eventId) =>
           post({action:'score',token:signedIn.token,key,eventId},true));
       window.dispatchEvent(new CustomEvent('sala-left'));
@@ -637,8 +638,11 @@
       if (attempt !== joinAttempt) { release(data.token); return; }
       const guest = data.role === 'guest' && data.group === 'G';
       const teacher = teacherProfile(data);
+      const staff = data.role === 'staff' && data.group === 'P';
       const cabinetCard = source === 'cabinet';
       if ((guest !== (data.group === 'G')) || (!restoring && guest !== (source === 'guest')) ||
+          (staff !== (data.group === 'P')) || (data.role === 'staff' && !staff) ||
+          (!restoring && staff !== /^IX/i.test(request.studentId)) ||
           (data.role === 'teacher' && !teacher) ||
           (cabinetCard && teacher !== request.studentId.startsWith('DOC')) ||
           !data.token || !data.playerId || !/^[a-f0-9]{64}$/i.test(data.profileKey) || !Object.hasOwn(groups, data.group)) {
@@ -647,7 +651,7 @@
       setClassmates(guest ? [] : data.classmates);
       session = {token:data.token, playerId:data.playerId, name:displayName(data), group:data.group,
         characterId:data.characterId, live:data.transport==='ws', repeatScores:data.scoring===2,
-        role:guest?'guest':teacher?'teacher':'student'};
+        role:guest?'guest':teacher?'teacher':staff?'staff':'student'};
       showEditorAccess();
       applyOnline(data.online, false);
       ui.id.value = '';
@@ -660,7 +664,7 @@
       window.dispatchEvent(new CustomEvent('sala-joined', {detail: {profileKey: data.profileKey, group: data.group, role:session.role, personalPoints: personal}}));
       hooks.onJoined(data.profileKey, restoring, {
         displayName: session.name, group: session.group, groupLabel: groups[session.group],
-        characterId: data.characterId, avatar: data.avatar, ...(guest?{role:'guest'}:teacher?{role:'teacher',temporary}:{})
+        characterId: data.characterId, avatar: data.avatar, ...(guest?{role:'guest'}:teacher?{role:'teacher',temporary}:staff?{role:'staff'}:{})
       });
       if (data.world) window.SchoolWorld?.receive?.(data.world, session.playerId, sent);
       if(!guest && !isTeacher() && (source==='remember' || source==='manual')) {
@@ -833,7 +837,7 @@
       // still participate in interpolation, tile offsets and tag placement.
       if (view && (x + 32 < view.left || x - 32 > view.right ||
                    y + 12 < view.viewportTop || y - 60 > view.bottom)) continue;
-      const accent = peer.group === 'G' ? '#ffacda' : peer.group === '3A' ? '#ffd459' : '#6eebff';
+      const accent = colors[peer.group];
       context.lineWidth = 4;
       context.strokeStyle = '#183434';
       context.beginPath(); context.ellipse(x, y, 16, 6, 0, 0, Math.PI * 2); context.stroke();
@@ -856,7 +860,7 @@
     for (const {peer, x, y, self} of actors.reverse()) {
       const greeting = !self && peer.greeting > 0 && Math.abs(now - peer.greeting) < 7000;
       const member = online.get(peer.playerId);
-      const label = (self ? 'Tú · ' : greeting ? '¡Hola! · ' : '') + groupLabel(member?.label || peer.name,peer.group) + (peer.group === 'G' ? '' : peer.group === '3A' ? ' ◆' : ' ●');
+      const label = (self ? 'Tú · ' : greeting ? '¡Hola! · ' : '') + groupLabel(member?.label || peer.name,peer.group) + (peer.group === '3A' ? ' ◆' : peer.group === '6B' ? ' ●' : '');
       const bounds = view && x>=view.left && x<=view.right;
       // Only the intrinsic width is stable. Clamp it to the current camera
       // every frame, including immediately after a rotation or zoom.
@@ -867,14 +871,22 @@
       }
       const width = Math.min(natural, bounds ? view.right-view.left-8 : Infinity);
       // Keep the local name inside the viewport, even at the corners of the field.
-      const center = bounds ? Math.max(view.left+width/2+4, Math.min(view.right-width/2-4, x)) : x;
+      let center = bounds ? Math.max(view.left+width/2+4, Math.min(view.right-width/2-4, x)) : x;
       const above = y - (teacherProfile(member) ? 77 : 69);
-      const labelTop = bounds && above < view.top+3 ? y+11 : above;
+      let labelTop = bounds && above < view.top+3 ? y+11 : above;
+      // Mantener legible el letrero desde los dos pasillos de Usos múltiples.
+      const board = scene==='outside' && window.SchoolHonor?.board;
+      if (bounds && board && labelTop+19>board.y && labelTop<board.y+board.h+3) {
+        if (x<board.x) center=Math.max(view.left+width/2+4,Math.min(center,board.x-width/2-4));
+        if (x>board.x+board.w) center=Math.min(view.right-width/2-4,Math.max(center,board.x+board.w+width/2+4));
+        if (center+width/2>board.x-3 && center-width/2<board.x+board.w+3)
+          labelTop=board.y-20;
+      }
       const tag = stackTag(ordered, local, self, center, width, labelTop, x, y);
       placed.push(tag);
       const top = tag.top;
       if (view && (center + width / 2 + 2 < view.left || center - width / 2 - 2 > view.right)) continue;
-      const accent = peer.group === 'G' ? '#ffacda' : peer.group === '3A' ? '#ffd459' : '#6eebff';
+      const accent = colors[peer.group];
       if (top < labelTop) {
         context.strokeStyle = accent; context.lineWidth = 1;
         context.beginPath(); context.moveTo(x, top + 16); context.lineTo(x, y - 46); context.stroke();

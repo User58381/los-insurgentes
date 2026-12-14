@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es" data-version="v26-91c8f8a7d0fa44de">
+<html lang="es" data-version="v26-5a95fa7ac3f15db7">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
@@ -23,13 +23,13 @@
   <link id="misiones-responsive-style" rel="stylesheet" href="misiones-responsive.css?v=c435b062fcbb4531ce3e">
   <link id="menus-responsive-style" rel="stylesheet" href="menus-responsive.css?v=2ab671dad703cb0c37df">
   <link id="saltos-style" rel="stylesheet" href="saltos.css?v=f3cb07a835c79f72457b">
-  <script defer src="bootstrap.js?v=v26-91c8f8a7d0fa44de"></script>
+  <script defer src="bootstrap.js?v=v26-5a95fa7ac3f15db7"></script>
 </head>
 <body>
   <main id="game-shell" aria-label="Aventura en la escuela Los Insurgentes">
     <canvas id="world" data-juego="" tabindex="0" aria-label="Terreno de la escuela. Flechas para moverte, Enter para A, espacio para B y correr, E para pausa y mapa."></canvas>
-    <div id="oliver-invitation" class="speech-bubble" hidden><strong>Oliver</strong><span>¿Quieres jugar trompo conmigo?</span></div>
-    <div id="criss-invitation" class="speech-bubble" hidden><strong>Criss</strong><span>¿Me ayudas a limpiar la explanada?</span></div>
+    <div id="oliver-invitation" class="speech-bubble" hidden><strong>Trompo</strong><span>¿Quieres jugar trompo conmigo?</span></div>
+    <div id="criss-invitation" class="speech-bubble" hidden><strong>Limpieza</strong><span>¿Me ayudas a limpiar la explanada?</span></div>
     <div id="world-ui" data-juego="">
       <header id="hud">
         <div class="hud-title"><span id="player-name" class="school-name player-name" aria-label="Personaje que controlas">LOS INSURGENTES</span><span id="objective">Entra por el portón azul</span></div>
@@ -56,7 +56,7 @@
     </div>
     <div id="fade" aria-hidden="true"></div>
     <section id="start-screen" class="intro-screen" aria-labelledby="start-title">
-      <img id="title-school" class="intro-background" alt="La Escuela Primaria Los Insurgentes en pixel art">
+      <img id="title-school" class="intro-background" alt="La escuela en pixel art">
       <div class="intro-shade" aria-hidden="true"></div>
       <div class="title-composition">
         <p class="title-kicker">ESCUELA PRIMARIA</p>
@@ -77,7 +77,7 @@
       <p class="title-controls">Enter / START · Comenzar<br>Xbox 360: joystick · Caminar &nbsp; | &nbsp; A · Acción</p>
     </section>
     <dialog id="character-dialog" aria-labelledby="character-title">
-      <img id="character-background" class="character-background" alt="La escuela Los Insurgentes">
+      <img id="character-background" class="character-background" alt="La escuela">
       <div class="character-shade"></div>
       <div class="character-content">
         <header class="character-heading"><div><p class="eyebrow">TU ESCUELA · TU AVENTURA</p><h2 id="character-title">Elige tu personaje</h2></div><button id="character-close" class="close-button" type="button" aria-label="Volver">✕</button></header>
@@ -88,18 +88,18 @@
       </div>
     </dialog>
     <dialog id="welcome-dialog" class="welcome-scene" aria-labelledby="director-name">
-      <img id="welcome-school" class="intro-background" alt="Fachada de la escuela Los Insurgentes en pixel art">
+      <img id="welcome-school" class="intro-background" alt="Fachada de la escuela en pixel art">
       <div class="welcome-shade" aria-hidden="true"></div>
-      <img id="director-portrait" class="director-portrait" alt="El director José Guadalupe te da la bienvenida">
+      <img id="director-portrait" class="director-portrait" alt="El director te da la bienvenida">
       <div class="director-speech">
-        <h2 id="director-name">Director José Guadalupe</h2>
+        <h2 id="director-name">Director</h2>
         <p id="director-message" tabindex="0"></p>
         <div class="welcome-actions"><button id="welcome-uniform" class="uniform-button" type="button">Ver mi uniforme</button><button id="welcome-continue" class="primary-button" type="button"><span class="desktop-keys">Enter / A · </span>Comenzar aventura</button></div>
         <p class="menu-keyboard-help">Flechas · Elegir &nbsp; Enter · Confirmar</p>
       </div>
     </dialog>
     <dialog id="uniform-dialog" aria-labelledby="uniform-guide-title">
-      <div class="uniform-director"><img id="uniform-director-portrait" alt="Director José Guadalupe"><div><p class="eyebrow">DIRECTOR JOSÉ GUADALUPE</p><h2 id="uniform-guide-title">Tu uniforme diario y de invierno</h2><p id="uniform-today"></p></div><button id="uniform-close" class="close-button" type="button" aria-label="Cerrar guía de uniformes">✕</button></div>
+      <div class="uniform-director"><img id="uniform-director-portrait" alt="Director"><div><p class="eyebrow">DIRECCIÓN</p><h2 id="uniform-guide-title">Tu uniforme diario y de invierno</h2><p id="uniform-today"></p></div><button id="uniform-close" class="close-button" type="button" aria-label="Cerrar guía de uniformes">✕</button></div>
       <p id="uniform-pe-note" class="fine-print"><strong>Educación Física</strong> · Martes en 3.º A y jueves en 6.º B. Ese día también se permite blanco y cuadros.</p>
       <div class="keyboard-reader" tabindex="0" data-keyboard-scroll aria-label="Guía de uniformes: flechas para recorrer la imagen, Enter para pasar a la siguiente opción"><img id="uniform-poster" class="uniform-poster" alt="Guía escolar actualizada: uniforme de invierno con chamarra y pantalón rojo para niñas, azul marino para niños, polo roja y tenis blancos. Lunes de gala, martes de Educación Física o blanco y cuadros, miércoles y viernes de polo roja con mezclilla y jueves de blanco y cuadros."><img hidden loading="lazy" id="uniform-poster-sixth" class="uniform-poster" alt="Horario de 6.º B. Lunes de gala, martes de blanco y cuadros, miércoles y viernes de polo roja y mezclilla. El jueves se permite Educación Física o blanco y cuadros."></div>
       <section class="uniform-winter-note" aria-label="Uniforme de invierno"><h3>❄ Uniforme de invierno</h3><p><strong>Chamarra y pantalón del conjunto escolar, polo roja y tenis blancos.</strong> Niñas: conjunto rojo. Niños: conjunto azul marino.</p><p>En el juego se activa automáticamente cuando la temperatura llega al límite elegido. Puedes ajustarlo en <strong>Mapa → Clima y uniforme de invierno</strong>.</p></section>
@@ -109,8 +109,8 @@
     </dialog>
     <dialog id="trompo-dialog" data-juego="" aria-labelledby="trompo-title">
       <div class="trompo-heading"><h2 id="trompo-title">El reto del trompo</h2><div class="trompo-top-actions"><button id="trompo-pause" class="uniform-button" type="button" aria-pressed="false">Ⅱ Pausa</button><button id="trompo-close" class="close-button" type="button" aria-label="Volver a la explanada">✕</button></div></div>
-      <div class="trompo-score"><span id="trompo-round">Ronda 1 de 3</span><b id="trompo-score">Tú 0 · Oliver 0</b></div>
-      <canvas id="trompo-canvas" width="720" height="280" aria-label="Tú y Oliver lanzan sus trompos en la explanada"></canvas>
+      <div class="trompo-score"><span id="trompo-round">Ronda 1 de 3</span><b id="trompo-score">Tú 0 · Rival 0</b></div>
+      <canvas id="trompo-canvas" width="720" height="280" aria-label="Tú y tu rival lanzan sus trompos en la explanada"></canvas>
       <div id="trompo-meter" class="launch-meter" aria-label="Fuerza del lanzamiento"><span class="gold-zone"></span><span id="trompo-needle"></span></div>
       <p id="trompo-message" role="status" aria-live="polite"></p>
       <button id="trompo-action" class="primary-button" type="button">Enter / A · Lanzar trompo</button>
@@ -121,10 +121,10 @@
       <div class="theater-stats"><div><small>PUNTOS</small><strong id="theater-score">0</strong></div><div><small>RÉCORD</small><strong id="theater-record">0</strong></div><div><small>RACHA</small><strong id="theater-combo">0</strong></div><div><small>PRECISIÓN</small><strong id="theater-accuracy">—</strong></div></div>
       <div class="theater-timeline"><progress id="theater-progress" value="0" max="156" aria-label="Avance de la canción"></progress><span id="theater-time">0:00 / 2:36</span></div>
       <div class="theater-layout">
-        <figure class="theater-stage-panel"><div class="theater-scene-wrap"><canvas id="theater-scene" width="960" height="640" aria-label="Maestro Ángel toca la guitarra, seis alumnos cantan con notas musicales y el resto de los alumnos, los profes y el director observan desde la explanada"></canvas></div><figcaption><strong>Tu escuela, haciendo música</strong><span>Maestro Ángel en la guitarra · Coro de compañeros · Profes y director en el público</span></figcaption></figure>
+        <figure class="theater-stage-panel"><div class="theater-scene-wrap"><canvas id="theater-scene" width="960" height="640" aria-label="El maestro toca la guitarra, seis alumnos cantan con notas musicales y el resto de los alumnos, los profes y el director observan desde la explanada"></canvas></div><figcaption><strong>Tu escuela, haciendo música</strong><span>Maestro en la guitarra · Coro de compañeros · Profes y director en el público</span></figcaption></figure>
         <section class="theater-rhythm-panel" aria-label="Sigue las flechas al ritmo de la canción">
           <div class="theater-board"><canvas id="theater-lanes" tabindex="0" width="360" height="420" aria-label="Juego de ritmo: pulsa izquierda, abajo, arriba o derecha cuando la flecha llegue a la marca superior; E para pausar"></canvas>
-            <div id="theater-overlay" class="theater-overlay"><div><p class="theater-kicker">ENSAYO CON EL MAESTRO ÁNGEL</p><h3 id="theater-overlay-title">¡La escuela hace música!</h3><p id="theater-overlay-copy"></p><label id="theater-mode-row" class="theater-select">Cómo quieres ensayar<select id="theater-mode"><option value="easy">Ensayo tranquilo · menos flechas</option><option value="hard">Reto del ritmo · más flechas</option></select></label><label id="theater-offset-row" class="theater-select">Ajuste del ritmo<select id="theater-offset"><option value="-250">Antes · 250 ms</option><option value="-200">Antes · 200 ms</option><option value="-150">Antes · 150 ms</option><option value="-100">Antes · 100 ms</option><option value="-50">Antes · 50 ms</option><option value="0">Al ritmo · normal</option><option value="50">Después · 50 ms</option><option value="100">Después · 100 ms</option><option value="150">Después · 150 ms</option><option value="200">Después · 200 ms</option><option value="250">Después · 250 ms</option></select></label><button id="theater-play" class="theater-play" type="button">Enter / A · Sí, ensayar</button><p class="theater-menu-help">↑ ↓ · Elegir &nbsp; ← → · Cambiar &nbsp; Enter · Confirmar<br>Si usas audio Bluetooth, puedes ajustar el ritmo.</p></div></div>
+            <div id="theater-overlay" class="theater-overlay"><div><p class="theater-kicker">ENSAYO CON EL MAESTRO</p><h3 id="theater-overlay-title">¡La escuela hace música!</h3><p id="theater-overlay-copy"></p><label id="theater-mode-row" class="theater-select">Cómo quieres ensayar<select id="theater-mode"><option value="easy">Ensayo tranquilo · menos flechas</option><option value="hard">Reto del ritmo · más flechas</option></select></label><label id="theater-offset-row" class="theater-select">Ajuste del ritmo<select id="theater-offset"><option value="-250">Antes · 250 ms</option><option value="-200">Antes · 200 ms</option><option value="-150">Antes · 150 ms</option><option value="-100">Antes · 100 ms</option><option value="-50">Antes · 50 ms</option><option value="0">Al ritmo · normal</option><option value="50">Después · 50 ms</option><option value="100">Después · 100 ms</option><option value="150">Después · 150 ms</option><option value="200">Después · 200 ms</option><option value="250">Después · 250 ms</option></select></label><button id="theater-play" class="theater-play" type="button">Enter / A · Sí, ensayar</button><p class="theater-menu-help">↑ ↓ · Elegir &nbsp; ← → · Cambiar &nbsp; Enter · Confirmar<br>Si usas audio Bluetooth, puedes ajustar el ritmo.</p></div></div>
           </div>
           <p id="theater-now" class="theater-now" role="status" aria-live="polite">Pulsa la flecha cuando llegue a la marca</p>
           <div class="theater-dpad" aria-label="Flechas del ensayo"><button type="button" data-theater-direction="0" aria-label="Tocar flecha izquierda">←</button><button type="button" data-theater-direction="1" aria-label="Tocar flecha abajo">↓</button><button type="button" data-theater-direction="2" aria-label="Tocar flecha arriba">↑</button><button type="button" data-theater-direction="3" aria-label="Tocar flecha derecha">→</button></div>
@@ -135,7 +135,7 @@
     </dialog>
     <dialog id="criss-dialog" data-juego="" aria-labelledby="criss-name">
       <header class="criss-dialog-heading"><p class="eyebrow">UNA MISIÓN PARA CUIDAR TU ESCUELA</p><button id="criss-close" class="close-button" type="button" aria-label="Volver al patio">✕</button></header>
-      <div class="criss-dialog-scene"><canvas id="criss-portrait" width="200" height="230" role="img" aria-label="Criss te invita a limpiar la explanada"></canvas><div><h2 id="criss-name">Criss</h2><p id="criss-message"></p><p class="criss-mission-note">9 residuos · 90 segundos · 3 botes · Orgánica e inorgánica</p></div></div>
+      <div class="criss-dialog-scene"><canvas id="criss-portrait" width="200" height="230" role="img" aria-label="Invitación a limpiar la explanada"></canvas><div><h2 id="criss-name">Limpieza de la explanada</h2><p id="criss-message"></p><p class="criss-mission-note">9 residuos · 90 segundos · 3 botes · Orgánica e inorgánica</p></div></div>
       <div class="criss-dialog-actions"><button id="criss-accept" class="primary-button" type="button">Enter / A · ¡Sí, te ayudo!</button><button id="criss-later" class="uniform-button" type="button">Después</button></div>
       <p class="menu-keyboard-help">Flechas / cruceta · Elegir &nbsp; Enter / A · Confirmar &nbsp; Espacio / B · Volver</p>
     </dialog>
@@ -173,8 +173,8 @@
       <p class="menu-keyboard-help">Flechas · Elegir &nbsp; Enter / A · Confirmar &nbsp; E / START o Espacio / B · Volver</p>
       <button class="uniform-button" type="button" id="map-arcade">★ Maquinita · Mario 1 y Pac-Man</button>
       <div class="map-layout">
-        <div class="map-image-wrap"><img id="overview-image" alt="Plano de Los Insurgentes: salones al norte; teatro al oeste del patio y sala de usos múltiples al este con el mural unido. La plazuela de la fuente tiene cercas fijas y una reja con puerta central al patio; entrada azul al sureste y portón Bicentenario al suroeste."><span id="map-player" aria-label="Tu posición"></span><span class="map-pin pin-fountain">1</span><span class="map-pin pin-room">2</span><span class="map-pin pin-field">3</span><span id="map-emilio-pin" class="map-pin" title="Salón del maestro Emilio">6B</span></div>
-        <div class="map-guide"><p>Consigue una estrella en cada lugar. Puedes hacerlo en el orden que prefieras.</p><ol><li><b>La fuente</b><span>Resuelve dos sumas.</span></li><li><b id="map-classroom-name">Salón 3.º A</b><span>Entra por la puerta azul y lee en el pizarrón.</span></li><li><b>La cancha</b><span>Descubre números y patea el balón con Enter o A.</span></li></ol><p><b>Salón del maestro Emilio.</b> Busca la puerta de 6.º B. Su pizarrón y el cartel de la explanada muestran los puntos ganados en el juego. Los puntos de alumnos van a su grupo. Con pase de invitado, cada premio se sortea entre 3.º A y 6.º B a partes iguales.</p><p id="map-group-scores" aria-live="polite"></p>
+        <div class="map-image-wrap"><img id="overview-image" alt="Mapa del juego con tu posición, los tres retos y las entradas a los salones."><span id="map-player" aria-label="Tu posición"></span><span class="map-pin pin-fountain">1</span><span class="map-pin pin-room">2</span><span class="map-pin pin-field">3</span><span id="map-emilio-pin" class="map-pin" title="Salón de sexto">6B</span></div>
+        <div class="map-guide"><p>Consigue una estrella en cada lugar. Puedes hacerlo en el orden que prefieras.</p><ol><li><b>La fuente</b><span>Resuelve dos sumas.</span></li><li><b id="map-classroom-name">Salón 3.º A</b><span>Entra por la puerta azul y lee en el pizarrón.</span></li><li><b>La cancha</b><span>Descubre números y patea el balón con Enter o A.</span></li></ol><p><b>Salón de sexto.</b> Busca la puerta de 6.º B. Su pizarrón y el cartel de la explanada muestran los puntos ganados en el juego. Los puntos de alumnos van a su grupo. Con pase de invitado, cada premio se sortea entre 3.º A y 6.º B a partes iguales.</p><p id="map-group-scores" aria-live="polite"></p>
           <details class="score-help"><summary>¿Cómo sumo puntos?</summary>
           <div id="score-help-repeat" hidden>
             <p><b>¡Cada partida cuenta!</b> Puedes repetir y seguir sumando. Si eres invitado, la ruleta reparte tus premios entre 3.º A y 6.º B.</p>
@@ -192,9 +192,9 @@
           <p><b>+10</b> por cada meta nueva. En la maquinita, consigue 1, 3, 5 y 10 sumas en una partida. En el teatro, alcanza 50 %, 75 % y 90 % de precisión.</p>
           </div>
           <p><b>+20</b> por cada ronda de trompo que ganes o cada gol del patio si fuiste la última persona en patear el balón.</p>
-          <p>El cartel suma puntos del juego. Las calificaciones se llevan por separado.</p></details><p>Entra a Dirección y gira a la izquierda en la sala de juntas para visitar la oficina. En el patio, toca el cuadro de honor junto a la cooperativa para ver los retratos de 3.º A y 6.º B.</p><p>Habla con Romina en la explanada para jugar escondidas. Busca a Oliver frente a los salones para retarlo al trompo.</p><p>En el teatro, a la izquierda de la explanada, puedes ensayar una canción con el maestro Ángel. Acércate a las escaleras y pulsa Enter o A.</p><p class="fine-print">Flechas para moverte; Enter es A. Mantén espacio (B) para correr. E abre o cierra la pausa y el mapa. En teléfono: cruceta y A.</p><div class="keyboard-options"><button id="map-run" class="uniform-button" type="button" aria-pressed="false">Paso: caminar</button><button id="map-sound" class="uniform-button" type="button" aria-pressed="true">♫ Sonido activado</button></div><p class="controller-help">Xbox 360: joystick o cruceta para caminar; A para actuar; B para correr o cerrar; X / START para abrir el mapa; Y para sonido. En los retos, elige con la cruceta y confirma con A.</p><a class="download-link" href="https://github.com/User58381/los-insurgentes/archive/refs/heads/main.zip">Descargar los archivos del juego</a></div>
-        <section class="adventure-tools"><h3>Juega con tus compañeros</h3><p>Encuéntralos en la escuela o elige un reto aquí. Habla con Criss para desbloquear su misión.</p><div id="challenge-list" class="challenge-list"></div><button id="map-character" class="uniform-button" type="button">Cambiar personaje</button></section>
-        <section class="adventure-tools"><h3>Misiones de los maestros</h3><p>Habla con cada docente para aprender con su comisión. El dibujo se juega dentro del salón con el maestro Ángel.</p><div id="teacher-mission-list" class="challenge-list"></div></section>
+          <p>El cartel suma puntos del juego. Los maestros y el personal de apoyo juegan en modo de práctica. Las calificaciones se llevan por separado.</p></details><p>Entra a Dirección desde la explanada y gira a la izquierda en la sala de juntas para visitar la oficina. A la derecha de la explanada, en Usos múltiples, toca el cuadro de honor sobre el dispensador de agua y la hielera para ver los retratos de 3.º A y 6.º B.</p><p>Busca el letrero de escondidas en la explanada y el del trompo frente a los salones.</p><p>En el teatro, a la izquierda de la explanada, puedes ensayar una canción con el maestro de tercero. Acércate a las escaleras y pulsa Enter o A.</p><p class="fine-print">Flechas para moverte; Enter es A. Mantén espacio (B) para correr. E abre o cierra la pausa y el mapa. En teléfono: cruceta y A.</p><div class="keyboard-options"><button id="map-run" class="uniform-button" type="button" aria-pressed="false">Paso: caminar</button><button id="map-sound" class="uniform-button" type="button" aria-pressed="true">♫ Sonido activado</button></div><p class="controller-help">Xbox 360: joystick o cruceta para caminar; A para actuar; B para correr o cerrar; X / START para abrir el mapa; Y para sonido. En los retos, elige con la cruceta y confirma con A.</p><a class="download-link" href="https://github.com/User58381/los-insurgentes/archive/refs/heads/main.zip">Descargar los archivos del juego</a></div>
+        <section class="adventure-tools"><h3>Juega con tus compañeros</h3><p>Encuéntralos en la escuela o elige un reto aquí. Para desbloquear la misión de limpieza, acércate al personaje que pide ayuda en la explanada.</p><div id="challenge-list" class="challenge-list"></div><button id="map-character" class="uniform-button" type="button">Cambiar personaje</button></section>
+        <section class="adventure-tools"><h3>Misiones de los maestros</h3><p>Habla con cada docente para aprender con su comisión. El dibujo se juega dentro del salón con el maestro de tercero.</p><div id="teacher-mission-list" class="challenge-list"></div></section>
         <section class="adventure-tools" id="personal-saves"><h3>Tu partida</h3><div class="cloud-save"><p id="cloud-status" role="status" aria-live="polite">Entra con tu ID para recuperar tu partida.</p><button id="cloud-save-now" class="uniform-button" type="button" disabled>Guardar en la nube ahora</button></div><p id="adventure-save-status" role="status">Se guarda automáticamente en este navegador.</p><div class="backup-buttons"><button id="adventure-export" class="uniform-button" type="button">Guardar copia completa</button><button id="adventure-import" class="uniform-button" type="button">Restaurar copia</button></div><input id="adventure-import-file" type="file" accept=".json,application/json" hidden><p class="fine-print">Al entrar con tu ID recuperas estrellas, retos, récords y el último lugar guardado. Antes de cambiar de equipo, espera a que aparezca «Partida guardada en la nube». También puedes descargar una copia personal.</p><p id="update-status" class="fine-print" role="status">Las actualizaciones conservan tu partida.</p></section>
         <section id="guest-info" class="adventure-tools" hidden><h3>Partida de invitado</h3><p>La ruleta entrega cada premio a 3.º A o a 6.º B. Cada grupo tiene 50 % de probabilidad. Los puntos se quedan en el marcador al salir y tu siguiente partida comienza de cero.</p></section>
         <section class="school-tools" id="teacher-tools" hidden><button id="teacher-edit" class="uniform-button" type="button" data-open-school-editor disabled>⚙ Editar escuela</button><p>Cambia los nombres de los edificios y los grupos de los maestros en este navegador. Puedes exportar una copia de los cambios.</p></section>
@@ -203,7 +203,7 @@
           <p id="uniform-summary"></p>
           <button id="map-weather" class="uniform-button" type="button">🌡 Clima y uniforme de invierno</button>
           <button id="map-uniform" class="uniform-button" type="button">Ver guía de uniformes</button>
-          <p class="uniform-help">Cambian con el día de Nuevo Laredo. Puedes elegir otro día para ver su uniforme. El fin de semana conservan el de viernes. El frío activa el conjunto de invierno; configura el límite en Clima. Educación Física se elige según el horario del grupo.</p>
+          <p class="uniform-help">Cambian según el día local. Puedes elegir otro día para ver su uniforme. El fin de semana conservan el de viernes. El frío activa el conjunto de invierno; configura el límite en Clima. Educación Física se elige según el horario del grupo.</p>
           <details class="class-roster"><summary id="class-roster-title">3.º A · alumnos</summary><ol id="class-list" tabindex="0" data-keyboard-scroll aria-label="Alumnos: flechas para leer y Enter para seguir"></ol></details>
           <details class="class-roster"><summary>Personal de la escuela</summary><ol id="teacher-list" tabindex="0" data-keyboard-scroll aria-label="Personal: flechas para leer y Enter para seguir"></ol></details>
           <p class="uniform-help">Acércate a los alumnos y al personal para ver sus nombres.</p>
@@ -318,7 +318,7 @@
       <div class="school-editor-tabs" aria-label="Qué quieres editar"><button type="button" data-school-tab="labels" aria-pressed="true">Salones y edificios</button><button type="button" data-school-tab="teachers" aria-pressed="false">Profes y grupos</button></div>
       <div id="school-label-panel" class="school-label-panel">
         <aside class="school-editor-map"><h3>Ubica cada edificio</h3><p>Toca un número del mapa para editar su etiqueta.</p><canvas id="school-map-canvas" width="1215" height="1295" aria-label="Mapa numerado de los edificios. También puedes elegirlos en la lista de etiquetas."></canvas><p id="school-selected-building" class="school-map-caption"></p></aside>
-        <section aria-labelledby="school-labels-title"><h3 id="school-labels-title">Etiquetas del mapa</h3><p class="school-editor-help">Cada número corresponde a un edificio. Cambia sus etiquetas para ubicar los salones. Los profes siguen la etiqueta de su grupo y la entrada jugable sigue al salón del maestro Ángel.</p><div class="school-official-tools"><button id="school-apply-layout" class="uniform-button" type="button">Usar salones de esta versión</button><p>Aplica la distribución enviada por el maestro Ángel. Los profesores siguen a su grupo y los avances se conservan.</p></div><div id="school-label-rows"></div></section>
+        <section aria-labelledby="school-labels-title"><h3 id="school-labels-title">Etiquetas del mapa</h3><p class="school-editor-help">Cada número corresponde a un edificio. Cambia sus etiquetas para ubicar los salones. Los profes siguen la etiqueta de su grupo y la entrada jugable sigue al salón del maestro de tercero.</p><div class="school-official-tools"><button id="school-apply-layout" class="uniform-button" type="button">Usar salones de esta versión</button><p>Aplica la distribución enviada por el maestro de tercero. Los profesores siguen a su grupo y los avances se conservan.</p></div><div id="school-label-rows"></div></section>
       </div>
       <section id="school-teacher-panel" hidden aria-labelledby="school-teachers-title"><h3 id="school-teachers-title">Qué grupo imparte cada profe</h3><p class="school-editor-help">Los grupos están ajustados a tu lista. Puedes cambiarlos, escribir una materia o un cargo, y ver a qué edificio corresponde cada salón.</p><div class="school-official-tools"><button id="school-apply-list" class="uniform-button" type="button">Aplicar lista de maestros</button><p>Restablece los grupos de la lista. Las etiquetas y ubicaciones que editaste se conservan.</p></div><div id="school-teacher-rows"></div></section>
       <div class="school-save-tools"><div><h3>Llévate tus ajustes</h3><p>Exporta las etiquetas y los grupos. Importa ese archivo para usarlos en otro navegador.</p></div><div class="school-save-buttons"><button id="school-export" class="uniform-button" type="button">↓ Exportar guardado</button><button id="school-import" class="uniform-button" type="button">↑ Importar guardado</button><input id="school-import-file" type="file" accept=".json,application/json" hidden></div></div>

@@ -1,8 +1,8 @@
-// El cuadro de la cooperativa se abre al tocar el letrero o usar la acción del patio.
+// El cuadro de Usos múltiples se abre al tocar el letrero o usar la acción del patio.
 (function () {
   'use strict';
-  const board = {x:330, y:958, w:124, h:48};
-  const target = Object.freeze({id:'honor', label:'Ver cuadro de honor', x:392, y:1044});
+  const board = Object.freeze({x:967, y:738, w:111, h:43});
+  const target = Object.freeze({id:'honor', label:'Ver cuadro de honor', x:board.x-23, y:board.y+board.h+1});
   const groups = [{label:'3.º A'},{label:'6.º B'}];
   let pending=null;
   const portraits=[];
@@ -10,14 +10,14 @@
   const ranks = ['','Primer lugar','Segundo lugar','Tercer lugar'];
   let canvas, view, sign, dialog, hooks, held=0, swipe;
   function near(p) {
-    // El extremo derecho corresponde a la misión de la señora Claudia.
-    return p.x>=335 && p.x<426 && p.y>=1029 && p.y<=1082;
+    // Solo por el lado de la explanada. Deja libre el reto de limpieza más abajo.
+    return p.x>=board.x-66 && p.x<board.x && p.y>=board.y-6 && p.y<=target.y+26;
   }
 
   // Letrero pequeño, prerenderizado una vez. Los retratos solo se piden al abrir.
   function makeSign() {
     const s = document.createElement('canvas');
-    s.width=board.w*3; s.height=board.h*3;
+    s.width=124*3; s.height=48*3;
     const c=s.getContext('2d');
     c.scale(3,3);
     const box=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h);};
@@ -236,5 +236,5 @@
     held=direction;
     if(Math.abs(y)>.55)dialog.scrollTop+=y*8;
   }
-  window.SchoolHonor={init,near,target,draw,open,close,isOpen,key,pad};
+  window.SchoolHonor={init,board,near,target,draw,open,close,isOpen,key,pad};
 })();
