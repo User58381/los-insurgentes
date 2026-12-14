@@ -66,17 +66,58 @@ const palette=["#181818", "#a50000", "#ce0018", "#ff2039", "#e7615a", "#ffaa73",
     ctx.globalAlpha=1;
   }
 
-  function answers(ctx,q,selection){
-    ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='900 20px system-ui, sans-serif';
-    q.blocks.forEach(({x,y,w,h},i)=>{
-      const active=selection===i;
-      ctx.fillStyle='#142043';ctx.fillRect(x-2,y-2,w+4,h+5);
-      ctx.fillStyle=active?'#83ffe8':'#fff4ae';ctx.fillRect(x,y,w,h);
-      ctx.fillStyle=active?'#2bbdbe':'#fdb333';ctx.fillRect(x,y+3,w,h-3);
-      ctx.fillStyle=active?'#084965':'#71351a';ctx.fillRect(x,y+h-3,w,3);
-      for(const dx of [2,w-4])for(const dy of [4,h-7])ctx.fillRect(x+dx,y+dy,2,2);
-      ctx.fillStyle='#111933';ctx.fillText(String(q.answers[i]),x+w/2,y+h/2);
+  // These positions are shared by collision detection, drawing and touch input.
+  // The coloured frame means "above you", never "correct answer".
+  function numberTile(ctx,b,value,active,accent,glow){
+    const {x,y,w,h}=b;
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.font='900 '+(w<38?17:20)+'px system-ui, sans-serif';
+    const trim=accent||(active?'#52fff1':'#ffe268');
+    ctx.fillStyle='#101a39';ctx.fillRect(x-3,y-3,w+6,h+7);
+    ctx.fillStyle=trim;ctx.fillRect(x-2,y-2,w+4,h+4);
+    ctx.fillStyle=active?'#14788f':'#b16214';ctx.fillRect(x,y,w,h);
+    ctx.fillStyle=active?'#92fff3':'#ffcd49';ctx.fillRect(x+1,y+1,w-2,h-4);
+    ctx.fillStyle='#fff6cf';ctx.fillRect(x+2,y+1,w-4,2);
+    ctx.fillStyle=active?'#146982':'#994402';
+    for(const dx of [2,w-4])for(const dy of [4,h-7])ctx.fillRect(x+dx,y+dy,2,2);
+    ctx.fillStyle='#101932';ctx.fillText(String(value),x+w/2,y+h/2-.5,w-5);
+    if(glow>0){
+      ctx.save();ctx.globalAlpha*=glow;ctx.strokeStyle=trim;ctx.lineWidth=2;
+      ctx.strokeRect(x-4,y-4,w+8,h+9);ctx.restore();
+    }
+  }
+  function answers(ctx,s,selection,fx){
+    const q=s.challenge,cx=s.player.x+s.player.w/2;
+    const lit=selection>=0?selection:q.blocks.findIndex(b=>Math.abs(cx-b.x-b.w/2)<=b.w/2);
+    const pulse=fx.reduced?0:.45+.30*Math.cos(s.time*4);
+    // Repeat the sum in the player's line of sight when there is headroom.
+    const middle=q.blocks[1];
+    if(middle&&middle.y-s.camY>60&&s.player.y>middle.y-4){
+      const mx=round(middle.x+middle.w/2),my=round(middle.y-22);
+      ctx.fillStyle='#101d3b';ctx.fillRect(mx-49,my-11,98,22);ctx.fillRect(mx-46,my-14,92,28);
+      ctx.fillStyle='#25436c';ctx.fillRect(mx-46,my-10,92,20);
+      ctx.fillStyle='#fff6cb';ctx.font='900 16px system-ui,sans-serif';
+      ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillText(q.a+' + '+q.b+' = ?',mx,my,88);
+    }
+    q.blocks.forEach((b,i)=>{
+      const active=lit===i;
+      numberTile(ctx,b,q.answers[i],active,null,active ? .94 : pulse);
+      if(active&&s.player.y-b.y-b.h>=26){
+        const mid=round(b.x+b.w/2),y=round(b.y+b.h+8);
+        ctx.fillStyle='#102343';
+        ctx.fillRect(mid-3,y-2,6,12);ctx.fillRect(mid-5,y,10,6);ctx.fillRect(mid-7,y+2,14,4);
+        ctx.fillStyle='#83fff6';
+        ctx.fillRect(mid-1,y,2,8);ctx.fillRect(mid-3,y+2,6,2);ctx.fillRect(mid-5,y+3,10,1);
+      }
     });
+  }
+  function impact(ctx,hit){
+    const k=hit.time/hit.max;
+    ctx.save();ctx.globalAlpha=Math.min(1,k*2.1);
+    const b={...hit.box,y:round(hit.box.y-(hit.still?0:Math.sin(k*Math.PI)*10))};
+    numberTile(ctx,b,hit.value,hit.good,hit.good?'#91ff9d':'#ff7552',.94);
+    ctx.restore();
   }
   function cover(canvas){
     const ctx=canvas.getContext('2d'),s=window.SaltosEngine.create();
@@ -102,7 +143,8 @@ const palette=["#181818", "#a50000", "#ce0018", "#ff2039", "#e7615a", "#ffaa73",
       ctx.fillStyle='#ffdf35';ctx.fillRect(x-4,y-4,8,8);ctx.fillRect(x-Math.sign(ball.vx)*9,y-2,4,4);
       ctx.fillStyle='#fffde3';ctx.fillRect(x-2,y-2,4,4);
     }
-    if(s.challenge)answers(ctx,s.challenge,selected);
+    if(s.challenge)answers(ctx,s,selected,fx);
+    if(fx.hit)impact(ctx,fx.hit);
     hero(ctx,s.player,s.time,fx.lick);
     for(const item of fx.bits){
       ctx.globalAlpha=Math.min(1,item.life*4);

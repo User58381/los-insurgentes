@@ -81,6 +81,17 @@
     const x=clamp(p.x+p.w/2-s.viewWidth*.36,z.left,Math.max(z.left,z.right-s.viewWidth));
     const y=clamp(p.y-(p.grounded ? 126 : clamp(p.y-s.camY,62,160)),-198,0);
     s.camX=snap ? x : clamp(s.camX+(x-s.camX)*.11,z.left,Math.max(z.left,z.right-s.viewWidth));
+    // In portrait the usual look-ahead scrolls the first choice offscreen
+    // before the player reaches the last. Keep the whole row in view while
+    // walking under it, even after a rotation. Do not lock the player in.
+    const row=s.challenge?.blocks;
+    if(row?.length) {
+      const first=row[0].x, last=row[2].x+row[2].w, center=p.x+p.w/2;
+      const minX=Math.max(z.left,last+6-s.viewWidth);
+      const maxX=Math.min(first-6,Math.max(z.left,z.right-s.viewWidth));
+      if(center>=first-12 && center<=last+12 && minX<=maxX)
+        s.camX=clamp(s.camX,minX,maxX);
+    }
     s.camY=snap ? y : s.camY+(y-s.camY)*.1;
   }
 
@@ -213,6 +224,7 @@
         const dx=(e.x-p.x)*p.facing;
         if(dx>15 && dx<215 && Math.abs(e.y-p.y)<66) {
           s.shots.push({x:p.x+p.w/2,y:p.y+12,vx:p.facing*275,vy:-90,life:1.25});
+          emit(s,'shoot');
           s.shotDelay=.9; break;
         }
       }
@@ -229,7 +241,7 @@
         if(e.dead || e.hidden || e.kind==='fire' || e.kind==='boss') continue;
         if(f.x>=e.x-4 && f.x<=e.x+e.w+4 && f.y>=e.y-4 && f.y<=e.y+e.h+4) {
           f.life=0; e.dead=true; s.score+=100;
-          emit(s,'stomp',{x:e.x+e.w/2,y:e.y}); break;
+          emit(s,'stomp',{x:e.x+e.w/2,y:e.y,shot:true}); break;
         }
       }
       if(f.life<=0 || f.y>270) s.shots.splice(i,1);
@@ -286,7 +298,7 @@
 
   // Reproduce the teacher's addition game: three unique shuffled choices,
   // with the other two at most four away from the sum.
-  function question(s) {
+  function question(s,blocks) {
     const a=rand(s,1,12), b=rand(s,1,12), correct=a+b, candidates=[];
     for(let n=Math.max(1,correct-4); n<=correct+4; n++) if(n!==correct) candidates.push(n);
     const answers=[correct];
@@ -295,39 +307,49 @@
       const j=rand(s,0,i);
       [answers[i],answers[j]]=[answers[j],answers[i]];
     }
-    s.challenge={a,b,correct,answers,time:15,blocks:[],retry:0};
+    s.challenge={a,b,correct,answers,time:15,blocks,floorY:s.player.y,retry:0,jumping:false};
     emit(s,'question');
   }
 
-  function placeBlocks(s,q) {
+  function placeBlocks(s) {
     const p=s.player, bounds=s.segment;
-    if(!p.grounded || p.floor?.motion) return;
-    const left=Math.max(s.camX+8,bounds.left+8), right=Math.min(s.camX+s.viewWidth-8,bounds.right-8);
-    const w=46,h=30,step=64,width=2*step+w;
-    for(const offset of [p.vx ? 64 : 0,0,96,-96]) {
-      const x=Math.round(clamp(p.x+p.w/2+offset*p.facing-width/2,left,right-width));
-      for(const rise of [44,31]) {
-        const y=p.y-rise-h;
-        if(y<s.camY+5) continue;
-        // Never hang an answer above a pit, or behind an existing block.
-        let clear=true;
-        for(let j=0;j<3;j++) {
-          const center=x+j*step+w/2;
-          let support=false;
-          for(const b of nearby(s,center)) {
-            if(b.hidden || b.dead || b.kind==='lava') continue;
-            if(b.y===p.y+p.h && center>=b.x && center<b.x+b.w && !b.motion) support=true;
-            if(b.y<p.y+p.h-1 && b.y+(b.kind==='ledge' ? 8 : b.h)>y && b.x<x+width && b.x+b.w>x) {
-              clear=false; break;
-            }
-          }
-          if(!support || !clear) {clear=false;break;}
-        }
-        if(clear) {
-          q.blocks=[0,1,2].map(i=>({x:x+step*i,y,w,h}));
-          return;
-        }
+    if(!p.grounded || !p.floor || p.floor.motion) return;
+    const center=p.x+p.w/2, feet=p.y+p.h;
+    const left=Math.ceil(Math.max(s.camX,bounds.left)+8);
+    const right=Math.floor(Math.min(s.camX+s.viewWidth,bounds.right)-8);
+    // Find the continuous strip of walkable ground, not just the three
+    // centers. A one-tile gap between adjacent answers is still a pit.
+    const floor=b=>!b.hidden && !b.dead && !b.motion && b.kind!=='lava' && b.y===feet;
+    let start=p.floor.x, end=start+p.floor.w;
+    while(start>left) {
+      const b=nearby(s,start).find(t=>floor(t) && t.x<start && t.x+t.w>=start);
+      if(!b) break;
+      start=b.x;
+    }
+    while(end<right) {
+      const b=nearby(s,end).find(t=>floor(t) && t.x<=end && t.x+t.w>end);
+      if(!b) break;
+      end=b.x+b.w;
+    }
+    // Stay on the player's side of obstacles. Lower the row under low
+    // ceilings and switch to smaller blocks on short platforms.
+    for(const rise of [44,31,20]) {
+      const h=rise===20 ? 26 : 30, y=p.y-rise-h;
+      if(y<s.camY+5) continue;
+      let lo=Math.max(left,start), hi=Math.min(right,end);
+      for(const b of s.platforms) {
+        if(b.dead || b.y>=feet || b.x>=hi || b.x+b.w<=lo ||
+           b.y+(b.kind==='ledge' ? 8 : b.h)<=y-2) continue;
+        if(b.x+b.w<=center) lo=Math.max(lo,b.x+b.w+2);
+        else if(b.x>=center) hi=Math.min(hi,b.x-2);
+        else { hi=lo; break; }
       }
+      const [w,step]=hi-lo>=174 ? [46,64] : hi-lo>=138 ? [38,50] : [34,43];
+      const width=step*2+w;
+      if(hi-lo<width) continue;
+      const ahead=p.vx ? step*p.facing : 0;
+      const x=clamp(Math.round(center+ahead-width/2),lo,hi-width);
+      return [0,1,2].map(i=>({x:x+step*i,y,w,h}));
     }
   }
 
@@ -353,7 +375,7 @@
     }
   }
 
-  function resolve(s,index) {
+  function resolve(s,index,byJump=false) {
     const q=s.challenge, ok=q.answers[index]===q.correct;
     s.challenge=null; s.nextChallenge=rand(s,6,12);
     let power=null;
@@ -361,7 +383,8 @@
       s.correct++; s.score+=500;
       power=reward(s);
     } else penalty(s);
-    emit(s,ok ? 'correct' : index<0 ? 'timeout' : 'wrong',{a:q.a,b:q.b,answer:q.correct,power});
+    emit(s,ok ? 'correct' : index<0 ? 'timeout' : 'wrong',
+      {a:q.a,b:q.b,answer:q.correct,power,index,byJump,hitBlock:q.blocks[index]||null});
     return ok;
   }
 
@@ -374,26 +397,42 @@
     if(!s.challenge) {
       s.nextChallenge-=TICK;
       if(s.nextChallenge>1e-8) return;
-      question(s);
+      // Start the timer and announce the sum only when all three answers
+      // are reachable. Wait out moving platforms and the castle stairway.
+      const row=placeBlocks(s);
+      if(!row) { s.nextChallenge=.08; return; }
+      question(s,row);
     } else {
       const q=s.challenge, p=s.player;
-      // Interpolate the horizontal position when the head crosses the lower
-      // edge, even if the browser has batched several animation frames.
-      if(q.blocks.length && p.y<oldY) {
-        const bottom=q.blocks[0].y+q.blocks[0].h;
-        if(oldY>=bottom && p.y<bottom) {
-          const x=oldX+(p.x-oldX)*(oldY-bottom)/(oldY-p.y);
-          const j=q.blocks.findIndex(b=>x+p.w>b.x && x<b.x+b.w);
-          if(j>=0) { resolve(s,j); return; }
+      // A deliberate jump can choose a block. Falling, brushing a corner,
+      // bouncing off an enemy or riding a lift cannot submit an answer.
+      if(p.y>=oldY) q.jumping=false;
+      if(q.blocks.length && q.jumping) {
+        const bottom=q.blocks[0].y+q.blocks[0].h+q.headOffset;
+        if(oldY>=bottom && p.y<=bottom) {
+          const center=oldX+p.w/2+(p.x-oldX)*(oldY-bottom)/(oldY-p.y);
+          const j=q.blocks.findIndex(b=>Math.abs(center-b.x-b.w/2)<=b.w/2);
+          if(j>=0) { resolve(s,j,true); return; }
         }
       }
       q.time-=TICK;
       if(q.time<=1e-8) {resolve(s,-1);return;}
-      if(q.blocks.length && (q.blocks[0].x<s.camX+2 || q.blocks[2].x+46>s.camX+s.viewWidth-2 ||
-        q.blocks[0].y<s.camY || q.blocks[0].y>s.camY+235)) q.blocks=[];
+      if(q.blocks.length) {
+        const first=q.blocks[0].x, last=q.blocks[2].x+q.blocks[2].w, center=p.x+p.w/2;
+        if(first<s.camX+2 || last>s.camX+s.viewWidth-2 ||
+          q.blocks[0].y<s.camY || q.blocks[0].y>s.camY+235 ||
+          center<first-24 || center>last+24 || (p.grounded && p.y!==q.floorY)) {
+          q.blocks=[]; q.jumping=false;
+        }
+      }
+      // The touch buttons stay live even if the player leaves the strip.
+      // Bring the same choices back in the same order as soon as possible.
+      if(!q.blocks.length && (q.retry-=TICK)<=0) {
+        const row=placeBlocks(s);
+        if(row) {q.blocks=row; q.floorY=p.y; q.retry=0;}
+        else q.retry=.08;
+      }
     }
-    const q=s.challenge;
-    if(!q.blocks.length && (q.retry-=TICK)<=0) {placeBlocks(s,q); q.retry=.24;}
   }
 
   function warp(s,input) {
@@ -456,6 +495,12 @@
     if(s.buffered>0 && (s.coyote>0 || (p.wing>0 && s.airJump))) {
       const extra=s.coyote<=0;
       if(extra) s.airJump=false;
+      if(s.challenge?.blocks.length) {
+        s.challenge.jumping=true;
+        // Match the visible head of taller forms without changing their
+        // terrain collision box or the height of the jump itself.
+        s.challenge.headOffset=!p.crouch && (p.shield||p.flower||p.yoshi) ? 12 : 0;
+      }
       p.vy=-JUMP; p.grounded=false; p.floor=null;
       s.coyote=s.buffered=0; emit(s,'jump',{extra});
     }

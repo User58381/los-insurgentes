@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es" data-version="v26-f9165e077e2012c3">
+<html lang="es" data-version="v26-3cf75f0be009b567">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
@@ -21,8 +21,8 @@
   <link id="ritmo-responsive-style" rel="stylesheet" href="ritmo-responsive.css?v=0de5a51c3db6f67f3fbc">
   <link id="misiones-responsive-style" rel="stylesheet" href="misiones-responsive.css?v=3aa13f0c3ce113a44aa4">
   <link id="menus-responsive-style" rel="stylesheet" href="menus-responsive.css?v=2ab671dad703cb0c37df">
-  <link id="saltos-style" rel="stylesheet" href="saltos.css?v=a40da0f2cfc64c5cfff0">
-  <script defer src="bootstrap.js?v=v26-f9165e077e2012c3"></script>
+  <link id="saltos-style" rel="stylesheet" href="saltos.css?v=45082384578127bee084">
+  <script defer src="bootstrap.js?v=v26-3cf75f0be009b567"></script>
 </head>
 <body>
   <main id="game-shell" aria-label="Aventura en la escuela Los Insurgentes">
@@ -224,7 +224,7 @@
       <p id="arcade-notice" role="status">Flechas para elegir · Enter o A para jugar</p>
       <button type="button" id="arcade-exit">Volver a la escuela</button>
     </dialog>
-    <dialog id="saltos-dialog" aria-label="Mario 1 educativo">
+    <dialog id="saltos-dialog" class="notranslate" translate="no" aria-label="Mario 1 educativo">
       <header class="sal-top">
         <button id="saltos-back" type="button" aria-label="Volver a elegir juego">‹ Juegos</button>
         <div class="sal-score"><b id="sal-level">1-1</b><span id="sal-lives" aria-label="Vidas"></span><span id="sal-coins"></span><strong id="sal-points"></strong></div>
@@ -235,7 +235,7 @@
         <div id="sal-stages" aria-hidden="true"><i>1-1</i><i>1-2</i><i>1-3</i><i>1-4</i></div>
       </div>
       <div class="sal-board" id="sal-board">
-        <canvas id="saltos-canvas" tabindex="0" width="480" height="270" aria-label="Mario. Muévete con las flechas. Usa Enter, espacio o arriba para saltar."></canvas>
+        <canvas id="saltos-canvas" draggable="false" tabindex="0" width="480" height="270" aria-label="Mario. Muévete con las flechas. Salta con Enter, espacio o arriba para golpear la respuesta. También puedes tocar el número o pulsar 1, 2 o 3."></canvas>
         <div id="sal-powers" aria-live="off" hidden></div>
       </div>
       <div id="sal-prizes"><span>Poderes sorpresa</span><canvas id="sal-collection" width="218" height="32" aria-label="Champiñón, flor de fuego, Yoshi, estrella, ala, imán y vida extra"></canvas></div>
@@ -247,6 +247,7 @@
         </div>
         <div class="sal-actions">
           <button type="button" id="saltos-start">Jugar</button>
+          <button type="button" id="sal-voice" aria-pressed="true">Voz activada</button>
           <button type="button" id="sal-reset" hidden>Desde 1-1</button>
         </div>
       </section>
@@ -259,7 +260,8 @@
           <p id="sal-tip" role="status">Mantén la flecha para correr</p>
           <div id="sal-quiz" hidden>
             <div><b id="sal-math" aria-live="polite"></b><span id="sal-countdown"></span></div>
-            <div id="sal-answers">
+            <p id="sal-prompt">Salta o toca la respuesta para ganar un poder</p>
+            <div id="sal-answers" role="group" aria-label="Elige la respuesta para ganar un poder">
               <button type="button" data-saltos-answer="0"></button>
               <button type="button" data-saltos-answer="1"></button>
               <button type="button" data-saltos-answer="2"></button>

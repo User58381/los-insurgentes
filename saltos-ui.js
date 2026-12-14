@@ -6,25 +6,26 @@
   const buttons=Array.from(dialog.querySelectorAll('[data-sal-key]'));
   const recordKey='insurgentes-mario1-v1',keys=new Set(),pointers=new Map();
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
-  const dependencies=['mundos','engine','art','enemigos','premios','escena'];
+  const dependencies=['mundos','engine','art','enemigos','premios','escena','fx','audio'];
   const names={star:'Invencible',wing:'Doble salto',magnet:'Imán',flower:'Flor de fuego',yoshi:'Yoshi',life:'Vida extra',mushroom:'Super Mario'};
   const advice={star:'Atraviesa enemigos',wing:'Vuelve a saltar en el aire',magnet:'Atrae monedas',flower:'Disparo automático',
     yoshi:'Come enemigos y flota al mantener el salto',life:'Ganaste una vida',mushroom:'Rompe ladrillos y resiste un golpe'};
   const stages=Array.from($('sal-stages').children);
   const neutral='Flechas para elegir · Enter o A para jugar';
-  const fx={bits:[],lick:0};
+  const fx={bits:[],lick:0,hit:null,reduced:reduced.matches};
+  const sound=()=>window.SaltosAudio;
   let callbacks=null,phase='',s=null,loading=null,launch=0,waiting=false,unlocked=1,best=0;
   let joystick=0,heldA=false,heldDown=false,edge=false,blockedA=false,selection=-1,previousDirection=0;
   let lastQuestion=null,tip='',until=0,beat=-1,previousPowerTick=-1;
   const text=(id,v)=>{const n=$(id),str=String(v);if(n.textContent!==str)n.textContent=str;};
   const isOpen=()=>Boolean(phase);
   function clear(){
-    keys.clear();pointers.clear();joystick=0;heldA=heldDown=edge=false;
+    keys.clear();pointers.clear();taps.clear();joystick=0;heldA=heldDown=edge=false;
     for(const b of buttons)b.classList.remove('pressed');
     selection=-1;previousDirection=0;
   }
   function resetFx(){
-    fx.bits.length=0;fx.lick=0;lastQuestion=null;tip='';until=0;beat=-1;previousPowerTick=-1;
+    fx.bits.length=0;fx.lick=0;fx.hit=null;lastQuestion=null;tip='';until=0;beat=-1;previousPowerTick=-1;
     $('sal-powers').hidden=true;
   }
   function records(){
@@ -46,7 +47,7 @@
   function load(){
     if(!loading)loading=Promise.all(dependencies.map(name=>window.SchoolAssets.load('saltos-'+name+'.js')))
       .then(()=>{
-        for(const key of ['Engine','Mundos','Art','Enemigos','Premios','Escena'])
+        for(const key of ['Engine','Mundos','Art','Enemigos','Premios','Escena','FX','Audio'])
           if(!window['Saltos'+key])throw Error(key);
       }).catch(error=>{loading=null;throw error;});
     return loading;
@@ -75,7 +76,7 @@
     });
   }
   function showMenu(selected){
-    clear();phase='menu';s=null;waiting=false;resetFx();callbacks.music.stopVoices();
+    sound()?.stop();clear();phase='menu';s=null;waiting=false;resetFx();callbacks.music.stopVoices();
     if(dialog.open)dialog.close();
     menu.showModal();keyboard.focus($('arcade-'+selected),false);
     text('arcade-notice',neutral);mazeCover();prepare(false);
@@ -86,7 +87,7 @@
   }
   function close(maze=false){
     if(!phase)return;
-    launch++;save();clear();phase='';s=null;waiting=false;resetFx();
+    sound()?.stop();launch++;save();clear();phase='';s=null;waiting=false;resetFx();
     if(dialog.open)dialog.close();if(menu.open)menu.close();
     window.SaltosEscena?.clear();
     const out=callbacks;callbacks=null;
@@ -108,6 +109,10 @@
   }
   function panel(next){
     clear();phase=next;callbacks.music.stopVoices();
+    if(next!=='playing')sound().stop(next==='paused');
+    if(next==='ready'||next==='playing')sound().warm(callbacks.music,s);
+    $('sal-voice').hidden=!['ready','paused'].includes(next)||!window.speechSynthesis;
+    syncVoice();
     const playing=phase==='playing',level='1-'+s.level;
     $('sal-panel').hidden=playing;$('sal-pad').hidden=!playing;
     $('saltos-pause').disabled=!playing&&phase!=='paused';
@@ -124,7 +129,7 @@
       const results=s.score.toLocaleString('es-MX')+' puntos · '+s.correct+' '+(s.correct===1?'suma resuelta':'sumas resueltas');
       const copy={
         ready:['Mario 1 · '+s.name,'Mantén una flecha para correr. Mantén el salto para llegar más alto.',
-          'Golpea el bloque correcto o toca el número. ¡Cada acierto te da un poder!',s.level>1?'Seguir en '+level:'Jugar'],
+          'Salta bajo la respuesta o toca el número de abajo. ¡Cada acierto te da un poder!',s.level>1?'Seguir en '+level:'Jugar'],
         paused:['Pausa · '+level,results,'Flechas y Enter para saltar. Para elegir una suma, mantén ↓ y usa ← → y Enter.','Continuar'],
         clear:['¡Superaste el '+level+'!',results,'Sigue en '+window.SaltosEngine.names[s.level]+'.','Ir al 1-'+(s.level+1)],
         over:['¡Buen intento!',results,'Vuelve a empezar el nivel con tres vidas.','Reintentar'],
@@ -144,10 +149,19 @@
     }else if(phase==='clear'){
       window.SaltosEngine.next(s);resetFx();
     }
-    panel('playing');callbacks.sound('pac-ready');
+    const resuming=phase==='paused'&&!reset;
+    if(!resuming)sound().stop();
+    panel('playing');sound().sync(callbacks.music,s);
+    sound().fx({type:resuming?'resume':'start'});
   }
+  function syncVoice(){
+    const on=sound().voiceOn();
+    $('sal-voice').setAttribute('aria-pressed',String(on));
+    text('sal-voice',on?'Voz activada':'Voz apagada');
+  }
+  $('sal-voice').addEventListener('click',()=>{sound().toggleVoice();syncVoice();});
   function pause(){
-    if(phase==='playing'){save();panel('paused');}
+    if(phase==='playing'){save();panel('paused');sound().fx({type:'pause'});}
     else if(phase==='paused')confirm();
   }
   function resize(){
@@ -212,25 +226,33 @@
   }
   function events(){
     for(const e of s.events){
+      if(e.type!=='over'&&e.type!=='clear'&&e.type!=='won')sound().fx(e);
+      if(e.type==='correct'||e.type==='wrong'||e.type==='timeout'){
+        sound().hush();
+        if(e.hitBlock&&lastQuestion){
+          const box=e.hitBlock,good=e.type==='correct';
+          fx.hit={box,good,value:lastQuestion.answers[e.index],time:.34,max:.34,still:reduced.matches};
+          if(!reduced.matches)burst({x:box.x+box.w/2,y:box.y+3,type:good?'coin':'break'});
+        }
+      }
       if(e.power){
-        burst(e);message((e.type==='correct'?'¡Bien! ':'')+names[e.power]+' · '+advice[e.power],3.2);
+        burst(e);message((e.type==='correct'?e.a+' + '+e.b+' = '+e.answer+'  ·  ':'')+names[e.power]+' · '+advice[e.power],3.2);
       }
       switch(e.type){
-        case 'jump':notes(e.extra?[79,84,88]:[62,68,74,79],.025);break;
-        case 'coin':notes([83,88],.065);if(e.coins%25===0)award('coin');burst(e);break;
-        case 'correct':award('correct');callbacks.sound('pac-power');break;
+        case 'coin':if(e.coins%25===0)award('coin');burst(e);break;
+        case 'correct':award('correct');break;
         case 'wrong':case 'timeout':
-          message((e.type==='timeout'?'Se acabó el tiempo. ':'Recuerda, ')+e.a+' + '+e.b+' = '+e.answer);
-          callbacks.sound('try');break;
-        case 'question':notes([77,84]);break;
-        case 'eat':fx.lick=1;notes([72,65,80]);break;
-        case 'stomp':case 'break':burst(e);notes([64,55]);break;
-        case 'hit':case 'shield':notes([73,66,59,52],.072);message(e.type==='shield'?'Perdiste el escudo':'¡Inténtalo de nuevo!',1.35);break;
-        case 'power':case 'life':case 'checkpoint':callbacks.sound('star');if(e.type==='checkpoint')message('¡Punto de control!');break;
-        case 'warp':fx.bits.length=0;notes([71,64,57],.07);message('¡Saliste de la tubería!');break;
-        case 'bridge':notes([69,66,63,60],.06);break;
+          message((e.type==='timeout'?'Se acabó el tiempo. ':'Recuerda, ')+e.a+' + '+e.b+' = '+e.answer);break;
+        case 'question':sound().hint();break;
+        case 'eat':fx.lick=1;break;
+        case 'stomp':case 'break':burst(e);break;
+        case 'hit':case 'shield':message(e.type==='shield'?'Perdiste el escudo':'¡Inténtalo de nuevo!',1.35);break;
+        case 'checkpoint':message('¡Punto de control!');break;
+        case 'warp':fx.bits.length=0;fx.hit=null;message('¡Saliste de la tubería!');break;
         case 'clear':case 'won':case 'over':
-          save();panel(e.type);callbacks.sound(e.type==='over'?'pac-hit':'victory');break;
+          save();panel(e.type);
+          if(e.type==='over')sound().fx(e);else sound().finish(e.type);
+          break;
       }
     }
     s.events.length=0;
@@ -249,6 +271,7 @@
     }
     if(phase!=='playing')return;
     if(q!==lastQuestion){
+      if(!q)sound().hush();
       lastQuestion=q;selection=-1;
       if(q){
         text('sal-math',q.a+' + '+q.b+' = ?');
@@ -257,6 +280,7 @@
     }
     if($('sal-quiz').hidden===!!q){$('sal-quiz').hidden=!q;$('sal-tip').hidden=!!q;}
     if(q){
+      text('sal-prompt',q.blocks.length?'Salta o toca la respuesta para ganar un poder':'Toca la respuesta para ganar un poder');
       text('sal-countdown',Math.ceil(q.time)+' s');
       $('sal-countdown').classList.toggle('urgent',q.time<4);
     }else{
@@ -269,13 +293,14 @@
       text('sal-tip',s.time<until?tip:help);
     }
   }
-  function render(){hud();window.SaltosEscena.paint(ctx,s,fx,selection);}
+  function render(){fx.reduced=reduced.matches;hud();window.SaltosEscena.paint(ctx,s,fx,selection);}
   function answering(){
     return s?.challenge&&(heldDown||keys.has('arrowdown')||keys.has('s'));
   }
   function choose(step){
     if(!s?.challenge)return;
     selection=((selection<0?1:selection)+step+3)%3;
+    sound().fx({type:'pick',index:selection});
     answers.forEach((b,i)=>b.classList.toggle('selected',i===selection));
   }
   function answer(i){
@@ -284,7 +309,10 @@
     canvas.focus({preventScroll:true});
   }
   function tick(dt){
-    if(phase!=='playing')return;
+    if(phase!=='playing'){
+      if(callbacks&&(!callbacks.music.enabled||callbacks.music.paused))sound()?.mute();
+      return;
+    }
     const left=keys.has('a')||keys.has('arrowleft')||pressed('left');
     const right=keys.has('d')||keys.has('arrowright')||pressed('right');
     const jump=heldA||pressed('jump')||keys.has('enter')||keys.has(' ')||keys.has('w')||keys.has('arrowup');
@@ -296,7 +324,9 @@
       if(b.life<=0){fx.bits.splice(i,1);continue;}
       b.x+=dt*b.vx;b.y+=dt*b.vy;b.vy+=dt*b.g;
     }
-    song();events();render();
+    if(fx.hit&&(fx.hit.time-=dt)<=0)fx.hit=null;
+    if(s.phase==='playing'&&!sound().sync(callbacks.music,s))song();
+    events();render();
   }
 
   function key(event){
@@ -365,7 +395,39 @@
   function updateKeys(){
     for(const b of buttons)b.classList.toggle('pressed',pressed(b.dataset.salKey));
   }
+  // Convert client pixels through the same object-fit:contain viewport as
+  // the renderer. A press on a black margin or between boxes is never a vote.
+  function tileAt(ev){
+    const q=s?.challenge;
+    if(phase!=='playing'||!q?.blocks.length)return -1;
+    const r=canvas.getBoundingClientRect();
+    const fit=Math.min(r.width/canvas.width,r.height/canvas.height);
+    if(!fit)return -1;
+    const x=(ev.clientX-r.left-r.width/2)/fit+canvas.width/2+Math.round(s.camX);
+    const y=(ev.clientY-r.top-r.height/2)/fit+canvas.height/2+Math.round(s.camY);
+    return q.blocks.findIndex(b=>x>=b.x-2&&x<=b.x+b.w+2&&y>=b.y-2&&y<=b.y+b.h+2);
+  }
+  const taps=new Map();
+  canvas.addEventListener('pointerdown',ev=>{
+    if(ev.button!==0)return;
+    const index=tileAt(ev);
+    if(index<0)return;
+    ev.preventDefault();canvas.setPointerCapture(ev.pointerId);
+    taps.set(ev.pointerId,{index,q:s.challenge,x:ev.clientX,y:ev.clientY});
+  });
+  canvas.addEventListener('pointerup',ev=>{
+    const t=taps.get(ev.pointerId);taps.delete(ev.pointerId);
+    if(t&&t.q===s?.challenge&&Math.hypot(t.x-ev.clientX,t.y-ev.clientY)<=15)answer(t.index);
+  });
+  for(const type of ['pointercancel','lostpointercapture'])canvas.addEventListener(type,e=>taps.delete(e.pointerId));
+  // Keep the system's long-press lookup away from held controls only.
+  for(const type of ['contextmenu','selectstart','dragstart'])dialog.addEventListener(type,e=>e.preventDefault(),true);
+  const padArea=$('sal-pad');
+  padArea.addEventListener('touchstart',ev=>{
+    if(ev.target.closest('[data-sal-key]')&&ev.cancelable&&window.PointerEvent)ev.preventDefault();
+  },{passive:false});
   for(const b of buttons){
+    b.draggable=false;
     const action=b.dataset.salKey;
     b.addEventListener('pointerdown',ev=>{
       if(phase!=='playing'||ev.button!==0)return;
@@ -381,7 +443,7 @@
     for(const type of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(type,ev=>{
       pointers.delete(ev.pointerId);updateKeys();
     });
-    b.addEventListener('contextmenu',ev=>ev.preventDefault());
+
     b.addEventListener('click',ev=>{
       if(ev.detail||phase!=='playing')return;
       if(action==='jump'){edge=true;return;}
@@ -403,8 +465,10 @@
     if(!s)return phase?{phase}:null;
     const q=s.challenge;
     return {phase,level:s.level,score:s.score,correct:s.correct,lives:s.lives,coins:s.coins,
-      x:s.player.x,y:s.player.y,question:q?{a:q.a,b:q.b,answers:q.answers.slice()}:null};
+      x:s.player.x,y:s.player.y,camX:s.camX,camY:s.camY,width:s.viewWidth,
+      question:q?{a:q.a,b:q.b,answers:q.answers.slice(),blocks:q.blocks.map(b=>({...b}))}:null};
   }
+  window.addEventListener('pagehide',()=>sound()?.stop());
   window.SaltosArcade={open,isOpen,close,key,release,pad,tick,snapshot,
     suspend(){clear();if(phase==='playing')pause();}};
 })();

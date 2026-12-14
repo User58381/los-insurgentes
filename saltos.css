@@ -192,3 +192,67 @@
     --h:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
   }
 }
+
+/* Keep the jump pad in place when the three math buttons appear. */
+#saltos-dialog,#saltos-dialog *{
+  -webkit-touch-callout:none;-webkit-user-select:none;user-select:none;
+  -webkit-user-drag:none;-webkit-tap-highlight-color:transparent;
+}
+#saltos-dialog :is(#sal-pad,#sal-pad *,#saltos-canvas){touch-action:none}
+#saltos-dialog #sal-voice {
+  padding:4px 9px;min-height:34px;font-size:14px;color:#c5d7e8;
+}
+#saltos-dialog #sal-voice[aria-pressed=true] {color:#83fff0;border-color:#4fa69f;background:#113e4e}
+#sal-prompt {margin:4px 0 3px;color:#bfeaff;font:700 clamp(12px,1.7vmin,16px)/1.15 system-ui;text-wrap:balance}
+#sal-quiz {max-width:560px}
+#sal-pad .sal-lesson {min-height:112px;min-width:0}
+#sal-answers {margin-top:7px}
+#saltos-dialog #sal-answers button{
+  color:#172345;font-size:clamp(20px,3.4vmin,29px);
+  border:2px solid #fed663;box-shadow:0 3px 0 #97541a,inset 0 3px 0 #fff0a8;
+  background:linear-gradient(#ffe88c,#ffc955);font-weight:950;
+  min-width:40px;text-shadow:0 1px 0 #ffffff61;
+}
+#saltos-dialog #sal-answers button:is(.selected,:active,:focus-visible){
+  background:#8ff9f2;border-color:#dffffe;box-shadow:0 3px 0 #247f98,inset 0 2px 0 #edffff
+}
+#saltos-dialog #sal-math{color:#fff4ad;letter-spacing:.02em;font-variant-numeric:tabular-nums}
+#saltos-dialog #sal-countdown{font-variant-numeric:tabular-nums;min-width:3.2em;padding:4px 5px;background:#18385a;border-radius:7px}
+#saltos-dialog #sal-countdown.urgent{color:#ffe3dd;background:#863329}
+#saltos-dialog #sal-tip{max-width:30em;text-wrap:balance}
+#saltos-dialog [data-sal-key].pressed {background-color:#116576;border-color:#75fff4}
+#saltos-dialog .sal-walk button,#saltos-dialog #saltos-jump {position:relative;isolation:isolate}
+#saltos-dialog .sal-walk button::after,#saltos-dialog #saltos-jump::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;
+}
+@media (prefers-reduced-motion:no-preference) {
+  #sal-quiz:not([hidden]) #sal-answers{animation:sal-aviso .75s ease-out 2}
+  @keyframes sal-aviso{
+    0%,100%{filter:none}
+    50%{filter:drop-shadow(0 0 5px #ffca4985) brightness(1.08)}
+  }
+}
+@media(orientation:portrait) and (min-height:550px){
+  #sal-pad .sal-lesson{min-height:clamp(115px,15.8dvh,144px)}
+  #sal-prompt{font-size:clamp(12px,3.4vw,17px);margin:5px 0}
+}
+@media(max-width:560px){
+  #sal-panel .sal-actions{flex-wrap:wrap;justify-content:center}
+  #sal-panel #sal-reset{padding-inline:6px;font-size:13px}
+  #saltos-dialog #sal-voice{font-size:13px}
+}
+@media(max-height:495px) {
+  #sal-pad .sal-lesson{min-height:87px}
+  #sal-answers{margin-top:3px}
+  #sal-prompt{font-size:11px;margin:2px 0}
+  #saltos-dialog #sal-voice{font-size:12px;min-height:29px}
+  #sal-panel .sal-actions{gap:5px}
+  #saltos-dialog #sal-answers button{font-size:19px}
+}
+@media(max-height:350px) {
+  #sal-pad .sal-lesson{min-height:55px}
+  #sal-prompt{display:none}
+  #sal-answers{margin:0}
+  #saltos-dialog #sal-answers button{min-width:30px;font-size:17px}
+  #sal-panel .sal-actions{gap:4px}
+}
