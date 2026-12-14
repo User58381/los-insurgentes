@@ -21,21 +21,32 @@ test('el uniforme se consulta por alumno sin leer el reloj ni copiar todo el cli
 });
 
 test('el dibujo responde al cambiar entre el clima de la sala y una demostración',()=>{
-  const weather=Weather.createBrowser({document:{}});
-  let fills=0;
-  const canvas={save(){},restore(){},fillRect(){fills++;},beginPath(){},ellipse(){},fill(){}};
-  const frame=()=>{fills=0;weather.draw(canvas,360,740,1);return fills;};
-  assert.equal(frame(),0);
+  const brush=new Proxy({createRadialGradient:()=>({addColorStop(){}})},{
+    get:(obj,key)=>obj[key]||(()=>{})
+  });
+  let sheets=0,images=0,flakes=0;
+  const document={createElement(){sheets++;return {getContext:()=>brush};}};
+  const weather=Weather.createBrowser({document});
+  const canvas={save(){},restore(){},drawImage(){images++;},beginPath(){},moveTo(){},rect(){},arc(){flakes++;},fill(){}};
+  function frame(){
+    images=flakes=0;
+    weather.draw(canvas,360,740,1);
+    return images>0?flakes>0?'snow':'clouds':'clear';
+  }
+  assert.equal(frame(),'clear');
+  assert.equal(sheets,0);
   weather.setShared({temperature:12,code:3,receivedAt:1},true);
-  assert.equal(frame(),1);
+  assert.equal(frame(),'clouds');
   weather.setDemo('clear');
-  assert.equal(frame(),0);
+  assert.equal(frame(),'clear');
   weather.setShared({temperature:0,code:71,receivedAt:2},true);
-  assert.equal(frame(),0);
+  assert.equal(frame(),'clear');
   weather.setDemo(null);
-  assert.equal(frame(),66);
+  assert.equal(frame(),'snow');
+  assert(flakes>60&&flakes<=208);
+  assert.equal(sheets,2,'niebla, nubes y nieve comparten la misma textura y capa de luz');
   weather.setShared(null,false);
-  assert.equal(frame(),0);
+  assert.equal(frame(),'clear');
 });
 
 test('cada WAV comparte su carga y al cerrar se descartan las descargas en curso',async()=>{

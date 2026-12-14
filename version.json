@@ -1,5 +1,5 @@
 {
-  "version": "v26-d73779873b13fcef",
+  "version": "v26-3281296ee20ac47b",
   "assets": {
     "Pacman_Educativo_Web.html": "50d94181dff87ea1e2e1",
     "adventure-save.js": "7db5179781a8d99c3cbd",
@@ -49,12 +49,12 @@
     "audio.js": "10ca4cff22a308304f7f",
     "bootstrap.js": "9338e2265d5d61edd142",
     "character-ui.js": "42ccfa8b9694ae0ba132",
-    "characters.js": "53ba1570b7092c2e4057",
+    "characters.js": "d888e3b35542742cd6c0",
     "cloud-save.js": "3c7d799d18a597bfb4f2",
     "controls-ui.js": "239d38faaae64986ba98",
     "controls.css": "09dd293f2c7589816027",
     "engine.js": "5452a16036f21d187705",
-    "game.js": "8fb0b69f7ea5b6221a3a",
+    "game.js": "e3598d796a239c029f34",
     "hide-seek-engine.js": "d220688a109c373ce15e",
     "hide-seek-ui.js": "e7280865f15e790fc8f2",
     "hide-seek.css": "052f653457e8625f793c",
@@ -100,8 +100,8 @@
     "theater-song.js": "82f93c80ceb9d058486f",
     "theater-ui.js": "17bc907737a705c94701",
     "update-runtime.js": "8bbe5f98167b661b575d",
-    "weather.css": "e7967937380a58414477",
-    "weather.js": "708e5d9802e8dc631593",
+    "weather.css": "c21fefc971b4f26d521c",
+    "weather.js": "8ee9d751efadbb3a3696",
     "maquinita.html": "d2203f342fdf410de69b"
   }
 }

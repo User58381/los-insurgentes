@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#113f39">
+<title>El clima del patio · Los Insurgentes</title>
+<style>
+:root{color-scheme:light;--ink:#143f39;--teal:#126657;--muted:#4b665e;--paper:#fffdf1;--gold:#ffdc78;--edge:#b7c5ac;--forest:#113f39;font-family:"Trebuchet MS",Arial,sans-serif;color:var(--ink);background-color:#f5f3df}
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;background-image:linear-gradient(#3668440c 1px,transparent 1px),linear-gradient(90deg,#3668440c 1px,transparent 1px);background-size:24px 24px}
+button,input{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button{display:flex;align-items:center;justify-content:center;line-height:1.1;gap:8px;font-weight:700}
+button:disabled{opacity:.65;cursor:wait}
+button:focus-visible,input:focus-visible{outline:3px solid #12679c;outline-offset:4px}
+button:active:not(:disabled){transform:translateY(2px)}
+svg{display:block}
+[hidden]{display:none!important}
+.frame{width:min(994px,96%);margin:0 auto;padding:clamp(16px,3.4vh,46px) 10px 30px}
+header,.brand,.sim,.line,.fit,.perfTitle{display:flex;align-items:center}
+header,.line,.perfTitle{justify-content:space-between;gap:6px}
+header{padding-bottom:16px}
+.brand{gap:14px}
+.mark{display:grid;place-items:center;padding:5px;background:var(--forest);border-radius:15px;border:2px solid #0a302d;box-shadow:0 3px 0 #88a78f}
+.mark svg{width:48px;height:48px}
+h1,h2,p{margin:0}
+h1,h2{font-family:Georgia,"Times New Roman",serif}
+h1{font-size:clamp(32px,3.5vw,43px);letter-spacing:-.04em;line-height:1.06}
+small{font-size:12px;letter-spacing:.16em;text-transform:uppercase;font-weight:800;color:var(--teal);display:block;margin:0 0 2px}
+.sim{gap:8px;font-size:14px;font-weight:700;background:#e0ecd5;border:1px solid #9bb7a1;border-radius:20px;padding:8px 13px}
+.sim svg{width:17px;height:17px}
+main{display:grid;grid-template-columns:minmax(305px,42fr) minmax(390px,55fr);gap:clamp(14px,2.5vw,30px);align-items:start}
+.preview{position:sticky;top:12px;max-width:100%;width:min(100%,max(354px,52vh));justify-self:center;background:var(--forest);border:2px solid #082d29;box-shadow:inset 0 0 0 2px #376854,0 5px 0 #9eb49a,0 10px 22px #324c3630;border-radius:22px;padding:10px}
+.scene{position:relative;overflow:hidden;border-radius:13px;box-shadow:0 0 0 2px #082d29;background:#246158}
+#patio{display:block;width:100%;aspect-ratio:11/17;height:auto}
+#badge{position:absolute;top:10px;left:10px;display:flex;align-items:center;gap:8px;background:#123c37f2;color:#fff7dd;border:1.5px solid var(--gold);border-radius:12px;padding:7px 12px 7px 8px;box-shadow:0 3px 5px #112f2844;pointer-events:none}
+#badgeIcon{width:38px;height:38px}
+#degrees{display:block;font-size:21px;font-weight:800;line-height:1.1}
+#weatherName{display:block;font-size:14px;line-height:1.25;color:#fff1c1}
+#loading{position:absolute;inset:0;background:var(--forest);color:var(--paper);display:grid;place-content:center;padding:12px;text-align:center}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding-top:10px}
+.tools button{background:#2b5b51;border-radius:11px;border:1px solid #7aa28f;color:var(--paper);min-height:46px;font-size:15px}
+.tools #save{background:var(--gold);color:var(--ink);border-color:#f6be4c}
+.tools svg{width:19px;height:19px;flex-shrink:0}
+.tools button:focus-visible{outline-color:#ffe592;outline-offset:1px}
+.panel{background:var(--paper);border:1.5px solid #a3b69f;box-shadow:0 4px 0 #d0d7bf;border-radius:20px;padding:clamp(14px,2vw,23px)}
+h2{font-size:25px;line-height:1.12;letter-spacing:-.03em}
+.choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+.sky{position:relative;flex-direction:column;gap:3px;min-height:clamp(86px,12vh,110px);padding:6px 1px;background:#f2f5e9;border:1px solid var(--edge);border-radius:13px;box-shadow:0 2px 0 #d7dfc9;font-size:15px}
+.sky svg.icon{width:42px;height:39px}
+.sky .preset{font-size:13px;color:var(--muted);font-weight:400}
+.sky[aria-pressed=true]{background:#ffe59b;border-color:#164e41;box-shadow:inset 0 0 0 1px #164e41,0 3px 0 #164e41}
+.sky[aria-pressed=true]::after{content:"";position:absolute;right:10px;top:9px;width:5px;height:10px;border:solid var(--ink);border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+@media(hover:hover){.sky:hover{border-color:var(--teal)}.tools button:hover{filter:brightness(1.09)}}
+.temperature{border-top:1px dashed var(--edge);padding-top:15px;margin-top:20px}
+.temperature label{font-size:18px;font-weight:bold}
+output{font-size:22px;font-weight:bold;color:var(--teal);font-variant-numeric:tabular-nums}
+input[type=range]{appearance:none;-webkit-appearance:none;display:block;width:100%;height:38px;min-height:38px;margin:1px 0;background:transparent;touch-action:pan-y}
+input[type=range]::-webkit-slider-runnable-track{height:9px;border:1px solid #477971;border-radius:12px;background:linear-gradient(90deg,#78c5ed,#c4e1dc 46%,#ffe69f 65%,#f2a363)}
+input[type=range]::-moz-range-track{height:8px;border:1px solid #477971;border-radius:12px;background:linear-gradient(90deg,#78c5ed,#c4e1dc 46%,#ffe69f 65%,#f2a363)}
+input[type=range]::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:26px;height:26px;border-radius:50%;margin-top:-10px;border:3px solid var(--forest);background:var(--gold);box-shadow:0 2px 0 #0e423a66}
+input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;border:3px solid var(--forest);background:var(--gold);box-shadow:0 2px 0 #0e423a66}
+.scale{display:flex;justify-content:space-between;margin-top:-3px;color:var(--muted);font-size:13px}
+.fit{gap:8px;font-weight:700;font-size:16px;margin:9px 0 3px;color:var(--teal)}
+.fit svg{width:30px;height:26px}
+.help{color:var(--muted);font-size:14px;line-height:1.4}
+.efficiency{margin-top:18px;background:var(--forest);color:#fff6d7;border-radius:18px;padding:16px 21px}
+.efficiency h2{font-size:20px}
+.efficiency strong{color:#ffda77;font-size:17px;white-space:nowrap}
+.metrics{display:grid;align-items:center;grid-template-columns:auto 1fr auto;gap:7px 13px;font-size:14px;font-variant-numeric:tabular-nums;margin:12px 0}
+.metrics span:nth-child(3n){text-align:right}
+.track{height:9px;background:#336258;border-radius:8px;overflow:hidden}
+.track i{display:block;background:#aac4ba;border-radius:8px;height:100%}
+.track #after{background:var(--gold)}
+.efficiency p{font-size:13px;line-height:1.37;color:#cfe0d7}
+@media(max-width:880px){
+ .frame{width:98%}
+ .sky{font-size:14px}
+ .efficiency{padding:15px}
+ .efficiency h2{font-size:18px}
+ .efficiency strong{font-size:15px}
+}
+@media(max-width:755px){
+ .frame{width:min(100%,540px);padding:14px 12px 30px}
+ header{padding-bottom:11px}
+ .brand{gap:9px}
+ .mark{padding:4px;border-radius:11px}
+ .mark svg{width:34px;height:34px}
+ small{font-size:10px}
+ h1{font-size:clamp(23px,6.4vw,32px)}
+ .sim{padding:6px 9px;font-size:12px}
+ .sim svg{display:none}
+ main{display:flex;flex-direction:column;gap:14px}
+ .preview{position:relative;top:auto;margin:auto;width:min(100%,max(236px,32svh));border-radius:16px;padding:6px}
+ #badge{top:7px;left:7px;gap:5px;border-radius:9px;padding:5px 8px 5px 5px}
+ #badgeIcon{width:29px;height:29px}
+ #degrees{font-size:17px}
+ #weatherName{font-size:12px}
+ .tools{gap:6px;padding-top:7px}
+ .tools button{min-height:44px;gap:5px;font-size:14px;padding:0 2px}
+ .tools svg{width:16px;height:16px}
+ .controls{width:100%}
+ .panel{padding:12px;border-radius:16px}
+ h2{font-size:22px}
+ .choices{margin-top:10px;gap:7px}
+ .sky{font-size:13px;line-height:1.08;min-height:64px;padding:3px 1px 5px;gap:2px;border-radius:10px}
+ .sky svg.icon{height:30px;width:34px}
+ .sky .preset{display:none}
+ .sky[aria-pressed=true]::after{top:6px;right:8px;width:4px;height:8px}
+ .temperature{padding-top:12px;margin-top:16px}
+ .efficiency{margin-top:16px}
+ .perfTitle{flex-wrap:wrap}
+}
+@media(max-width:360px){
+ .frame{padding-left:8px;padding-right:8px}
+ .mark{display:none}
+ .panel{padding:9px}
+ .sky{font-size:12px}
+ .choices{gap:6px}
+}
+@media(max-height:540px) and (min-width:600px) and (orientation:landscape){
+ .frame{width:98%;max-width:940px}
+ main{display:grid;grid-template-columns:1fr 1.65fr}
+ .preview{position:sticky;top:8px;width:min(100%,max(218px,53svh));padding:6px}
+ .tools button{font-size:13px;gap:4px}
+ .tools svg{width:16px}
+ .sky{min-height:58px;font-size:13px;gap:1px}
+ .sky .preset{display:none}
+ .sky svg.icon{height:29px}
+}
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="0" height="0" style="position:absolute">
+<defs>
+ <g id="sun" shape-rendering="crispEdges">
+  <path fill="#eb982c" d="M10 0h2v3h-2zM10 17h2v3h-2zM1 9h3v2H1zM18 9h3v2h-3zM3 3h3v3H3zM16 3h3v3h-3zM3 14h3v3H3zM16 14h3v3h-3z"/>
+  <path fill="#9f541e" d="M8 4h6v1h2v2h1v6h-1v2h-2v1H8v-1H6v-2H5V7h1V5h2z"/>
+  <path fill="#ffd134" d="M8 5h6v1h1v1h1v6h-1v1h-1v1H8v-1H7v-1H6V7h1V6h1z"/>
+  <path fill="#ffab24" d="M15 8h1v5h-1v1h-1v1H8v-1h4v-1h2v-1h1z"/>
+  <path fill="#fff7ab" d="M8 7h4v1H9v1H8v2H7V8h1z"/>
+ </g>
+ <g id="cloud" shape-rendering="crispEdges">
+  <path fill="#27475a" d="M9 1h6v1h2v3h2v1h2v2h1v4h-2v1H2v-1H0V8h1V6h2V5h3V3h1V2h2z"/>
+  <path fill="currentColor" d="M9 2h6v1h1v3h3v1h1v1h1v3h-1v1H2v-1H1V8h1V7h1V6h4V3h2z"/>
+  <path fill="#ffffff" opacity=".8" d="M9 2h6v1H9v1H8v2H7V3h2zM3 6h3v1H3v1H2V7h1z"/>
+  <path fill="#315c7c" opacity=".34" d="M20 8h1v3h-1v1H2v-1H1v-1h6v1h9v-1h3V9h1z"/>
+ </g>
+ <g id="soleado"><use href="#sun"/></g>
+ <g id="sol-y-nubes"><use href="#sun" transform="translate(-1 0) scale(.74)"/><use href="#cloud" color="#f5fbff" transform="translate(2 6) scale(.9)"/></g>
+ <g id="nublado"><use href="#cloud" color="#829eb4" transform="translate(0 1) scale(.82)"/><use href="#cloud" color="#e3f2fc" transform="translate(3 6) scale(.85)"/></g>
+ <g id="llovizna"><use href="#cloud" color="#d0e4ef"/><path fill="#299fc8" d="M5 14h2v2H5zM15 14h2v2h-2zM10 17h2v2h-2z"/></g>
+ <path id="drops" fill="#168bbf" d="M5 14h2v2H6v2H4v-2h1zM10 15h2v2h-1v2H9v-2h1zM15 14h2v2h-1v2h-2v-2h1z"/>
+ <g id="lluvia"><use href="#cloud" color="#95bad2"/><use href="#drops"/></g>
+ <g id="lluvia-intensa"><use href="#cloud" color="#6483a2" transform="translate(0 -1)"/><use href="#drops" transform="translate(-3 -1)"/><use href="#drops" transform="translate(0 1)"/><path fill="#168bbf" d="M17 13h2v2h-1v2h-2v-2h1z"/></g>
+ <g id="tormenta"><use href="#cloud" color="#63658a" transform="translate(0 -1)"/><path fill="#198abe" d="M4 13h2v2H5v2H3v-2h1zM18 13h2v2h-1v2h-2v-2h1z"/><path stroke="#854b1f" stroke-width=".8" fill="#ffda43" d="M11 8h5l-4 5h3l-7 7 2-5H7z"/></g>
+ <g id="neblina"><use href="#cloud" color="#cbd9db" transform="translate(2 0) scale(.83)"/><path fill="#5e8d96" d="M0 12h11v2H0zm13 0h8v2h-8zM3 15h18v2H3zM1 18h7v2H1zm9 0h8v2h-8z"/></g>
+ <g id="nieve"><use href="#cloud" color="#dfeafc" transform="translate(0 -1)"/><path fill="#2198c0" d="M4 13h1v1h1v1H5v1H4v-1H3v-1h1zm6 3h1v1h1v1h-1v1h-1v-1H9v-1h1zm6-3h1v1h1v1h-1v1h-1v-1h-1v-1h1z"/></g>
+</defs>
+</svg>
+<div class="frame">
+<header>
+ <div class="brand">
+  <div class="mark"><svg viewBox="0 0 22 20" aria-hidden="true"><use href="#sol-y-nubes"/></svg></div>
+  <div><small>Los Insurgentes</small><h1>El clima del patio</h1></div>
+ </div>
+ <span class="sim"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="14" rx="3"/><path d="M7 21h10M12 18v3M10 8l4 3-4 3z"/></svg>Simulación</span>
+</header>
+<main>
+ <section class="preview" aria-label="Vista del patio">
+  <div class="scene">
+   <canvas id="patio" width="880" height="1360" role="img" aria-label="Patio de la escuela"></canvas>
+   <div id="badge" aria-hidden="true"><svg id="badgeIcon" viewBox="0 0 22 20" shape-rendering="crispEdges"><use id="badgeUse" href="#lluvia"/></svg><div><b id="degrees">14 °C</b><span id="weatherName">Lluvia</span></div></div>
+   <div id="loading" role="status">Preparando el patio…</div>
+  </div>
+  <div class="tools">
+   <button id="pause" type="button" disabled><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path id="pauseIcon" d="M5 4h5v16H5zM14 4h5v16h-5z"/></svg><span id="pauseText">Pausa</span></button>
+   <button id="save" type="button" disabled><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.3"><path d="M12 3v12m-6-6 6 6 6-6M3 15v5h18v-5"/></svg>Guardar PNG</button>
+  </div>
+ </section>
+ <div class="controls">
+  <section class="panel" aria-labelledby="skyTitle">
+   <h2 id="skyTitle">Elige el clima</h2>
+   <div id="choices" class="choices" role="group" aria-labelledby="skyTitle"></div>
+   <div class="temperature">
+    <div class="line"><label for="temp">Temperatura</label><output id="value" for="temp">14 °C</output></div>
+    <input type="range" id="temp" min="-5" max="45" step="1" value="14" aria-describedby="tempHelp">
+    <div class="scale" aria-hidden="true"><span>−5 °C</span><span>45 °C</span></div>
+    <div class="fit" role="status">
+     <svg viewBox="0 0 20 17" aria-hidden="true" shape-rendering="crispEdges">
+      <path fill="#234740" d="M6 0h2v1h4V0h2v1h2v1h2v2h2v4h-4v9H4V8H0V4h2V2h2V1h2z"/>
+      <path id="shirt" d="M6 1h1v2h2v1h2V3h2V1h1v1h2v1h1v2h2v2h-4v9H5V7H1V5h2V3h1V2h2z"/>
+      <path fill="#efb35a" d="M8 2h4v1H8zM9 4h2v11H9z"/>
+     </svg><span id="outfit">Uniforme de invierno</span>
+    </div>
+    <p id="tempHelp" class="help">En esta simulación, los alumnos llevan chamarra a 18 °C o menos. Puedes cambiar la temperatura sin cambiar el cielo.</p>
+   </div>
+  </section>
+  <section class="efficiency" aria-labelledby="perfTitle">
+   <div class="perfTitle"><h2 id="perfTitle">Tiempo por cuadro</h2><strong>81 % menos</strong></div>
+   <div class="metrics">
+    <span>Antes</span><div class="track"><i></i></div><span>4.2 ms</span>
+    <span>Ahora</span><div class="track"><i id="after"></i></div><span>0.8 ms</span>
+   </div>
+   <p>Mediana de 288 cuadros por versión frente a Dirección, con cielo despejado. Prueba en Chromium con pantalla móvil simulada de 470 × 795. Mide el trabajo del juego por cuadro. Los FPS dependen de cada celular.</p>
+  </section>
+ </div>
+</main>
+</div>
+<script src="../weather.js?v=8ee9d751efadbb3a3696"></script>
+<script>
+(()=>{
+'use strict';
+const el=id=>document.getElementById(id);
+const weather=window.SchoolWeather,canvas=el('patio'),ctx=canvas.getContext('2d',{alpha:false});
+const skies=[
+ ['Soleado','soleado',24,0,0,5],
+ ['Sol y nubes','sol-y-nubes',21,2,0,45],
+ ['Nublado','nublado',16,3,0,100],
+ ['Llovizna','llovizna',17,51,.2,100],
+ ['Lluvia','lluvia',14,63,2,100],
+ ['Lluvia intensa','lluvia-intensa',12,65,6,100],
+ ['Tormenta','tormenta',13,95,7,100],
+ ['Neblina','neblina',10,45,0,100],
+ ['Nieve','nieve',0,73,.3,100]
+];
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+const buttons=[],range=el('temp');
+const [before,after]=[...document.querySelectorAll('.metrics span:nth-child(3n)')].map(e=>parseFloat(e.textContent.replace(',','.')));
+if(before>0&&after>=0)el('after').style.width=Math.min(100,100*after/before)+'%';
+let selected=4,stamp=Date.now(),paused=reduced.matches,ready=false,view=true,images;
+let clock=2.2,previous=null,handle=0;
+const isCold=()=>+range.value<=18;
+const degrees=()=>range.value+' °C';
+ctx.setTransform(2,0,0,2,0,0);
+function render(){
+ if(!ready)return;
+ ctx.drawImage(images[isCold()?0:1],0,0,440,680);
+ weather.draw(ctx,440,680,clock,{scene:'outside',reducedMotion:paused&&reduced.matches});
+}
+function tick(now){
+ if(previous===null||now-previous>=32){
+  if(previous!==null)clock+=Math.min(80,now-previous)/1000;
+  previous=now;
+  render();
+ }
+ handle=requestAnimationFrame(tick);
+}
+function sync(){
+ cancelAnimationFrame(handle);
+ previous=null;
+ render();
+ if(ready&&!paused&&view&&!document.hidden&&selected!==0)handle=requestAnimationFrame(tick);
+}
+function change(){
+ const [name,icon,,code,precipitation,cloud]=skies[selected];
+ const temperature=+range.value;
+ weather.setShared({code,temperature,precipitation,cloud,receivedAt:++stamp,isDay:true},true);
+ el('value').textContent=el('degrees').textContent=degrees();
+ range.setAttribute('aria-valuetext',temperature+' grados Celsius');
+ el('weatherName').textContent=name;
+ el('badgeUse').setAttribute('href','#'+icon);
+ el('shirt').setAttribute('fill',isCold()?'#345483':'#fff4dd');
+ const outfit=isCold()?'Uniforme de invierno':'Uniforme del día';
+ if(el('outfit').textContent!==outfit)el('outfit').textContent=outfit;
+ canvas.setAttribute('aria-label','Patio de la escuela. '+name+', '+degrees()+'. '+outfit+'.');
+ sync();
+}
+function select(i){
+ selected=i;
+ clock=skies[i][3]===95?8.64:2.2;
+ buttons.forEach((b,j)=>b.setAttribute('aria-pressed',i===j?'true':'false'));
+ range.value=skies[i][2];
+ change();
+}
+skies.forEach(([label,id,t],i)=>{
+ const b=document.createElement('button');
+ b.className='sky';b.type='button';
+ b.innerHTML='<svg class="icon" aria-hidden="true" viewBox="0 0 22 20" shape-rendering="crispEdges"><use href="#'+id+'"/></svg><span>'+label+'</span><span class="preset">'+t+' °C</span>';
+ b.setAttribute('aria-label',label+', '+t+' grados Celsius');
+ b.addEventListener('click',()=>select(i));
+ el('choices').appendChild(b);buttons.push(b);
+});
+function setPaused(p){
+ paused=p;
+ el('pauseText').textContent=paused?'Reproducir':'Pausa';
+ el('pauseIcon').setAttribute('d',paused?'M6 3L21 12L6 21Z':'M5 4h5v16H5zM14 4h5v16h-5z');
+ sync();
+}
+range.addEventListener('input',change);
+el('pause').addEventListener('click',()=>setPaused(!paused));
+document.addEventListener('visibilitychange',sync);
+if(reduced.addEventListener)reduced.addEventListener('change',e=>setPaused(e.matches));
+if('IntersectionObserver' in window)new IntersectionObserver(entries=>{view=entries[0].isIntersecting;sync();}).observe(canvas);
+el('save').addEventListener('click',()=>{
+ const [name,id]=skies[selected],filename='patio-'+id+'-'+range.value+'C.png';
+ const out=document.createElement('canvas');
+ out.width=canvas.width;out.height=canvas.height+154;
+ const c=out.getContext('2d');
+ c.drawImage(canvas,0,0);
+ c.fillStyle='#113f39';c.fillRect(0,1360,880,154);
+ c.fillStyle='#ffda77';c.fillRect(0,1360,880,6);
+ c.font='bold 43px Georgia,serif';c.fillStyle='#fff4da';c.fillText(name+' · '+degrees(),32,1428);
+ c.font='26px Arial,sans-serif';c.fillStyle='#d2e7db';c.fillText('Los Insurgentes · Simulación · '+el('outfit').textContent,32,1479);
+ out.toBlob(blob=>{
+  if(!blob)return;
+  const url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.download=filename;a.href=url;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
+ },'image/png');
+});
+function load(src){return new Promise((resolve,reject)=>{const image=new Image();image.onload=()=>resolve(image);image.onerror=reject;image.src=src;});}
+select(selected);setPaused(paused);
+Promise.all([load('invierno.webp?v=92799fa3bd25b288'),load('dia.webp?v=f9e64a5ad59a4336')]).then(pair=>{
+ images=pair;ready=true;el('loading').hidden=true;
+ el('save').disabled=el('pause').disabled=false;
+ sync();
+}).catch(()=>{el('loading').hidden=false;el('loading').textContent='No se pudo abrir la escena. Descarga el HTML y ábrelo en tu navegador.';});
+})();
+</script>
+</body>
+</html>

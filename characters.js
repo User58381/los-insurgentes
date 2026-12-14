@@ -62,6 +62,53 @@
     const column=winter?4+(actor.style==='girl'?1:0):(!options.ignoreWeather&&weather?.uniformColumn?weather.uniformColumn(actor,day,normal,alternate):normal);
     return {key:'students',rect:game.STUDENT_FRAMES[row][column],baseHeight:game.STUDENT_FRAMES[0][column][3],column,winter};
   }
+  // Drawing an atlas sub-rectangle can make mobile Chrome process the whole
+  // sheet on every draw. Crop at native size once per pose, never per actor,
+  // zoom level or animation step. All atlas coordinates are immutable.
+  const POSES=new WeakMap(),pending=[];
+  const MAX_POSES=32; // Largest sheet: 8 uniforms × 4 directions.
+  function scheduleCrop(){
+    if(typeof requestIdleCallback==='function')requestIdleCallback(cropNext,{timeout:120});
+    else setTimeout(cropNext,16);
+  }
+  async function cropNext(){
+    // Keep the current request at the head until it settles, so other draws
+    // can enqueue work but never start a second batch in parallel.
+    const {cache,image,rect}=pending[0], [sx,sy,w,h]=rect;
+    let crop=null;
+    if(typeof createImageBitmap==='function'){
+      try{crop=await createImageBitmap(image,sx,sy,w,h);}catch(_){}
+    }
+    if(!crop&&typeof document!=='undefined'){
+      try{
+        const c=document.createElement('canvas');c.width=w;c.height=h;
+        c.getContext('2d').drawImage(image,sx,sy,w,h,0,0,w,h);
+        crop=c;
+      }catch(_){}
+    }
+    cache.set(rect,crop); // A failed crop keeps the original atlas path.
+    pending.shift();
+    if(pending.length)scheduleCrop();
+  }
+  function pose(image,rect){
+    let cache=POSES.get(image);
+    if(!cache){
+      if(!image.naturalWidth||image.complete===false)return null;
+      cache=new Map();POSES.set(image,cache);
+    }
+    if(cache.has(rect))return cache.get(rect);
+    if(cache.size>=MAX_POSES)return null;
+    cache.set(rect,null);
+    pending.push({cache,image,rect});
+    if(pending.length===1)scheduleCrop();
+    return null;
+  }
+  function prepare(game,images){
+    for(const teacher of game.TEACHERS){
+      const image=images[teacher.assetKey],outside=teacher.positions.outside;
+      if(image&&outside&&teacher.frames)pose(image,frame(game,{...teacher,kind:'staff'},1,outside.facing).rect);
+    }
+  }
   // Reuse the original faces, hair, outline and four-direction animation rig.
   // Only clothing pixels are recolored; sleeves, seams and white piping are
   // rendered on the same native canvas grid. No extra downloaded sprite is needed.
@@ -70,7 +117,7 @@
     if(typeof document==='undefined')return null;
     let cache=WINTER_CACHE.get(image);if(!cache){cache=new Map();WINTER_CACHE.set(image,cache);}
     const key=actor.style+':'+facing;if(cache.has(key))return cache.get(key);
-    const [sx,sy,w,h,ax]=spec.rect,c=document.createElement('canvas');c.width=w;c.height=h;const context=c.getContext('2d');
+    const [sx,sy,w,h,ax]=spec.rect,c=document.createElement('canvas');c.width=w;c.height=h;const context=c.getContext('2d',{willReadFrequently:true});
     context.drawImage(image,sx,sy,w,h,0,0,w,h);
     try{
       const pixels=context.getImageData(0,0,w,h),a=pixels.data,girl=actor.style==='girl',back=facing==='up',side=facing==='left'||facing==='right';
@@ -90,9 +137,8 @@
           a[k]=color[0];a[k+1]=color[1];a[k+2]=color[2];
         }
       }
-      context.putImageData(pixels,0,0);
       // Narrow white sports piping follows opaque garment pixels, preserving the silhouette.
-      const painted=context.getImageData(0,0,w,h),b=painted.data;
+      const b=pixels.data;
       for(let y=Math.round(h*.55);y<Math.round(h*.91);y++){
         const leg=y>h*.73,sideBand=side?(facing==='left'?ax+w*.13:ax-w*.13):null;
         const candidates=side?[Math.round(sideBand)]:[Math.round(ax-w*(leg?.235:.345)),Math.round(ax+w*(leg?.235:.345))];
@@ -102,7 +148,7 @@
           if(garment){b[k]=226;b[k+1]=235;b[k+2]=239;}
         }
       }
-      context.putImageData(painted,0,0);
+      context.putImageData(pixels,0,0);
       if(facing==='down'){
         // The jacket is open over a red polo, with a light zipper and a school badge.
         context.strokeStyle='#aebdc9';context.lineWidth=1.4;
@@ -110,12 +156,13 @@
         context.strokeStyle='#e5e9ef';context.lineWidth=2;context.strokeRect(Math.round(ax+w*.17),Math.round(h*.55),5,6);
       }
       cache.set(key,c);return c;
-    }catch(_){return null;}
+    }catch(_){cache.set(key,null);return null;}
   }
   function draw(ctx,game,images,actor,day,x,y,height,facing='down',motion=null){
-    let spec=frame(game,actor,day,facing,motion||{}),image=images[spec.key];if(!image)return;
-    if(spec.winter){const dressed=winterSprite(image,spec,actor,facing);if(dressed){image=dressed;spec={...spec,rect:[0,0,spec.rect[2],spec.rect[3],spec.rect[4],spec.rect[5]]};}}
-    const [sx,sy,sw,sh,ax,ay]=spec.rect,scale=height/spec.baseHeight,dx=x-ax*scale,dy=y-ay*scale;
+    const spec=frame(game,actor,day,facing,motion||{}),atlas=images[spec.key];if(!atlas)return;
+    const crop=spec.winter?winterSprite(atlas,spec,actor,facing):pose(atlas,spec.rect);
+    const image=crop||atlas,sx=crop?0:spec.rect[0],sy=crop?0:spec.rect[1];
+    const [,,sw,sh,ax,ay]=spec.rect,scale=height/spec.baseHeight,dx=x-ax*scale,dy=y-ay*scale;
     ctx.imageSmoothingEnabled=false;
     if(!motion?.walking||motion.reducedMotion){ctx.drawImage(image,sx,sy,sw,sh,dx,dy,sw*scale,sh*scale);return;}
     const row={down:0,left:1,right:2,up:3}[facing]??0;
@@ -146,5 +193,5 @@
     if(right<sw)ctx.rect(dx+right*scale,dy+lowerY*scale,(sw-right)*scale+1,legHeight+1);
     ctx.clip();ctx.drawImage(image,sx,sy,sw,sh,dx,dy,sw*scale,sh*scale);ctx.restore();
   }
-  return {list,selectable,find,select,selectStudent,frame,draw};
+  return {list,selectable,find,select,selectStudent,frame,prepare,draw};
 });

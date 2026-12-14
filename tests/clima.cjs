@@ -68,7 +68,7 @@ test('neblina y lluvia sólo en exteriores, intensidad y movimiento reducido',()
  assert(streaks(frame('storm'))>streaks(rain));
  assert.notDeepEqual(frame('rain','outside',4),rain);
  assert.deepEqual(frame('rain','outside',4,true),frame('rain','outside',17,true));
- assert.equal(tiles,1);
+ assert.equal(tiles,2,'la textura y su capa de luz se reutilizan');
 });
 
 test('horarios independientes para el alumno, los jugadores en línea y los NPC con prioridad de invierno',()=>{
@@ -128,4 +128,36 @@ test('6.º B sigue su horario de lunes a viernes, con dos opciones de jueves y e
    weather.setSettings({regular6B:false,regular3A:false});
    assert.deepEqual(week(),regular);
  }finally{global.SchoolWeather=old;}
+});
+
+test('el visor permite nueve climas, líneas por intensidad y relámpagos sin destellos de pantalla completa',()=>{
+ const brush=new Proxy({createRadialGradient:()=>({addColorStop(){}})},{get:(a,k)=>a[k]||(()=>{})});
+ let strokes=0,lines=0,skyRefresh=0,maxSize=0;
+ brush.clearRect=()=>skyRefresh++;
+ const document={createElement:()=>({getContext:()=>brush})};
+ const weather=W.createBrowser({document});
+ const ctx=new Proxy({
+  stroke(){strokes++;},lineTo(){lines++;},
+  drawImage(canvas){maxSize=Math.max(maxSize,canvas.width,canvas.height);},
+  fillRect(){assert.fail('el rayo no debe iluminar toda la pantalla');}
+ },{get:(a,k)=>a[k]||(()=>{})});
+ function sample(mode,time=.7,reducedMotion=false){
+  weather.setDemo(mode);
+  lines=strokes=0;
+  weather.draw(ctx,390,844,time,{reducedMotion});
+  assert.equal(weather.snapshot().source,'demo');
+  return {lines,strokes};
+ }
+ for(const id of ['clear','partly','cloudy','fog','snow'])assert.equal(sample(id).lines,0);
+ const drizzle=sample('drizzle'),normal=sample('rain'),heavy=sample('heavy');
+ assert(drizzle.lines<normal.lines&&normal.lines<heavy.lines);
+ assert(heavy.lines<sample('storm').lines);
+ assert(sample('storm').strokes>sample('storm',3).strokes);
+ assert.equal(sample('storm',.7,true).strokes,normal.strokes);
+ const start=skyRefresh;
+ sample('rain',10);sample('rain',10.02);sample('rain',10.04);
+ assert.equal(skyRefresh-start,1);
+ weather.draw(ctx,3840,2160,10.04);
+ assert(maxSize<=460);
+ assert(lines<500);
 });

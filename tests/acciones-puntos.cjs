@@ -8,7 +8,7 @@ const Patio=require('../playground-engine.js'), Maze=require('../pacman-engine.j
 // Exercise the same event consumers as the game, without a clock, network or rendering.
 function ui(name,repeat=true,guest=false){
   const awards=[];
-  const element=()=>({getContext(){},setAttribute(){},querySelectorAll:()=>[],addEventListener(){},append(){}});
+  const element=()=>({getContext(){},setAttribute(){},querySelector:element,querySelectorAll:()=>[],addEventListener(){},append(){}});
   const sandbox={
     SchoolHideSeek:Hide,SchoolPlayground:Patio,SchoolMissions:Missions,TheaterRhythm:Rhythm,PacmanGame:Maze,
     SchoolGamePoints:{record:key=>awards.push(key)},SchoolSala:{repeatScores:()=>repeat,isGuest:()=>guest},

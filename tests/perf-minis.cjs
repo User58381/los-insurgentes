@@ -54,13 +54,13 @@ function arcade(){
   function element(id){
     if(!nodes.has(id))nodes.set(id,{
       getContext(){return {};},classList:{toggle(){}},style:{setProperty(){}},
-      addEventListener(){},querySelectorAll(){return [];},showModal(){this.open=true;},
+      addEventListener(){},setAttribute(){},querySelector:element,querySelectorAll(){return [];},showModal(){this.open=true;},
       close(){this.open=false;},focus(){}
     });
     return nodes.get(id);
   }
   const sandbox={
-    PacmanGame:{...maze,draw(){draws++;}},
+    addEventListener(){},PacmanGame:{...maze,draw(){draws++;}},
     SchoolKeyboard:{focus(){},clear(){}},matchMedia:()=>({matches:false}),
     document:{getElementById:element}
   };

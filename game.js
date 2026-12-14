@@ -706,6 +706,11 @@
     ctx.drawImage(images.arcade,sx,sy,sw,sh,cabinet.x-cabinet.width/2,cabinet.y-cabinet.height,cabinet.width,cabinet.height);ctx.restore();
   }
   function teacherLabel(teacher){return teacher.name+(teacher.group?' · '+teacher.group:'');}
+  // Cache widths only. The positions still follow moving characters and
+  // avoid live players each frame. Keep entries local to a single session.
+  const nameWidths=new Map();
+  let nameFont='';
+  window.addEventListener('sala-left',()=>nameWidths.clear());
   function drawActorNames(classmates,teachers,onlineNames=[]) {
     const range=state.scene==='classroom'?80:145,limit=state.scene==='classroom'?1:4;
     const distance=actor=>(actor.x-state.player.x)**2+(actor.y-state.player.y)**2;
@@ -725,7 +730,9 @@
     for(const teacher of teachers)if(distance(teacher)<145*145)nearby.push({...teacher,name:teacherLabel(teacher)});
     if(!nearby.length)return;
     ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.font='bold '+Math.max(10,14/scale)+'px Trebuchet MS';
+    const font='bold '+Math.max(10,14/scale)+'px Trebuchet MS';
+    if(font!==nameFont){nameWidths.clear();nameFont=font;}
+    ctx.font=font;
     // Reserve live players and their tags before positioning nearby names.
     const placed=onlineNames.flatMap(tag=>[
       {x:tag.x-tag.w/2,y:tag.top,w:tag.w,h:16},
@@ -735,7 +742,13 @@
     const left=camera.x-width/(2*scale),right=camera.x+width/(2*scale);
     for(const actor of nearby){
       if(actor.x<left||actor.x>right)continue;
-      const w=Math.min(ctx.measureText(actor.name).width+12,right-left-8),h=Math.max(16,22/scale);
+      let measured=nameWidths.get(actor.name);
+      if(measured===undefined){
+        if(nameWidths.size>=128)nameWidths.clear();
+        measured=ctx.measureText(actor.name).width;
+        nameWidths.set(actor.name,measured);
+      }
+      const w=Math.min(measured+12,right-left-8),h=Math.max(16,22/scale);
       const x=Math.max(left+4,Math.min(right-w-4,actor.x-w/2));let y=actor.y+4;
       const overlaps=top=>placed.some(box=>x<box.x+box.w+3&&x+w+3>box.x&&top<box.y+box.h+3&&top+h+3>box.y);
       const above=actor.y-(actor.groupCode?40:57)-h;
@@ -753,24 +766,46 @@
     ctx.restore();
   }
   const scoreFormat=new Intl.NumberFormat('es-MX');
+  let previousScore;
   function scoreLabels() {
     const sala=window.SchoolSala;
     const totals=sala?.totals?.()||{};
     const guest=sala?.identity?.()==='';
     const offline=navigator.onLine===false;
-    return ['3A','6B'].map(group=>{
+    if(previousScore&&previousScore.a===totals['3A']&&previousScore.b===totals['6B']&&
+        previousScore.guest===guest&&previousScore.offline===offline)return previousScore.labels;
+    const labels=['3A','6B'].map(group=>{
       const value=totals[group];
       if(!guest&&!offline&&Number.isSafeInteger(value)&&value>=0) return scoreFormat.format(value);
       return guest&&!offline?'Entra con ID':'Sin conexión';
     });
+    previousScore={a:totals['3A'],b:totals['6B'],guest,offline,labels};
+    return labels;
   }
   function scoreboardSummary(){
     const [angel,emilio]=scoreLabels();
     return 'Puntos ganados en el juego · 3.º A, maestro '+guides.third+': '+angel+' · 6.º B, maestro '+guides.sixth+': '+emilio;
   }
+  // The board changes with room totals, connectivity and display scale. One
+  // bounded surface keeps the same lettering without repainting it each tick.
+  let board;
   function drawScoreboard(x,y,zoom=1) {
-    const scores=scoreLabels();
-    ctx.save();ctx.translate(x,y);ctx.scale(zoom,zoom);
+    const scores=scoreLabels(),density=Math.min(6,scale*zoom*canvas.width/width);
+    if(!board||board.density!==density||board.scores!==scores||
+        board.third!==guides.third||board.sixth!==guides.sixth){
+      const sheet=board?.sheet||document.createElement('canvas');
+      sheet.width=Math.ceil(204*density);sheet.height=Math.ceil(87*density);
+      const brush=sheet.getContext('2d');
+      if(!brush){
+        ctx.save();ctx.translate(x,y);ctx.scale(zoom,zoom);paintBoard(ctx,scores);ctx.restore();return;
+      }
+      brush.scale(sheet.width/204,sheet.height/87);brush.translate(102,91);
+      paintBoard(brush,scores);
+      board={sheet,density,scores,third:guides.third,sixth:guides.sixth};
+    }
+    ctx.drawImage(board.sheet,x-102*zoom,y-91*zoom,204*zoom,87*zoom);
+  }
+  function paintBoard(ctx,scores) {
     ctx.fillStyle='#65472e';ctx.fillRect(-102,-91,204,87);
     ctx.fillStyle='#efc987';ctx.fillRect(-100,-90,200,82);
     ctx.fillStyle='#173e42';ctx.fillRect(-97,-87,194,76);
@@ -785,7 +820,6 @@
       ctx.font=/^[0-9]/.test(scores[i])?'bold 22px Trebuchet MS':'bold 13px Trebuchet MS';
       ctx.fillStyle='#ffffff';ctx.fillText(scores[i],cx,-29,83);
     }
-    ctx.restore();
   }
   // Cache the layout, not the artwork. Edits to a sign invalidate only that
   // sign. Keep the original vector text at the current screen density.
@@ -1337,6 +1371,7 @@
   // The old single-character image was replaced by the uniform sheet.
   const artwork=Object.entries(G.ASSET_PATHS).filter(([key])=>key!=='player');
   Promise.all([...artwork.map(([key,path])=>loadImage(key,path)),...Array.from(teacherAssets,([key,path])=>loadImage(key,path))]).then(()=>{
+    C.prepare?.(G,images);
     loaded=true;$('start-button').disabled=false;$('guest-start').disabled=!window.GuestPass;$('title-character').hidden=true;$('title-character').disabled=true;
     $('start-button').textContent='ENTRAR CON MI ID';$('load-status').textContent='3.º A y 6.º B · Turno matutino';
     for(const [id,key] of [['welcome-school','introBg'],['director-portrait','directorPortrait'],['uniform-director-portrait','directorPortrait'],['uniform-poster','uniformGuide'],['overview-image','map']])$(id).src=images[key].src;
