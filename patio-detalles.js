@@ -51,44 +51,165 @@
     return image;
   }
 
-  // Costado de Usos múltiples, hacia la explanada. Nevera horizontal con dos tapas correderas.
-  function waterStand({box,line,slab,panel,stamp}){
-    slab(2,63,86,12,'#261a3066');
-    for(const x of [8,40,50,82])box(x,67,4,7,'#2b2530');
-    slab(6,2,40,70,navy);
-    box(7,4,38,66,'#8a9bad'); box(7,4,35,66,'#dfe5e1');
-    box(8,4,33,63,paper); box(8,3,35,2,'#fff');
-    line(41,6,41,68,'#b1b5b7');
-    box(9,7,31,40,'#144c98');
-    for(const [y,h,color] of [[7,5,'#14b6ec'],[12,6,'#0da7e4'],[18,6,'#078fd6'],[24,6,'#157cc8']])box(9,y,31,h,color);
-    stamp(13,9,['..........#.....','..........###...','..........#..##.','..........#...#.','...........##.#.','.............#..',
-      '##..............','##......##......','##..............','##......##....##.....##','##......##....##.....##','##......##.....##...##.','##......##.....##...##.','######..##......##.##..','######..##.......###...'],{'#':'#ffffff'});
-    line(11,27,37,27,'#81d9fb');
-    for(const [x,y,w] of [[11,33,10],[23,39,4],[29,36,4],[35,34,4]]){
-      const mid=x+(w>>1);
-      box(mid-1,y-4,2,4,'#e4fcff');box(mid-2,y-4,4,1,'#91d7f6');
-      slab(x,y,w,46-y,'#dcf7ff');box(x+1,y+1,1,44-y,'#fff');
+  // De 3.º A hacia la entrada, el lado de Usos múltiples mira a la explanada.
+  // La cornisa, las rejas, el piso y las dos cajas usan la misma proyección.
+  const wall=Object.freeze({x:963,y:731,slope:.75,length:114,base:76});
+  const frontage=Object.freeze({x:960,y:708,w:118,h:176});
+  let hall;
+  function makeFacade(){
+    const bmp=document.createElement('canvas');
+    bmp.width=124*3;bmp.height=238*3;
+    const c=bmp.getContext('2d');
+    c.scale(3,3);c.translate(4,45);
+    const {length:L,base:B,slope:k}=wall;
+    const rect=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h);};
+    function polygon(color,...path){
+      c.fillStyle=color;c.beginPath();c.moveTo(path[0],path[1]);
+      for(let i=2;i<path.length;i+=2)c.lineTo(path[i],path[i+1]);
+      c.closePath();c.fill();
     }
-    box(11,38,10,5,'#078fd6');line(13,39,18,39,paper);
-    box(31,48,8,3,'#ed4340');box(34,51,2,1,'#be3145');
-    box(5,42,4,4,'#495566');box(6,42,2,2,'#a1adab');
-    for(const y of [10,45,61])box(41,y,3,4,'#96a3af');
-    line(9,54,40,54,'#dce1de');
-    for(const y of [61,63,65])box(25,y,12,1,'#b1c3cf');
-    slab(45,43,42,28,navy);box(46,47,40,22,'#3476a0');box(48,47,35,21,'#56c0df');
-    for(let x=49;x<83;x++){
-      const y=62+Math.round(2*Math.sin((x-43)*.22));
-      box(x,y,1,68-y,'#b3eeff');
+    function label(str,x,y,size,color,max){
+      c.fillStyle=color;c.font='900 '+size+'px Arial,sans-serif';
+      c.textAlign='center';c.textBaseline='middle';c.fillText(str,x,y,max);
     }
-    for(const [x,y] of [[55,55],[68,60],[78,54]]){
-      line(x-3,y,x+3,y,paper);line(x,y-3,x,y+3,paper);
-      line(x-2,y-2,x+2,y+2,paper);line(x+2,y-2,x-2,y+2,paper);
+    // Cubierta y retranqueo de la fachada. Se conserva el frontón del extremo sur.
+    polygon('#4d435142',-2,-4,28,-36,28,2,-2,18);
+    polygon('#988577',-1,-6,27,-42,L+1,-42,L+1,L*k,-1,2);
+    polygon('#fff7e9',0,-5,28,-41,L,-41,L,L*k,0,2);
+    polygon('#f3dfcc',3,-4,30,-37,L-4,-37,L-4,L*k,3,2);
+    polygon('#f9e8d8',4,-4,31,-36,L-5,-36,L-5,L*k,4,1);
+    polygon('#e4c7b0',60,38,L-5,38,L-5,39,61,39);
+    rect(61,39,L-66,1,'#fff6e5');
+    rect(29,-40,L-31,1,'#fff');
+    // Adoquines a la sombra. La banqueta sube hasta el zócalo y termina en rampa.
+    c.save();
+    c.beginPath(); c.moveTo(1,6);c.lineTo(L,6+L*k);
+    c.lineTo(L,183);c.lineTo(72,161);c.lineTo(28,182);
+    c.lineTo(28,153);c.lineTo(1,140);c.closePath();c.clip();
+    rect(0,0,L,184,'#92868a');
+    for(let y=75;y<183;y+=21)for(let x=2;x<111;x+=23){
+      rect(x,y,22.5,20.5,(x+y)%3===0?'#ac9c97':'#a69796');
+      rect(x+1,y,21,1,'#ffffff18');
     }
-    line(47,68,85,68,'#225981');
-    panel(43,37,46,12,['#433141','#a87646','#f1ce94','#fff7cc']);
-    for(const x of [46,66]){
-      panel(x,38,20,8,ruby);box(x+3,40,13,2,'#b01b30');box(x+8,43,5,1,'#61233b');
+    // La sombra de la cubierta se funde con el pasillo que rodea el edificio.
+    const shade=c.createLinearGradient(0,0,40,0);
+    shade.addColorStop(0,'#544c57c9');shade.addColorStop(.7,'#423d4980');shade.addColorStop(1,'#423d4900');
+    rect(0,0,40,184,shade);
+    const fade=c.createLinearGradient(0,102,0,136);
+    fade.addColorStop(0,'#0000');fade.addColorStop(1,'#000');
+    c.globalCompositeOperation='destination-out';
+    rect(0,102,28,53,fade);
+    c.restore();
+    c.save();c.transform(1,k,0,1,0,0);
+    // Sombra y borde amarillo del andador.
+    c.beginPath();c.moveTo(0,0);c.lineTo(L,0);
+    c.lineTo(L,93);c.lineTo(70,105);c.lineTo(0,118);c.closePath();c.save();c.clip();
+    rect(0,B,114,29,'#41374b55');
+    rect(0,B,114,24,'#746575');rect(0,B+18,114,5,'#b97231');
+    rect(0,B+18,114,3,'#ffc15b');rect(0,B+18,114,1,'#ffe096');
+    for(let x=0;x<L;x+=14){
+      rect(x,B,14,18,'#8d8993');rect(x,B,13,17,'#b9b2ae');
+      rect(x,B+16,13,1,'#d1cac0');rect(x,B+2,2,12,'#ffffff13');
     }
+    rect(0,B,114,4,'#302a4648');rect(0,B,114,1,'#41394b9a');
+    // Rampa en el remate de la banqueta.
+    polygon('#88634e',69,B+14,86,B+14,78,B+27,61,B+27);
+    polygon('#ffbd58',69,B+14,86,B+14,78,B+26,61,B+26);
+    polygon('#c1b6ad',70,B+14,85,B+14,77,B+26,62,B+26);
+    c.restore();
+    // Muro blanco, zócalo azul grisáceo y cancelería de malla metálica.
+    rect(0,0,L,B,'#574e55');rect(1,0,L-2,B-1,'#ebe5d9');
+    rect(1,50,L-2,25,'#576982');rect(1,51,L-2,21,'#697d92');
+    rect(1,73,L-2,2,'#46536e');rect(1,1,3,72,'#776c7d4a');
+    for(const x of [12,61,87]){
+      rect(x,61,2,1,'#8e9bab');rect(x+3,62,1,1,'#536683');
+    }
+    function grille(x,w,h){
+      rect(x,12,w,h+1,'#a59a95');rect(x,12,w-1,h,'#fff8e6');
+      rect(x+1,13,w-3,h-2,'#475367');
+      for(let j=0;j<h-3;j+=2)rect(x+1,14+j,w-3,.5,'#98a4b1');
+      for(let u=2;u<w-2;u+=2)rect(x+u,13,.5,h-2,'#a4abae');
+      for(let u=2;u<w-2;u+=6)rect(x+u,13,1,h-2,'#ebe5d8');
+      rect(x+1,14,w-3,2,'#2c263c52');
+    }
+    grille(7,36,36);grille(44,54,36);grille(99,14,63);
+    rect(100,36,11,1,'#ede3d0');rect(100,55,11,1,'#ede3d0');
+    rect(99,46,4,2,'#493f44');rect(99,46,3,1,'#ffe9bf');
+    // Pizarra y cartel navideño contiguos al cuadro.
+    rect(22,22,16,25,'#9b969e');rect(22,21,15,24,'#faf8ef');
+    rect(37,21,12,24,'#961839');rect(38,22,10,22,'#25283b');
+    for(const [x,y] of [[40,25],[45,30],[40,35],[45,40]]){
+      rect(x-1,y,3,3,'#26b497');rect(x,y-1,1,4,'#ffc65d');rect(x-1,y+1,3,1,'#fff1b5');
+    }
+    // Alero continuo y luminarias bajo el voladizo.
+    rect(0,1,L,12,'#4b364327');rect(0,1,L,7,'#44334340');
+    rect(-1,-5,L+2,9,'#7a7073');rect(-1,-4,L+2,7,'#cebbac');
+    rect(-1,-4,L+2,4,'#fff4df');rect(-1,-4,L+2,1,'#fff');
+    rect(-1,-1,L+2,1,'#f2dfcb');
+    for(const x of [9,56,96]){
+      rect(x,6,9,3,'#8b8080');rect(x,6,8,2,'#fff6d5');rect(x,6,8,1,'#fff');
+    }
+    // Cada mueble comparte la línea de tierra. La parte de atrás toca el muro.
+    function cabinet(x,w,d,h,side,front,top){
+      const y=B-h, depth=d*(k+.48),f=x-d;
+      polygon('#322a445e',x,B,x+w,B,f+w,B+depth+3,f-2,B+depth+3);
+      c.save();c.translate(f+w,y+depth);c.transform(1,-k-.48,0,1,0,0);
+      side(d,h);c.restore();
+      c.save();c.translate(f,y+depth);front(w,h);c.restore();
+      c.save();c.translate(x,y);c.transform(1,0,-1,k+.48,0,0);top(w,d);c.restore();
+    }
+    cabinet(15,22,13,55,(d,h)=>{
+      rect(0,0,d,h,'#54536b');rect(0,0,d-1,h-2,'#c4c9cf');
+      rect(1,2,d-3,h-6,'#e3e2db');rect(2,4,8,32,'#fbf8eb');
+      [...'AGUA'].forEach((a,i)=>label(a,6,8+7.7*i,8.5,'#10519b',7));
+    },(w,h)=>{
+      rect(0,0,w,h,'#343b54');rect(1,0,w-2,h-2,'#fffcf3');
+      rect(2,2,w-4,27,'#065ba3');rect(2,2,w-4,9,'#0398da');rect(2,11,w-4,5,'#087ac6');
+      label('Liv',11,11,11,'#fff',16);
+      polygon('#fff',10,3,13,4,14,6,11,5);
+      for(const [x,y,a] of [[3,20,6],[10,24,2],[13,23,2],[16,22,3]]){
+        rect(x,y,a,29-y,'#e5f8ff');rect(x+a/2-.7,y-2,1.4,3,'#f4faff');
+        rect(x+a/2-.9,y-2,1.8,.6,'#8ed9ff');
+      }
+      rect(3,23,6,3,'#0993d5');rect(14,30,5,2,'#ee5054');
+      rect(0,34,3,3,'#48536b');rect(0,34,2,1,'#dcb257');
+      rect(2,39,18,1,'#dddfe1');rect(2,50,18,2,'#ebebdf');
+      for(const y of [45,47,49])rect(10,y,8,.7,'#a0acb9');
+    },(w,d)=>{
+      rect(0,0,w,d,'#727587');rect(1,1,w-2,d-1,'#fffcf3');
+      rect(2,2,w-4,d-4,'#ede9df');rect(0,d-1,w,1,'#fff');
+    });
+    cabinet(39,24,12,22,(d,h)=>{
+      rect(0,0,d,h,'#33334b');rect(0,1,d-1,h-4,'#e6c598');
+      rect(1,3,d-2,h-7,'#247a9d');rect(2,4,d-4,3,'#7dd1e3');
+      rect(1,13,7,3,'#b1dfe3');
+    },(w,h)=>{
+      rect(0,0,w,h,'#343147');rect(1,1,w-2,h-4,'#ede3c3');
+      rect(2,3,w-4,h-7,'#16a0cf');rect(2,4,w-4,2,'#4ecceb');
+      polygon('#a0e9f4',2,13,8,12,12,14,17,11,22,12,22,17,2,17);
+      for(const [x,y] of [[6,8],[13,11],[18,7]]){
+        rect(x-2,y,5,1,'#fff');rect(x,y-2,1,5,'#fff');
+      }
+      rect(0,0,w,2,'#ffe4ac');rect(1,20,w-2,2,'#423946');
+    },(w,d)=>{
+      rect(-1,0,w+2,d,'#7d5641');rect(0,0,w,d,'#ffdb9b');
+      for(const x of [1,12]){
+        rect(x,1,11,d-2,'#6b2335');rect(x,2,10,d-4,'#bd2b3e');
+        rect(x,2,10,2,'#f45751');rect(x+3,d-5,4,1,'#6c1d32');
+      }
+    });
+    c.restore();
+    // Remate de la cubierta del vestíbulo, sobre el ventanal circular original.
+    polygon('#947e7a',27,182,27,169,72,148,L+1,169,L+1,182,72,162);
+    polygon('#e9d4c1',28,180,28,169,72,149,L,169,L,180,72,161);
+    polygon('#fff0d5',28,171,72,150,L,171,L,173,72,152,28,173);
+    polygon('#fff4dc',30,179,72,159,L-1,179,L-1,180,72,160,30,180);
+    return bmp;
+  }
+  function facade(ctx,view){
+    if(view.right<959||view.left>1083||view.bottom<686||view.viewportTop>924)return;
+    if(!hall)hall=makeFacade();
+    ctx.drawImage(hall,wall.x-4,wall.y-45,124,238);
   }
 
   // El garrafón azul translúcido sobre un despachador con charola.
@@ -247,7 +368,6 @@
   }
   const outdoors=[
     {detalle:'pino',x:163,top:725,y:875,w:56,h:151,paint:pine},
-    {detalle:'agua',x:970,top:783,y:858,w:90,h:76,paint:waterStand},
     {detalle:'columpios',x:101,top:93,y:191,w:96,h:111,paint:swings},
     {detalle:'toboganes',x:1007,top:79,y:190,w:109,h:122,paint:slide}
   ];
@@ -286,5 +406,5 @@
       ctx.drawImage(a.phases[phase],a.x,a.top);
     }
   }
-  root.PatioDetalles={collect,draw};
+  root.PatioDetalles={collect,draw,wall,frontage,facade};
 })(globalThis);

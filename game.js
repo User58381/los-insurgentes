@@ -103,9 +103,9 @@
     // En pantallas angostas encuadrar la fachada al acercarse sin perder al jugador.
     if(state.scene==='outside' && halfW<204 && p.y>660 && p.y<930){
       const fade=Math.min(1,(p.y-660)/75,(930-p.y)/65);
-      const sign=window.SchoolHonor.board;
-      if(p.x>823 && p.x<sign.x){
-        const dx=Math.max(0,sign.x+sign.w+10-halfW-p.x);
+      const facade=window.PatioDetalles.frontage;
+      if(p.x>823 && p.x<facade.x){
+        const dx=Math.max(0,facade.x+facade.w+8-halfW-p.x);
         x+=Math.min(halfW*.51,dx)*Math.min(1,(p.x-823)/75)*fade;
       }else if(p.x>208 && p.x<439){
         const dx=Math.max(0,p.x-halfW-154);
@@ -706,13 +706,13 @@
     const x=actor&&width/2+(actor.x-camera.x)*scale,y=actor&&height/2+(actor.y-camera.y-offset)*scale;
     const hidden=!actor||actor.station||state.scene!=='outside'||state.phase!=='play'||!!state.quiz||mapOpen||schoolEditorOpen||
       (id==='criss-invitation' && (Dir.byDoor(p,G.CLASSROOM_DOOR,G.EMILIO_DOOR)||
-        (p.x>868 && p.y<845)))||
+        (p.x>868 && (p.y<845 || window.SchoolHonor.near(p)))))||
       x<0||x>width||y<150||y>height-100||Math.hypot(actor.x-p.x,actor.y-p.y)>=180;
     setHidden(bubble,hidden);
     if(hidden)return;
     let center=Math.max(126,Math.min(width-126,x));
     if(id==='criss-invitation'){
-      const edge=width/2+(window.SchoolHonor.board.x-camera.x)*scale;
+      const edge=width/2+(window.PatioDetalles.frontage.x-camera.x)*scale;
       if(edge<252){setHidden(bubble,true);return;}
       center=Math.min(center,edge-126);
     }
@@ -775,8 +775,7 @@
       {x:tag.actorX-16,y:tag.actorY-54,w:32,h:62}
     ]);
     if(state.scene==='outside'){
-      placed.push(window.SchoolHonor.board, {x:Dir.door.x-35,y:Dir.door.y-9,w:70,h:47},
-        {x:970,y:783,w:90,h:76});
+      placed.push(window.PatioDetalles.frontage, {x:Dir.door.x-35,y:Dir.door.y-9,w:70,h:47});
     }
     if(!onlineNames.length)placed.push({x:state.player.x-16,y:state.player.y-54,w:32,h:62});
     const left=camera.x-width/(2*scale),right=camera.x+width/(2*scale);
@@ -907,6 +906,7 @@
     if (Dir.has(state.scene)) Dir.paint(ctx,state,time,media.matches);
     else ctx.drawImage(state.scene==='outside'?images.map:images.room,0,0,world.width,world.height);
     if(state.scene==='outside'){
+      window.PatioDetalles.facade(ctx,view);
       drawMapLabels(view);
       window.SchoolHonor.draw(ctx,view);
       if(onScreen(view,Dir.door.x,Dir.door.y,48,16,38))Dir.entry(ctx,time,media.matches);

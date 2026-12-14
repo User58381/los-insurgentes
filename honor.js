@@ -1,8 +1,15 @@
 // El cuadro de Usos múltiples se abre al tocar el letrero o usar la acción del patio.
 (function () {
   'use strict';
-  const board = Object.freeze({x:967, y:738, w:111, h:43});
-  const target = Object.freeze({id:'honor', label:'Ver cuadro de honor', x:board.x-23, y:board.y+board.h+1});
+  // Un solo plano para el dibujo, el toque y el encuadre, incluso con zoom.
+  const wall=window.PatioDetalles.wall;
+  const left=49, span=49, height=36;
+  function point(u,v){
+    const along=left+u*span;
+    return {x:wall.x+along,y:wall.y+16+along*wall.slope+v*height};
+  }
+  const board=Object.freeze({...point(0,0),w:span,h:height+wall.slope*span});
+  const target=Object.freeze({id:'honor',label:'Ver cuadro de honor',x:948,y:818});
   const groups = [{label:'3.º A'},{label:'6.º B'}];
   let pending=null;
   const portraits=[];
@@ -11,7 +18,7 @@
   let canvas, view, sign, dialog, hooks, held=0, swipe;
   function near(p) {
     // Solo por el lado de la explanada. Deja libre el reto de limpieza más abajo.
-    return p.x>=board.x-66 && p.x<board.x && p.y>=board.y-6 && p.y<=target.y+26;
+    return p.x>=912 && p.x<wall.x && p.y>=board.y-9 && p.y<=board.y+board.h+13;
   }
 
   // Letrero pequeño, prerenderizado una vez. Los retratos solo se piden al abrir.
@@ -29,20 +36,23 @@
     box(3,3,118,41,'#ffb45a');box(4,4,116,39,'#251f32');
     for(const x of [2,120]) for(const y of [2,43]) box(x,y,2,2,'#fff3b8');
     c.textAlign='center'; c.textBaseline='middle';
-    c.font='900 10.5px Arial, sans-serif';
-    c.fillStyle='#ffdd79';c.fillText('CUADRO DE HONOR',62,11,106);
-    box(9,17,106,1,'#7d4d3c');
+    c.scale(1.46,1);
+    c.font='900 9px Arial, sans-serif';
+    c.fillStyle='#ffe59a';c.fillText('CUADRO DE',62/1.46,9,63);
+    c.font='900 11px Arial, sans-serif';
+    c.fillStyle='#ffcb49';c.fillText('HONOR',62/1.46,18,56);
+    c.scale(1/1.46,1);
     const glint=(x,y)=>{box(x-2,y,5,1,'#ffd45c');box(x,y-2,1,5,'#ffd45c');box(x,y,1,1,'#fff8ca');};
-    for(const x of [9,21,33,82,94,106]) for(const y of [21,32]){
+    for(const x of [9,21,33,82,94,106]) for(const y of [24,34]){
       face(x,y,10,8,'#bc273b');box(x+1,y+1,8,6,'#fc9256');box(x+2,y+2,6,4,'#7f3a47');
       box(x+4,y+3,2,2,'#ffe290');box(x+3,y+5,4,1,'#ffe290');
     }
-    for(const [x,y,color] of [[51,30,'#a8c5d9'],[62,25,'#ffd361'],[73,30,'#e39657']]){
+    for(const [x,y,color] of [[51,32,'#a8c5d9'],[62,28,'#ffd361'],[73,32,'#e39657']]){
       box(x-3,y+3,2,6,'#cb3d39');box(x+1,y+3,2,6,'#cb3d39');
       face(x-5,y-5,10,10,color);face(x-4,y-4,8,8,'#743540');
       face(x-3,y-3,6,6,color);box(x-1,y-2,2,4,'#ffffff');
     }
-    glint(51,22);glint(72,22);glint(62,38);
+    glint(17,17);glint(106,17);glint(62,40);
     return s;
   }
   function draw(ctx, current) {
@@ -51,9 +61,9 @@
        board.y>view.bottom || board.y+board.h<view.viewportTop) return;
     if(!sign)sign=makeSign();
     ctx.save();
-    ctx.fillStyle='#291c283d';
-    ctx.fillRect(board.x+2,board.y+2,board.w,board.h);
-    ctx.drawImage(sign,board.x,board.y,board.w,board.h);
+    ctx.transform(1,wall.slope,0,1,board.x,board.y);
+    ctx.fillStyle='#291c2870';ctx.fillRect(-.5,1,span+1,height+1);
+    ctx.drawImage(sign,0,0,span,height);
     ctx.restore();
   }
   function hit(e) {
@@ -61,7 +71,8 @@
     const r=canvas.getBoundingClientRect();
     const x=view.left+(e.clientX-r.left)/r.width*(view.right-view.left);
     const y=view.viewportTop+(e.clientY-r.top)/r.height*(view.bottom-view.viewportTop);
-    return x>=board.x-3 && x<=board.x+board.w+3 && y>=board.y-4 && y<=board.y+board.h+4;
+    const u=x-board.x, v=y-board.y-u*wall.slope;
+    return u>=-2 && u<=span+2 && v>=-3 && v<=height+3;
   }
 
   // Marcos y medallas en una cuadrícula de píxeles. El texto se mantiene seleccionable
@@ -236,5 +247,5 @@
     held=direction;
     if(Math.abs(y)>.55)dialog.scrollTop+=y*8;
   }
-  window.SchoolHonor={init,board,near,target,draw,open,close,isOpen,key,pad};
+  window.SchoolHonor={init,board,point,near,target,draw,open,close,isOpen,key,pad};
 })();

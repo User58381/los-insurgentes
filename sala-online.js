@@ -869,16 +869,19 @@
         natural = context.measureText(label).width + 14;
         if (member || self) tagWidths.set(label, natural);
       }
-      const width = Math.min(natural, bounds ? view.right-view.left-8 : Infinity);
+      let width = Math.min(natural, bounds ? view.right-view.left-8 : Infinity);
       // Keep the local name inside the viewport, even at the corners of the field.
       let center = bounds ? Math.max(view.left+width/2+4, Math.min(view.right-width/2-4, x)) : x;
       const above = y - (teacherProfile(member) ? 77 : 69);
       let labelTop = bounds && above < view.top+3 ? y+11 : above;
-      // Mantener legible el letrero desde los dos pasillos de Usos múltiples.
-      const board = scene==='outside' && window.SchoolHonor?.board;
+      // Mantener legible la fachada desde los dos pasillos de Usos múltiples.
+      const board = scene==='outside' && window.PatioDetalles?.frontage;
       if (bounds && board && labelTop+19>board.y && labelTop<board.y+board.h+3) {
-        if (x<board.x) center=Math.max(view.left+width/2+4,Math.min(center,board.x-width/2-4));
-        if (x>board.x+board.w) center=Math.min(view.right-width/2-4,Math.max(center,board.x+board.w+width/2+4));
+        // En vertical, usar el ancho libre del patio antes de subir la etiqueta.
+        const space=x<board.x ? board.x-view.left-8 : view.right-board.x-board.w-8;
+        if (space>width*.62) width=Math.min(width,space);
+        if (x<board.x) center=Math.max(view.left+width/2+4,Math.min(x,board.x-width/2-4));
+        if (x>board.x+board.w) center=Math.min(view.right-width/2-4,Math.max(x,board.x+board.w+width/2+4));
         if (center+width/2>board.x-3 && center-width/2<board.x+board.w+3)
           labelTop=board.y-20;
       }

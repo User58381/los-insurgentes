@@ -29,8 +29,8 @@
   game.OUTSIDE_RECTS.push([110,156,78,35], [1017,154,85,36], [169,857,45,13]);
   game.ROOM_RECTS.push([386,206,40,24]);
 
-  // El rótulo queda debajo del cuadro de honor y la hielera.
-  game.MAP_LABELS[16].y=882;
+  // Rótulo en la cubierta, dejando libre la fachada de la explanada.
+  Object.assign(game.MAP_LABELS[16],{x:1040,y:733});
   // Evitar que el paseo de una alumna cruce la nueva entrada de Dirección.
   game.createState = (...args) => {
     const state=base.createState(...args);
@@ -85,7 +85,8 @@
     if (state.scene !== 'outside' || doorPriority.has(target?.id)) return target;
     if (rooms.byDoor(state.player,game.CLASSROOM_DOOR,game.EMILIO_DOOR)) return rooms.door;
     const honor = globalThis.SchoolHonor;
-    if ((!target || target.id.startsWith('teacher-') || target.id==='director' || target.id==='bicentenario')
+    if ((!target || target.id.startsWith('teacher-') || target.id==='director' || target.id==='bicentenario'
+        || (target.id==='challenge-criss' && state.player.x>=940))
         && honor?.near(state.player)) return honor.target;
     return target;
   };
