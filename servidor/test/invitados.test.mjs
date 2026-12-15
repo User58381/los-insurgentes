@@ -117,6 +117,17 @@ test('una ruleta por premio nuevo, con ambos grupos y reintentos sin cambiar el 
   assert.equal(env.DB.prepare('SELECT COUNT(*) AS n FROM sala_guest_awards').first().n,0);
 });
 
+test('los aciertos rápidos no agotan los premios mayores de los invitados',async()=>{
+  const {send}=school();
+  const {token}=await send(login);
+  const step=()=>award(token,'play:step:memoangel');
+  for(let n=0;n<25;n++) assert.equal((await send(step())).added,5);
+  for(let n=0;n<24;n++) assert.equal((await send(award(token,'play:challenge:memoangel'))).added,80);
+  assert.equal((await send(award(token),429)).code,'rate_limited');
+  for(let n=49;n<80;n++) assert.equal((await send(step())).added,5);
+  assert.equal((await send(step(),429)).code,'rate_limited');
+});
+
 test('un solo giro de teatro agrupa todos los niveles recién conseguidos',async()=>{
   const {send}=school();
   const {token}=await send(login);

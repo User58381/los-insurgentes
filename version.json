@@ -1,5 +1,5 @@
 {
-  "version": "v26-42e03278f3bf4bdc",
+  "version": "v26-ba89a30c740938cd",
   "assets": {
     "Pacman_Educativo_Web.html": "50d94181dff87ea1e2e1",
     "adventure-save.js": "15479788d8374b36f029",
@@ -74,14 +74,13 @@
     "keyboard.js": "82d437e74ec233067767",
     "lector-maquinita.js": "7abea9d229f22e547c5f",
     "maquinita.css": "8192eba04f5b2b702ffc",
-    "maquinita.html": "b89763eb62e9fe16dd0e",
     "maquinita.js": "e4f5c94f17b771bca1b4",
-    "memoramas-ui.js": "e5c2c2f00fa7114abc87",
+    "memoramas-ui.js": "b52e2d78678f72d1f840",
     "memoramas.css": "a61c8d4cc726854c2f23",
     "memoramas.js": "c79986ae8ada864bd77d",
     "menus-responsive.css": "2ab671dad703cb0c37df",
-    "mesas-aula.js": "8b59e538933b6d9daf38",
-    "mesas-red.js": "960bc8d0f96047b9862c",
+    "mesas-aula.js": "594e557bffab4965b2f6",
+    "mesas-red.js": "9616227612a565bdbc4b",
     "misiones-responsive.css": "c435b062fcbb4531ce3e",
     "missions-engine.js": "618f92baf13f456f2b41",
     "missions-ui.js": "414af0860a2903bad7da",
@@ -91,7 +90,7 @@
     "pacman-ui.js": "b339c385093dccb5354d",
     "pantallas.css": "d70dcc6722407b778e98",
     "partidas.css": "aabf0b698e3ba7bcb613",
-    "partidas.js": "4585aac038c51387bdf3",
+    "partidas.js": "f19e424e3d1799201b78",
     "pase-invitado.css": "8385d2d2ce103b43d1b6",
     "pase-invitado.js": "158306debc2ce1198762",
     "patio-detalles.js": "fdfdd349805138ab0292",
@@ -126,9 +125,7 @@
     "update-runtime.js": "8bbe5f98167b661b575d",
     "visita.js": "0bd0665f042826c38ebb",
     "weather.css": "c21fefc971b4f26d521c",
-    "weather.js": "8ee9d751efadbb3a3696"
-  },
-  "mesas": 1,
-  "memorama": 2,
-  "invitaciones": 1
+    "weather.js": "8ee9d751efadbb3a3696",
+    "maquinita.html": "b89763eb62e9fe16dd0e"
+  }
 }

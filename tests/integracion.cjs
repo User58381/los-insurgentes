@@ -22,6 +22,9 @@ function dom(){
   set value(v){if(this.tagName==='SELECT'){const i=this.options.findIndex(o=>o.attrs.value===String(v));this.selectedIndex=i<0?0:i;}else this._value=String(v);}
   get textContent(){return this._text+this.children.map(x=>x.textContent).join('');}set textContent(v){this._text=String(v);this.children=[];}
   set innerHTML(v){this.replaceChildren();parseMarkup(String(v),this);}
+  get firstChild(){return this.children[0]||null;}
+  get lastElementChild(){return this.children.at(-1)||null;}
+  before(node){const list=this.parentElement.children;list.splice(list.indexOf(this),0,node);node.parentElement=this.parentElement;}
   get firstElementChild(){return this.children[0]||null;}
   get parentNode(){return this.parentElement;}
   get childElementCount(){return this.children.length;}
@@ -71,11 +74,19 @@ async function runtime(seed=[],options={}){
  class Audio extends Emitter {constructor(){super();this.paused=true;this.currentTime=0;this.duration=156;this.readyState=4;}play(){if(this.rejectNextPlay){const error=this.rejectNextPlay;this.rejectNextPlay=null;this.paused=true;return Promise.reject(error);}this.paused=false;return Promise.resolve();}pause(){this.paused=true;}load(){}removeAttribute(){}}
  class Music{constructor(){this.ready=true;this.effects=[];window.__music=this;}setEnabled(v){this.enabled=v;}setPaused(v){this.paused=v;}setMusicPaused(v){this.musicOnlyPaused=v;}setScene(v){this.scene=v;}update(){}effect(kind){this.effects.push(kind);}stopVoices(){}destroy(){}activate(){return Promise.resolve(true);}}
  Object.assign(window,{document,console,Image,Audio,innerWidth:1100,innerHeight:800,devicePixelRatio:1,matchMedia:()=>({matches:false}),performance:{now:()=>1000},navigator:{getGamepads:()=>pads},localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,String(v)),removeItem:k=>storage.delete(k)},setTimeout:()=>1,clearTimeout(){},setInterval:()=>1,clearInterval(){},requestAnimationFrame:()=>1,cancelAnimationFrame(){},getComputedStyle:n=>({display:n.hidden?'none':'block',visibility:'visible',gridTemplateColumns:'1fr 1fr 1fr 1fr 1fr'}),CustomEvent:class{constructor(type,options){this.type=type;this.detail=options?.detail;}},Event:class{constructor(type,options){this.type=type;Object.assign(this,options);}},KeyboardEvent:class{constructor(type,options){this.type=type;Object.assign(this,options);}},fetch:async()=>{throw new Error('offline test');},AbortController,URL,Blob,SchoolAudio:{Player:Music,AUDIO_PATHS:{}},SchoolAssets:{url:p=>p},SchoolUpdater:{configure(value){this.hooks=value;},check:async()=>false,status:()=>'',isPending:()=>false}});
- window.window=window;document.modelContext={registerTool(item){tools.set(item.name,item);}};
+ window.window=window;window.atob=atob;document.defaultView=window;
+ if(options.voice){
+  const spoken=window.spoken=[];
+  window.SpeechSynthesisUtterance=class {constructor(text){this.text=text;}};
+  window.speechSynthesis={cancel(){},speak(utterance){spoken.push(utterance);},
+   getVoices:()=>[{lang:'en-US'},{lang:'es-ES'},{lang:'es-MX',localService:true}]};
+ }
+ document.modelContext={registerTool(item){tools.set(item.name,item);}};
  const ctx=vm.createContext(window);
- for(const file of ['engine.js','weather.js','characters.js','adventure-save.js','school-settings.js','keyboard.js','controls-ui.js','character-ui.js','playground-engine.js','playground-ui.js','missions-engine.js','missions-ui.js','pacman-engine.js','pacman-ui.js','theater-song.js','theater-engine.js','theater-ui.js','hide-seek-engine.js','hide-seek-ui.js',...(options.room ? ['sala-online.js'] : []),'game.js','school-editor.js']){
-  if(file==='game.js'&&options.realAudio)vm.runInContext(fs.readFileSync(path.join(ROOT,'audio.js'),'utf8'),ctx,{filename:'audio.js'});
-  let source=fs.readFileSync(path.join(ROOT,file),'utf8');if(file==='game.js')source=source.replace(/\}\)\(\);\s*$/,"window.__test={getState:()=>state,getMusic:()=>music,startGame,finishWelcome,openMap,closeMap,openPlayground,openCharacters,interact,controllerInput,frame,saveProgress,loadStudentProfile,closeStudentProfile,openPacman,openTheater,closeTrompo,openMission};})();");
+ window.SchoolAssets.load=async file=>vm.runInContext(fs.readFileSync(path.join(ROOT,file),'utf8'),ctx,{filename:file});
+ for(const file of ['direccion.js','engine.js','visita.js','weather.js','characters.js','adventure-save.js','school-settings.js','keyboard.js','controls-ui.js','character-ui.js','playground-engine.js','playground-ui.js','missions-engine.js','missions-ui.js','pacman-engine.js','pacman-ui.js','saltos-ui.js','theater-song.js','theater-engine.js','theater-ui.js','hide-seek-engine.js','hide-seek-ui.js',...(options.room ? ['sala-online.js'] : []),...(options.teams ? ['juego-puntos.js'] : []),'patio-detalles.js','honor.js','memoramas.js','memoramas-ui.js','partidas.js','pirinola-arte.js','tomatodo.js','ajedrez.js','mesas-red.js','mesas-aula.js','game.js','school-editor.js']){
+  if(file==='mesas-aula.js'&&options.realAudio)vm.runInContext(fs.readFileSync(path.join(ROOT,'audio.js'),'utf8'),ctx,{filename:'audio.js'});
+  let source=fs.readFileSync(path.join(ROOT,file),'utf8');if(file==='game.js')source=source.replace(/\}\)\(\);\s*$/,"window.__test={getState:()=>state,startTeamGame,endTeamGame,settingsVisibility,openMemory,getMusic:()=>music,startGame,finishWelcome,openMap,closeMap,openPlayground,openCharacters,interact,controllerInput,frame,saveProgress,loadStudentProfile,closeStudentProfile,openPacman,openTheater,closeTrompo,openMission};})();");
   if(file==='missions-ui.js')source=source.replace(/\}\)\(\);\s*$/,'window.__missionTest={getState:()=>state};})();');
   if(file==='playground-ui.js')source=source.replace(/\}\)\(\);\s*$/,'window.__playgroundTest={getState:()=>state};})();');
   vm.runInContext(source,ctx,{filename:file});
@@ -231,8 +242,8 @@ test('editor: usar los salones nuevos conserva las asignaciones y las estrellas'
 });
 test('selector: el velador no aparece en Todos, Personal ni en la búsqueda',async()=>{
  const r=await runtime(),w=r.window,d=r.document;w.__test.startGame();
- assert.equal(d.getElementById('character-count').textContent,'27 de 44');d.querySelector('[data-character-filter="all"]').click();assert.equal(d.getElementById('character-count').textContent,'44 de 44');assert.equal(d.querySelector('[data-character="maria_alejandra"]'),null);
- d.querySelector('[data-character-filter="staff"]').click();assert.equal(d.getElementById('character-count').textContent,'17 de 44');assert.equal(d.querySelector('[data-character="maria_alejandra"]'),null);
+ assert.equal(d.getElementById('character-count').textContent,'27 de 45');d.querySelector('[data-character-filter="all"]').click();assert.equal(d.getElementById('character-count').textContent,'45 de 45');assert.equal(d.querySelector('[data-character="maria_alejandra"]'),null);
+ d.querySelector('[data-character-filter="staff"]').click();assert.equal(d.getElementById('character-count').textContent,'18 de 45');assert.equal(d.querySelector('[data-character="maria_alejandra"]'),null);
  const search=d.getElementById('character-search');search.value='María Alejandra';search.dispatchEvent({type:'input'});assert.equal(d.getElementById('character-grid').children.length,0);assert(d.getElementById('character-empty').hidden===false);
 });
 test('selector: una partida anterior del velador abre una selección válida y conserva el avance',async()=>{
@@ -257,7 +268,7 @@ test('misiones: los siete maestros ofrecen su comisión y se conserva el regreso
   else{assert(w.MissionActivities.isOpen(),hostId);assert.equal(w.MissionActivities.snapshot().id,spec.id);assert.equal(w.MissionActivities.snapshot().hostId,hostId);w.MissionActivities.close();}
   assert.equal(T.getState().phase,'play');
  }
- T.openMap();assert.equal(d.getElementById('challenge-list').children.length,6);assert.equal(d.getElementById('teacher-mission-list').children.length,6);
+ T.openMap();assert.equal(d.getElementById('challenge-list').children.length,6);assert.equal(d.getElementById('teacher-mission-list').children.length,8);
 });
 test('dibujo: solo se abre en el salón, mueve la cubeta y pausa el contador con E',async()=>{
  const r=await runtime(),w=r.window,d=r.document,T=w.__test;beginAdventure(r);assert.equal(T.openMission('dibujo'),false);assert.equal(w.MissionActivities.isOpen(),false);
@@ -764,4 +775,419 @@ test('táctil: Pac-Man permite reanudar sin esperar un clic y evita una segunda 
  pause.dispatchEvent({type:'click',detail:1});assert.equal(stage(),'paused');
  release(start);assert.notEqual(stage(),'paused');
  pause.click();assert.equal(stage(),'paused');
+});
+
+async function patio(group='3A',options={}){
+ const r=await runtime([],options),{window:w,document:d}=r,T=w.__test;
+ if(options.teams){
+  const trigger=d.createElement('button');d.body.append(trigger);
+  w.SchoolPartidas.init({insertBefore:trigger,menu:d.createElement('dialog'),onModalChange:T.settingsVisibility,
+   ready:()=>true,online:()=>2,person:()=>({label:'Estudiante'}),self:()=>'a',wake(){},canInvite:()=>true,
+   startGame:T.startTeamGame,endGame:T.endTeamGame});
+  w.SchoolSala.repeatScores=()=>true;w.SchoolSala.league=()=>true;
+ }
+ T.loadStudentProfile('f'.repeat(64),{avatar:'boy',displayName:'Estudiante',group,
+  groupLabel:group==='6B'?'6.º B':'3.º A',characterId:group==='6B'?'s6b-01':'demo'});
+ T.startGame();T.finishWelcome();
+ assert.equal(T.getState().phase,'play');
+ return r;
+}
+
+function abrirPartida(r,game){
+ const {window:w,document:d}=r,p=w.SchoolPartidas;
+ assert(p.open(game));
+ d.querySelector('[data-p="go"]').click();
+ const request=p.request();
+ assert.equal(request.cmd,'create');
+ assert.equal(request.game,game);
+ const match={id:'partida-'+game,game,phase:'lobby',host:'a',now:1000,startAt:1000,endAt:121000,
+  score:[0,0],count:2,roster:[['a',0,1,0,0,0,0,0,0],['b',1,1,0,0,0,0,0,0]]};
+ p.receive(match,1000,request);
+ p.receive({...match,phase:'play'},1000,p.request());
+ assert.equal(p.inTeam(),game);
+ return match;
+}
+test('partidas: los 14 retos por equipos abren desde el salón y al terminar conservan la ubicación',async()=>{
+ const r=await patio('6B',{teams:true}),{window:w,document:d}=r,s=w.__test.getState(),p=w.SchoolPartidas;
+ const games={
+  romina:'hide-seek',ingles:'missions',uniforme:'missions',puntualidad:'missions',dibujo:'missions',
+  criss:'playground',cesia:'playground',diana:'playground',theater:'theater',trompo:'trompo',
+  pacman:'pacman',saltos:'saltos',memoangel:'memo',memoemilio:'memo'
+ };
+ const dialogs=()=>Array.from(d.querySelectorAll('dialog[open]'),item=>item.id);
+ for(const [game,dialog] of Object.entries(games)){
+  s.scene='classroom6b';Object.assign(s.player,{x:600,y:700});
+  const match=abrirPartida(r,game);
+  await new Promise(setImmediate);
+  assert.notEqual(s.phase,'play',game);
+  assert.equal(w.SchoolUpdater.hooks.canReload(),false,game);
+  assert.deepEqual(dialogs(),[dialog+'-dialog'],game);
+  if(dialog!=='memo'){
+   const event={trompo:'trompo-win',pacman:'play:pacman-dots',saltos:'play:pacman-sum',theater:'play:theater-notes'};
+   await w.SchoolGamePoints.record('play:step:memoangel');
+   assert.equal(p.request().cmd,undefined,game);
+   await w.SchoolGamePoints.record(event[game]||'play:step:'+game);
+   assert.equal(p.request().cmd,'score',game);
+   assert(p.request().points>0&&p.request().points<100,game);
+  }
+  p.receive({...match,phase:'end',winner:0},1000,p.request());
+  assert.equal(p.inTeam(),null,game);
+  assert.deepEqual(dialogs(),['partidas-dialog'],game);
+  p.reset();
+  assert.deepEqual([s.phase,s.scene,s.player.x,s.player.y,dialogs(),d.getElementById('hud').inert],
+   ['play','classroom6b',600,700,[],false],game);
+ }
+});
+test('partidas: cancelar o elegir jugar solo en la explanada devuelve el control al jugador',async()=>{
+ const r=await patio('3A',{teams:true}),{window:w,document:d}=r,T=w.__test,s=T.getState(),G=w.SchoolGame;
+ s.scene='outside';
+ for(const id of ['daniel','joaquin','dalila','oliver','romina','theater','ingles','cesia','angel','emilio']){
+  const host=id==='theater'?G.THEATER:id==='ingles'||id==='cesia'?G.TEACHERS.find(v=>v.id===(id==='ingles'?'raul':id)).positions.outside:
+   G.PATIO_MEMOS[id]||G.classmateAnchor(s,id);
+  Object.assign(s.player,{x:host.x,y:host.y});
+  T.interact();
+  assert.equal(s.phase,'play',id);
+  assert(w.SchoolPartidas.isOpen()&&d.getElementById('hud').inert,id);
+  tap(r,'Escape');
+  assert(!w.SchoolPartidas.isOpen()&&!d.getElementById('hud').inert,id);
+  T.interact();d.querySelector('[data-p="solo"]').click();
+  assert(!w.SchoolPartidas.isOpen()&&s.phase!=='play',id);
+  for(const game of [w.RominaHideSeek,w.TheaterRehearsal,w.MissionActivities,w.PlaygroundGames,w.SchoolMemory])if(game.isOpen())game.close();
+  if(s.phase==='trompo')T.closeTrompo();
+  assert.equal(s.phase,'play',id);
+ }
+});
+
+for(const group of ['3A','6B'])test('memorama '+group+': ambos maestros adaptan el tema, leen en español y admiten teclado y cierre',async()=>{
+ const r=await patio(group,{voice:true}),{window:w,document:d}=r,T=w.__test,s=T.getState();
+ const grid=d.getElementById('memo-grid'),voice=d.getElementById('memo-speak');
+ for(const spot of Object.values(w.SchoolGame.PATIO_MEMOS)){
+  Object.assign(s.player,{x:spot.x,y:spot.y});
+  T.interact();
+  const expected=w.SchoolMemoDeck.title(spot.id,group);
+  assert.equal(s.phase,'memory');
+  assert.equal(w.SchoolMemory.snapshot().id,spot.id);
+  assert.equal(d.getElementById('memo-title').textContent,expected.name);
+  assert.equal(grid.children.length,12);
+  assert.equal(w.spoken.at(-1).text,expected.instruction);
+  assert.equal(w.spoken.at(-1).voice.lang,'es-MX');
+  assert.equal(w.spoken.at(-1).voice.localService,true);
+  assert.equal(d.activeElement,grid.children[0]);
+  tap(r,'ArrowRight');tap(r,'Enter');
+  assert.equal(grid.children[1].getAttribute('aria-pressed'),'true');
+  const read=w.spoken.at(-1).text;
+  assert.equal(read,grid.children[1].getAttribute('aria-label'));
+  const count=w.spoken.length;
+  tap(r,'r');
+  assert.equal(w.spoken.length,count+1);
+  assert.equal(w.spoken.at(-1).text,read);
+  voice.click();
+  assert.equal(voice.getAttribute('aria-pressed'),'false');
+  tap(r,'ArrowLeft');tap(r,'Enter');
+  assert.equal(w.spoken.length,count+1);
+  tap(r,'Escape');
+  assert.equal(grid.children.length,0);
+  assert.equal(w.SchoolMemory.isOpen(),false);
+  assert.equal(s.phase,'play');
+  assert(!d.getElementById('hud').inert);
+ }
+});
+for(const group of ['3A','6B'])test('memorama '+group+': todas las parejas muestran el mismo dibujo en ambas cartas y distinguen acierto, error y victoria',async()=>{
+ const r=await patio(group,{voice:true}),{window:w,document:d}=r,T=w.__test;
+ const grid=d.getElementById('memo-grid'),create=w.SchoolMemoDeck.create;
+ const effects=w.__music.effects;
+ let deck;
+ w.SchoolMemoDeck.create=(...args)=>deck=create(...args);
+ for(const id of Object.keys(w.SchoolMemoDeck.hosts)){
+  T.openMemory(id);
+  assert.match(d.getElementById('memo-dialog').style['--memo-sheet'],/assets\/memo-parejas\.webp/);
+  assert(fs.existsSync(path.join(ROOT,'assets/memo-parejas.webp')));
+  assert.equal(grid.querySelectorAll('.memo-art').length,0);
+  assert.equal(grid.querySelectorAll('.memo-number').length,12);
+  assert.equal(new Set(Array.from(grid.children,c=>c.className)).size,1);
+  const positions=new Set();
+  for(let pair=0;pair<6;pair++){
+   const [a,b]=Array.from(grid.children).filter((_,i)=>deck.cards[i].index===pair);
+   const item=deck.cards.find(c=>c.index===pair);
+   a.click();
+   assert.equal(a.getAttribute('aria-label'),item.speech);
+   const before=effects.length;
+   b.click();
+   assert.deepEqual(effects.slice(before),[pair===5?'victory':'start']);
+   assert.equal(a.className,b.className);
+   assert.equal(a.getAttribute('aria-label'),b.getAttribute('aria-label'));
+   assert.equal(a.querySelector('.memo-word').textContent,item.label);
+   assert.equal(b.querySelector('.memo-word').textContent,item.label);
+   const art=a.querySelector('.memo-art').style.backgroundPosition;
+   assert(art);
+   assert.equal(art,b.querySelector('.memo-art').style.backgroundPosition);
+   const [x,y]=art.split(/\s+/).map(parseFloat);
+   assert.equal(Math.round(x*3/100),item.icon%4);
+   assert.equal(Math.round(y*3/100),Math.floor(item.icon/4));
+   positions.add(art);
+   assert(d.getElementById('memo-feedback').textContent.includes(item.note),item.note);
+  }
+  assert.equal(positions.size,6);
+  assert.equal(grid.querySelectorAll('.found').length,12);
+  assert.equal(grid.querySelectorAll('.memo-art').length,12);
+  assert.equal(w.SchoolMemory.snapshot().won,true);
+  d.getElementById('memo-again').click();
+  assert.equal(grid.querySelectorAll('.memo-art').length,0);
+  const different=deck.cards.findIndex(c=>c.icon!==deck.cards[0].icon);
+  grid.children[0].click();
+  const before=effects.length;
+  grid.children[different].click();
+  assert.deepEqual(effects.slice(before),['try']);
+  assert.equal(grid.querySelectorAll('.miss').length,2);
+  assert.equal(w.SchoolMemory.snapshot().found,0);
+  w.SchoolMemory.close();
+ }
+});
+test('partidas: la última pareja entrega el total y salir no duplica el cierre',async()=>{
+ const r=await patio('6B',{teams:true,voice:true}),{window:w,document:d}=r,p=w.SchoolPartidas;
+ const grid=d.getElementById('memo-grid'),create=w.SchoolMemoDeck.create;
+ let deck;
+ w.SchoolMemoDeck.create=(...args)=>deck=create(...args);
+ const match=abrirPartida(r,'memoemilio');
+ for(let pair=0;pair<6;pair++){
+  const cards=Array.from(grid.children).filter((_,i)=>deck.cards[i].index===pair);
+  assert.equal(cards.length,2);
+  cards[0].click();
+  assert.equal(p.request().cmd,undefined);
+  cards[1].click();
+  const request=p.request();
+  assert.equal(request.cmd,'score');
+  assert.equal(request.points,Math.round((pair+1)*100/6));
+  assert.equal(request.done,pair===5);
+  p.receive({...match,phase:'play',score:[request.points,0]},1000,request);
+ }
+ assert(w.SchoolMemory.snapshot().won);
+ assert.equal(w.__test.getState().challenges.memoemilio.wins,1);
+ assert.equal(d.getElementById('memo-again').hidden,true);
+ assert.equal(d.getElementById('memo-end').hidden,false);
+ assert.match(w.spoken.at(-1).text,/Misión cumplida/);
+ tap(r,'Escape');
+ const done=p.request();
+ assert.equal(done.cmd,undefined);
+ assert(!w.SchoolMemory.isOpen()&&p.isOpen());
+ p.receive({...match,phase:'end',winner:0,score:[100,0]},1000,done);
+ assert.equal(p.request().cmd,undefined);
+ assert.equal(w.__test.getState().challenges.memoemilio.wins,1);
+ tap(r,'Escape');
+ assert(!p.isOpen()&&!d.getElementById('hud').inert);
+});
+
+for(const group of ['3A','6B'])test('memorama '+group+': canción de Criss, música independiente de la voz y dos tachas por fallo',async()=>{
+ const r=await patio(group,{voice:true,realAudio:true}),{window:w,document:d}=r,T=w.__test;
+ const player=T.getMusic(),track=player.music,volume=track.volume,create=w.SchoolMemoDeck.create;
+ let deck;
+ w.SchoolMemoDeck.create=(...args)=>deck=create(...args);
+ const grid=d.getElementById('memo-grid'),music=d.getElementById('memo-music');
+ for(const id of Object.keys(w.SchoolMemoDeck.hosts)){
+  T.openMemory(id);
+  await new Promise(setImmediate);
+  assert.equal(track.src,'assets/audio/limpieza-criss.mp3');
+  assert(track.loop&&!track.paused&&!music.hidden);
+  assert(track.volume<volume);
+  const intro=w.spoken.at(-1);
+  const different=deck.cards.findIndex(c=>c.index!==deck.cards[0].index);
+  grid.children[0].click();intro.onend();
+  assert(track.volume<volume,'Una lectura anterior no debe subir el volumen de la actual');
+  grid.children[different].click();
+  assert.equal(grid.querySelectorAll('.miss').length,2);
+  assert.match(d.getElementById('memo-feedback').textContent,/No forman pareja/);
+  w.spoken.at(-1).onend();
+  assert.equal(track.volume,volume);
+  music.click();T.frame(500000);
+  assert(w.SchoolMemory.isOpen()&&track.paused&&player.enabled);
+  assert.equal(d.getElementById('memo-speak').getAttribute('aria-pressed'),'true');
+  tap(r,'m');
+  await new Promise(setImmediate);
+  assert(!track.paused);
+  tap(r,'r');assert(track.volume<volume);
+  music.click();tap(r,'Escape');
+  await new Promise(setImmediate);
+  assert.equal(player.scene,'outside');
+  assert.equal(track.volume,volume);
+  assert(!track.paused);
+ }
+});
+// Use the real music and game callbacks. Only Web Audio and the network are simulated.
+function installMemoTrack(w,{offline=false}={}){
+ const player=w.__test.getMusic(),played=[],requests=[];
+ const file='assets/audio/voz-memorama.mp3';
+ const clip=fs.readFileSync(path.join(ROOT,file));
+ const buffer={duration:38.052};
+ w.fetch=async path=>{
+  requests.push(path);
+  if(offline)throw new Error('Sin conexión');
+  return {ok:true,arrayBuffer:async()=>clip.buffer.slice(clip.byteOffset,clip.byteOffset+clip.byteLength)};
+ };
+ player.effect=()=>{};
+ player.context={
+  state:'running',currentTime:1.125,destination:{},async resume(){},
+  async decodeAudioData(data){assert.equal(data.byteLength,clip.byteLength);return buffer;},
+  createBufferSource(){return {
+   connect(){},disconnect(){},stop(){this.stopped=true;},
+   start(when,offset,duration){
+    assert.equal(this.buffer,buffer);
+    assert(when>=0 && offset>=0 && duration>0 && offset+duration<=buffer.duration);
+    played.push(Object.assign(this,{when,offset,duration}));
+   }
+  };}
+ };
+ return {played,requests,file,player};
+}
+function checkSpokenWord(source,icon){
+ // Each entry is a point inside one of the 16 words in voz-memorama.mp3.
+ const centers=[4.3,5.8,7.2,8.5,9.9,11.3,12.7,14.1,15.4,16.7,17.9,19.1,20.2,21.4,22.7,24];
+ const heard=centers.filter(t=>t>source.offset && t<source.offset+source.duration);
+ assert.deepEqual(heard,[centers[icon]]);
+}
+test('memorama: voz grabada, una sola descarga, turnos de voz limpios y volumen restaurado',async()=>{
+ const r=await patio('3A',{voice:true,realAudio:true}),{window:w,document:d}=r,T=w.__test;
+ const {played,requests,file,player}=installMemoTrack(w);
+ const track=player.music,volume=track.volume,grid=d.getElementById('memo-grid'),voice=d.getElementById('memo-speak');
+ const create=w.SchoolMemoDeck.create;
+ let deck;
+ w.SchoolMemoDeck.create=(...args)=>deck=create(...args);
+ const tick=()=>new Promise(setImmediate);
+ T.openMemory('memoangel');await tick();
+ assert.deepEqual(requests,[file]);
+ const intro=played.at(-1);
+ assert(intro && intro.offset<3.65);
+ assert(track.volume<volume);
+ const oldEnd=intro.onended;
+ grid.children[0].click();await tick();
+ const first=played.at(-1);
+ checkSpokenWord(first,deck.cards[0].icon);
+ assert(intro.stopped);
+ oldEnd?.();
+ assert(track.volume<volume);
+ tap(r,'r');await tick();
+ assert(first.stopped);
+ assert.equal(played.at(-1).offset,first.offset);
+ const different=deck.cards.findIndex(c=>c.icon!==deck.cards[0].icon);
+ const before=played.length;
+ grid.children[different].click();await tick();
+ const wrong=played.slice(before);
+ assert.equal(wrong.length,2);
+ checkSpokenWord(wrong[0],deck.cards[different].icon);
+ assert.notEqual(wrong[0].offset,first.offset);
+ assert(wrong[1].offset>=30.6 && wrong[1].offset<34.5);
+ assert(wrong[1].when>=wrong[0].when+wrong[0].duration-.01);
+ voice.click();
+ assert(wrong.every(src=>src.stopped));
+ assert.equal(track.volume,volume);
+ assert.equal(track.paused,false);
+ w.SchoolMemory.close();T.openMemory('memoemilio');await tick();
+ assert.deepEqual(requests,[file]);
+ for(let pair=0;pair<6;pair++){
+  const [a,b]=Array.from(grid.children).filter((_,i)=>deck.cards[i].index===pair);
+  a.click();await tick();
+  const word=played.at(-1);
+  checkSpokenWord(word,deck.cards.find(c=>c.index===pair).icon);
+  b.click();await tick();
+  const praise=played.at(-1);
+  assert(pair===5?praise.offset>=34.5:praise.offset>=24.7&&praise.offset<30.6);
+  assert(track.volume<volume);
+  if(pair<5){
+   praise.onended();
+   assert.equal(track.volume,volume);
+  }
+ }
+ const victory=played.at(-1);
+ w.SchoolMemory.close();await tick();
+ assert(victory.stopped);
+ assert.equal(track.volume,volume);
+ assert.equal(w.spoken.length,0);
+});
+test('memorama: cerrar antes de recibir el audio evita que la voz arranque en el patio',async()=>{
+ const r=await patio('3A',{voice:true,realAudio:true}),{window:w,document:d}=r,T=w.__test;
+ const {played,requests,file,player}=installMemoTrack(w);
+ const volume=player.music.volume,load=w.fetch;
+ let release;
+ w.fetch=path=>new Promise(resolve=>{release=()=>resolve(load(path));});
+ T.openMemory('memoangel');
+ d.getElementById('memo-grid').children[0].click();
+ w.SchoolMemory.close();
+ release();await new Promise(setImmediate);
+ assert.deepEqual(requests,[file]);
+ assert.equal(played.length,0);
+ assert.equal(w.spoken.length,0);
+ assert.equal(player.music.volume,volume);
+ assert.equal(player.scene,'outside');
+});
+test('memorama: se puede escuchar la grabación aunque el dispositivo carezca de sintetizador',async()=>{
+ const r=await patio('6B',{realAudio:true}),{window:w,document:d}=r,T=w.__test;
+ const {played,requests,file,player}=installMemoTrack(w);
+ const volume=player.music.volume;
+ T.openMemory('memoangel');await new Promise(setImmediate);
+ assert.deepEqual(requests,[file]);
+ assert(played.length>0);
+ assert.equal(d.getElementById('memo-speak').disabled,false);
+ assert(player.music.volume<volume);
+ d.hidden=true;d.dispatchEvent({type:'visibilitychange'});
+ assert(played.at(-1).stopped);
+ assert.equal(player.music.volume,volume);
+ d.hidden=false;d.dispatchEvent({type:'visibilitychange'});
+ w.SchoolMemory.close();
+});
+test('memorama: si falta la pista se usa la voz local y se restaura el volumen al salir',async()=>{
+ const r=await patio('3A',{voice:true,realAudio:true}),{window:w,document:d}=r,T=w.__test;
+ const {played,requests,file,player}=installMemoTrack(w,{offline:true});
+ const volume=player.music.volume;
+ T.openMemory('memoangel');await new Promise(setImmediate);
+ assert.deepEqual(requests,[file]);
+ assert.equal(played.length,0);
+ assert.equal(w.spoken.at(-1).voice.lang,'es-MX');
+ assert(player.music.volume<volume);
+ w.SchoolMemory.close();
+ assert.equal(player.music.volume,volume);
+});
+test('memorama: respeta el silencio de la escuela al iniciar y al salir',async()=>{
+ const r=await runtime([['insurgentes-sound','no']],{voice:true,realAudio:true}),w=r.window,T=w.__test;
+ beginAdventure(r);
+ const {played,requests}=installMemoTrack(w);
+ T.openMemory('memoangel');
+ await new Promise(setImmediate);
+ assert.equal(requests.length,0);
+ assert.equal(played.length,0);
+ assert.equal(w.spoken.length,0);
+ assert(T.getMusic().music.paused);
+ tap(r,'Escape');assert(T.getMusic().music.paused);
+});
+
+test('Mesas de ambos salones, atajos, ayuda, rivales y turnos locales sin contaminar puntos',async()=>{
+ const r=await patio('6B',{realAudio:true}),{window:w,document:d}=r,T=w.__test,s=T.getState(),G=w.SchoolGame,points=[];
+ w.SchoolSala.mesas=()=>true;w.SchoolGamePoints={record:key=>points.push(key),hasPending:()=>false};
+ w.SchoolSala.classmates=()=>[{id:'s6b-01'},{id:'s6b-02'}];
+ w.SchoolSala.classmateName=id=>id==='s6b-01'?'Yo':'Virtual';
+ for(const scene of ['classroom','classroom6b']){
+   s.scene=scene;Object.assign(s.player,{x:640,y:705});assert.equal(G.nearby(s).id,'exit');
+   assert(G.canStand(scene,640,635));s.player.y=635;
+   T.frame(1500);assert.equal(d.getElementById('interaction-label').textContent,scene==='classroom6b'?'Jugar al ajedrez':'Jugar al tomatodo');
+   assert.equal(T.interact(),scene==='classroom6b'?'ajedrez':'tomatodo');assert(!w.SchoolUpdater.hooks.canReload());
+   if(scene==='classroom6b'){
+     assert(w.Ajedrez.active());assert.equal(d.querySelectorAll('.aj-cell').length,64);
+     assert.equal(d.querySelector('.aj-rival').querySelector('strong').textContent,'Virtual');
+     assert.equal(d.querySelectorAll('.aj-green').length,17);
+     d.querySelectorAll('.aj-cell')[52].click();
+     assert.equal(d.querySelectorAll('.aj-possible').length,2);
+     w.Ajedrez.key({key:'Escape'});
+   }else{
+     assert(w.TomaTodo.active());
+     const tt=n=>d.querySelector('[data-tt="'+n+'"]');
+     tt('local').onclick();tt('plus').onclick();tt('plus').onclick();
+     assert.equal(tt('count').textContent,'6');tt('go').onclick();
+     assert.equal(d.querySelectorAll('.tt-seat').length,6);
+     tt('go').onclick();assert.equal(tt('status').textContent,'¡Girando!');
+     assert(tt('go').disabled);
+     tt('exit').onclick();assert(!w.TomaTodo.active());
+   }
+   assert.equal(s.phase,'play');assert.equal(s.scene,scene);assert.equal(s.player.y,635);assert.equal(points.length,0);
+ }
+ T.openMap();d.getElementById('mesa-3a').click();assert(w.TomaTodo.active());w.TomaTodo.close();
+ T.openMap();d.getElementById('mesa-6b').click();assert(w.Ajedrez.active());w.Ajedrez.close();
+ assert.equal(d.querySelectorAll('dialog[open]').length,0);
 });

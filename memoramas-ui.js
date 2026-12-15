@@ -214,6 +214,7 @@
       status.textContent=target.note;
       end.hidden=false;
       $('again').hidden=!!window.SchoolPartidas?.inTeam();
+      $('back').textContent=$('again').hidden?'Ver marcador':'Volver al patio';
       dialog.classList.add('finished');
       ($('again').hidden?$('back'):$('again')).focus({preventScroll:true});
     }else if(found){

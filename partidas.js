@@ -13,6 +13,7 @@
   const teams = ['Coral', 'Azul'];
   const colors = ['#ff7555', '#51caff'];
   const sport = game => game==='rope' || game==='football';
+  const memory = game => game==='memoangel' || game==='memoemilio';
   const clamp = (x,min,max)=>Math.min(max, Math.max(min, x));
   const clock = ms => {
     const seconds=Math.max(0,Math.ceil(ms/1000));
@@ -57,6 +58,7 @@
   function hide(node,flag){if(node.hidden!==flag)node.hidden=flag;}
   function focus(node){if(node&&!node.hidden&&!node.disabled)node.focus({preventScroll:true});}
   function help(game) {
+    if(memory(game))return 'Sin límite de tiempo. Cada pareja suma puntos a tu equipo. La partida termina cuando todos acaban.';
     if(game==='rope')return 'Salta cuando la cuerda llegue al verde. Cada vuelta va más rápido. Si fallas, sales. ¡Gana quien resista!';
     if(game==='football')return 'Muévete con las flechas o la palanca. Toca A cerca del balón para patear. Sin dirección apuntas a la portería rival. Gana quien meta 5 goles o vaya arriba a los 3 minutos.';
     return 'La sala forma dos equipos. Cada quien juega en su pantalla y aporta al marcador. Gana el equipo con más puntos en 2 minutos.';
@@ -201,7 +203,7 @@
       if(name==='arena'){ctx??=canvas.getContext('2d',{alpha:false});focus(ui.action);frame=requestAnimationFrame(draw);}
       else{
         cancelAnimationFrame(frame);clearControls();
-        focus(name==='choose'?ui.list.firstElementChild:solo?ui.solo:ui.go.hidden?ui.cancel:ui.go);
+        focus(name==='choose'?ui.list.firstElementChild:solo?ui.solo:ui.go.hidden||name==='result'?ui.cancel:ui.go);
       }
     }
   }
@@ -278,7 +280,8 @@
     }
     if(round.badge.parentElement!==host)host.append(round.badge);
     const [coral,blue]=match.score;
-    write(round.badge,(myRow[1]===0?'★ ':'')+'Coral '+coral+'  ·  '+clock(match.endAt-now())+'  ·  '+blue+' Azul'+(myRow[1]===1?' ★':''));
+    const time=memory(round.game)?'Sin límite':clock(match.endAt-now());
+    write(round.badge,(myRow[1]===0?'★ ':'')+'Coral '+coral+'  ·  '+time+'  ·  '+blue+' Azul'+(myRow[1]===1?' ★':''));
   }
   function finishRound(){
     const old=round;
@@ -403,8 +406,9 @@
     if(round){
       teamClock();
       if(round.done&&!round.open){
+        const wait=memory(game)?'Esperando al resto del grupo.':'Quedan '+clock(endAt-now())+'.';
         info('finish',game,'Coral '+total[0]+'  ·  Azul '+total[1],
-          'Aportaste '+round.points+' puntos. Quedan '+clock(endAt-now())+'.','','Salir de la partida','EQUIPO '+teams[myRow[1]].toUpperCase());
+          'Aportaste '+round.points+' puntos. '+wait,'','Salir de la partida','EQUIPO '+teams[myRow[1]].toUpperCase());
       }
       return;
     }
@@ -454,10 +458,24 @@
   }
   function score(points,done=false){
     if(!round?.open||!own()||match.phase!=='play')return;
+    // La última pareja ya se envió. El cierre solo cambia la pantalla.
+    if(round.done){
+      if(done&&!window.SchoolMemory?.isOpen()){
+        round.open=false;
+        round.badge?.remove();
+        update();
+      }
+      return;
+    }
     const value=Number.isFinite(points)?clamp(Math.round(points),round.points,100):round.points;
-    const changed=value!==round.points||done&&!round.done;
+    const changed=value!==round.points||done;
     round.points=value;
-    if(done){round.done=true;round.open=false;round.badge?.remove();}
+    if(done){
+      round.done=true;
+      // La ventana de espera se abre al cerrar la victoria individual.
+      round.open=Boolean(memory(round.game)&&window.SchoolMemory?.isOpen());
+      if(!round.open)round.badge?.remove();
+    }
     if(changed)command('score',{points:value,done:round.done});
     if(done)update();
   }

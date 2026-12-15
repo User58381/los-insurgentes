@@ -12,7 +12,7 @@
   const spinning=()=>!!window.TomaTodo?.active();
   const online=()=>!!window.MesasRed?.active();
   const active=()=>chess()||spinning()||online();
-  let player, present, music, modalChanged, finished;
+  let player, present, music, modalChanged;
 
   // Utilizar el reproductor global, incluida la preferencia de silencio.
   audio.Player=class extends audio.Player{
@@ -29,19 +29,7 @@
     voiceContext:()=>music?.context,
     onWin(score){
       options.onWin(score);
-      if(rooms.inTeam()!==options.id)return;
-      // Entregar el resultado al completar la sexta pareja. El motor abre
-      // la espera de equipo debajo de la pantalla de victoria individual.
-      rooms.score(undefined,true);
-      finished=options.id;
-      const dialog=byId('memo-dialog');
-      dialog.close();dialog.showModal();
-    },
-    onClose(report){
-      const team=finished;
-      finished=null;
-      options.onClose(report);
-      if(team)sync();
+      if(rooms.inTeam()===options.id)rooms.score(undefined,true);
     },
     onReading(reading){
       if(music?.setDucked)music.setDucked(reading);
@@ -68,17 +56,11 @@
       stopInvitation:()=>music?.stopInvitation?.()
     });
   };
-  rooms.isOpen=()=>!finished&&(active()||original.isOpen());
-  rooms.inTeam=()=>finished||original.inTeam();
-  rooms.receive=(next,...args)=>{
-    if(finished&&(next?.game!==finished||next.phase!=='play'))memory.close();
-    const result=original.receive(next,...args);
-    if(finished&&!original.isOpen())memory.close();
-    return result;
-  };
+  rooms.isOpen=()=>active()||original.isOpen();
   rooms.reset=(...args)=>{
-    if(finished)memory.close();
-    close();return original.reset(...args);
+    // La sala descarta los comandos antes de cerrar una mesa en línea.
+    if(!online())close();
+    return original.reset(...args);
   };
   rooms.key=event=>{
     if(online()||!active())return original.key(event);

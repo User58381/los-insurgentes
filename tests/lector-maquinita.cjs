@@ -50,10 +50,19 @@ test('lector de maquinita acepta CommonJS y normaliza el QR con Enter, CRLF o Ta
   }
 });
 
+test('la maquinita reconoce el prefijo docente, incluso tras los botones de la cabina', () => {
+  const l=preparar(),demo='DOC'+'A'.repeat(24);
+  l.escribir('15'+demo);l.avanzar(899);
+  assert.deepEqual(l.leidos,[]);
+  l.avanzar(1);
+  assert.deepEqual(l.leidos,[demo]);
+  assert.deepEqual(l.largos,[27,0]);
+});
+
 test('sin terminador solo se envía el código completo tras 900 ms desde la última letra', () => {
   const l = preparar();
   l.terminar();
-  l.escribir('15DOC' + 'A'.repeat(24));
+  l.escribir('15');
   l.avanzar(5000);
   assert.deepEqual(l.largos, []);
   for (const c of A) {
@@ -99,10 +108,13 @@ test('si el último QR está incompleto se descarta el anterior y el fragmento c
   l.avanzar(3999);
   assert.equal(l.largos.at(-1), 4);
   l.avanzar(1);
+  assert.equal(l.errores(),1);
+  // La D de la cola caducada también inicia una posible tarjeta docente.
+  // Se rechaza este segundo fragmento, sin recomponer la lectura anterior.
   l.escribir(B.slice(4) + '\n');
   l.avanzar(5000);
   assert.equal(l.largos.at(-1), 0);
-  assert.equal(l.errores(), 1);
+  assert.equal(l.errores(), 2);
   assert.deepEqual(l.leidos, []);
 });
 
@@ -162,4 +174,20 @@ test('se rechazan pases incompletos, sin guion, alterados o demasiado largos', (
   assert.deepEqual(l.leidos, []);
   assert.equal(l.errores(), 7);
   assert.ok(l.largos.every(n => n <= 13));
+});
+
+test('personal de apoyo puede usar su QR tras una lectura parcial, con o sin Enter', () => {
+  const demo='IX'+'0123ABCD'.repeat(3);
+  for (const fin of ['','\r','\n','\t']){
+    const lector=preparar();
+    lector.escribir('15ID0');
+    lector.escribir(demo.toLowerCase()+fin);
+    lector.avanzar(1000);
+    assert.deepEqual(lector.leidos,[demo]);
+    assert.equal(lector.errores(),0);
+    lector.escribir(demo.slice(0,-1)+'\r');
+    lector.avanzar(5000);
+    assert.deepEqual(lector.leidos,[demo]);
+    assert.equal(lector.errores(),1);
+  }
 });

@@ -2,7 +2,7 @@
 // progress or score ledger entries are kept here. Losing the object simply
 // closes this competition. Normal play and the courtyard ball are independent.
 const GAMES = new Set([
-  'rope','football','memoangel','memoemilio','criss','cesia','diana',
+  'rope','football','tomatodo','memoangel','memoemilio','criss','cesia','diana',
   'ingles','uniforme','puntualidad','romina','dibujo','theater','trompo','pacman','saltos'
 ]);
 const LIMIT = 60;
@@ -18,7 +18,7 @@ function invite(game, now) {
   };
 }
 function join(m, id, now) {
-  if (m.players.size >= LIMIT || m.players.has(id)) return;
+  if (m.players.size >= (m.game === 'tomatodo' ? 6 : LIMIT) || m.players.has(id)) return;
   m.players.set(id, {
     id, team:0, points:0, alive:true, done:false, seen:now,
     x:0, y:0, dx:0, dy:0, moveAt:0, kickUntil:0, jumpAt:0
@@ -37,6 +37,11 @@ function start(m, now) {
   m.hitAt = m.startAt + period(1);
   m.tick = m.startAt;
   if (m.game === 'football') kickoff(m, m.startAt);
+  if (m.game === 'memoangel' || m.game === 'memoemilio') m.endAt = null;
+  if (m.game === 'tomatodo') {
+    m.endAt = null;
+    m.toma = tomaNew([...m.players.keys()], m.startAt);
+  }
 }
 function finish(m, now, winner) {
   m.phase = 'end';
@@ -160,7 +165,76 @@ function football(m, now) {
   }
   if (until >= m.endAt || Math.max(...m.score) >= 5) finish(m, now);
 }
+// BEGIN TOMATODO
+// Seats never move, even on disconnect. An absent player's chips go to
+// the pot. All quantities are integers, never money or persistent points.
+function tomaNew(ids, now) {
+  if (ids.length < 2 || ids.length > 6 || new Set(ids).size !== ids.length)
+    throw new RangeError('Se necesitan de 2 a 6 jugadores distintos.');
+  return {
+    ids:[...ids], chips:ids.map(() => 9), pot:ids.length,
+    active:0, turn:1, max:ids.length * 5, readyAt:now, auto:true, last:null, winners:null
+  };
+}
+function tomaNext(s, contenders) {
+  const alive = s.chips.filter(n => n > 0).length;
+  if (alive < 2 || s.turn > s.max) {
+    const best = Math.max(...s.chips);
+    // If everyone put in their very last chip together, those players tie.
+    s.winners = contenders.filter(id => s.chips[s.ids.indexOf(id)] === best);
+    return;
+  }
+  do { s.active = (s.active + 1) % s.ids.length; } while (!s.chips[s.active]);
+}
+function tomaSpin(s, id, turn, face, now) {
+  if (s.winners || s.readyAt > now || turn !== s.turn || id !== s.ids[s.active] ||
+      !Number.isInteger(face) || face < 0 || face > 5) return false;
+  const seat = s.active;
+  const contenders = s.ids.filter((_, i) => s.chips[i] > 0);
+  s.last = {id, face, turn, at:now, chips:[...s.chips], pot:s.pot};
+  const give = (i, n) => {
+    const amount = Math.min(n, s.chips[i]);
+    s.chips[i] -= amount;
+    s.pot += amount;
+  };
+  if (face <= 2) {
+    const amount = face === 2 ? s.pot : Math.min(s.pot, face + 1);
+    s.chips[seat] += amount;
+    s.pot -= amount;
+  } else if (face < 5) give(seat, face - 2);
+  if (face === 5 || !s.pot) s.chips.forEach((_, i) => give(i, 1));
+  s.turn++;
+  s.readyAt = now + 4600;
+  tomaNext(s, contenders);
+  return true;
+}
+function tomaAdvance(s, now, onlineIds = s.ids) {
+  if (s.winners) return;
+  const online = new Set(onlineIds);
+  for (let i = 0; i < s.ids.length; i++) {
+    if (online.has(s.ids[i])) continue;
+    s.pot += s.chips[i];
+    s.chips[i] = 0;
+  }
+  const alive = s.ids.filter((_, i) => s.chips[i] > 0);
+  if (!s.chips[s.active] || alive.length < 2) {
+    if (!s.chips[s.active]) s.readyAt = Math.max(s.readyAt, now);
+    tomaNext(s, alive);
+  }
+  if (!s.winners && s.auto && now >= s.readyAt + 20000)
+    tomaSpin(s, s.ids[s.active], s.turn, Math.floor(Math.random() * 6), now);
+}
+// END TOMATODO
+
 function play(m, now, player, cmd) {
+  if (m.game === 'tomatodo') {
+    const s = m.toma;
+    tomaAdvance(s, now, m.players.keys());
+    if (player && cmd?.cmd === 'spin')
+      tomaSpin(s, player.id, cmd.turn, Math.floor(Math.random() * 6), now);
+    if (s.winners && now >= s.readyAt) finish(m, now, s.winners.length === 1 ? s.winners[0] : -1);
+    return;
+  }
   if (m.game === 'rope') {
     rope(m, now, player, cmd);
     return;
@@ -177,13 +251,13 @@ function play(m, now, player, cmd) {
   }
   // Session-local results only. This number never enters school points, a
   // progress snapshot, the awards ledger or a guest spin.
-  if (now <= m.endAt && player && !player.done && cmd?.cmd === 'score' &&
+  if ((m.endAt === null || now <= m.endAt) && player && !player.done && cmd?.cmd === 'score' &&
       Number.isInteger(cmd.points) && cmd.points >= player.points && cmd.points <= 100) {
     m.score[player.team] += cmd.points - player.points;
     player.points = cmd.points;
     player.done = cmd.done === true;
   }
-  if (now >= m.endAt || players.every(p => p.done)) finish(m, now);
+  if ((m.endAt !== null && now >= m.endAt) || players.every(p => p.done)) finish(m, now);
 }
 
 function snapshot(m, now, actor) {
@@ -191,6 +265,7 @@ function snapshot(m, now, actor) {
   const visible = phase === 'lobby' || m.players.has(actor);
   return {
     id,game,phase,host,now,startAt,endAt,score:[...score],winner,count:m.players.size,
+    ...(visible && m.toma ? {toma:structuredClone(m.toma)} : {}),
     roster:visible ? Array.from(m.players.values(), p => [
       p.id, p.team, Number(p.alive), p.points, Math.round(p.x), Math.round(p.y),
       p.jumpAt, Math.round(p.dx*100), Math.round(p.dy*100)

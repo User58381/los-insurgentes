@@ -9,6 +9,7 @@
   let hooks, box, ui, invite, launch, menu;
   let room = null, busy = false, pending = null, canceled = false, finished = false;
   let hidden = '', awarded = '', playing = '', solo = null, pulse = 0;
+  let participant = null;
   let offset = 0, last = 0, warning = '';
   const active = () => Boolean(playing || box?.open);
   const self = () => hooks.self();
@@ -115,7 +116,7 @@
   }
   function reset() {
     stopNotice(); incoming=''; announced.clear();
-    room = pending = null;
+    room = pending = participant = null;
     hidden = awarded = warning = '';
     busy = canceled = false;
     close();
@@ -132,12 +133,25 @@
     if (!playing) {
       if (window.TomaTodo.active()) return;
       playing = room.id;
+      participant = {id:room.id, player:self()};
       dropLobby();
       window.TomaTodo.open({online:true, self:self(), state:s, now, label, spin, sound:hooks.sound, onClose:close});
       changed();
     } else window.TomaTodo.update(s);
     finished = !!s.winners;
-    if (s.winners?.includes(self()) && awarded !== room.id) {
+  }
+  // La respuesta del giro puede llegar después de cerrar la mesa.
+  // Solo el resultado de la sala para este jugador decide el premio.
+  function settle() {
+    if (!participant) return;
+    if (room?.id !== participant.id || participant.player !== self()) {
+      participant = null;
+      return;
+    }
+    const winners = room.toma?.winners;
+    if (!Array.isArray(winners)) return;
+    participant = null;
+    if (seated() && winners.includes(self()) && awarded !== room.id) {
       awarded = room.id;
       window.SchoolGamePoints?.record('play:tomatodo');
     }
@@ -203,24 +217,6 @@
     return true;
   }
 
-  // Older clients display 0:00 for an untimed round. Keep scoring and
-  // the preparation countdown, and only replace the elapsed-time copy.
-  function memoryLabels() {
-    const id = base.inTeam();
-    if (id?.startsWith('memo')) {
-      const score = document.querySelector('.pt-live-score');
-      if (score) write(score, score.textContent.replace(/\d+:\d\d/, 'Sin límite'));
-    }
-    if (!menu?.open) return;
-    const title = menu.querySelector('[data-p="title"]')?.textContent || '';
-    if (!/^Memorama/i.test(title)) return;
-    write(menu.querySelector('[data-p="rules"]'),
-      'Juega a tu ritmo, sin límite de tiempo. Cada pareja suma al equipo. La partida termina cuando todos acaban.');
-    if (menu.dataset.screen === 'finish') {
-      const note = menu.querySelector('[data-p="note"]');
-      if (note) write(note, note.textContent.replace(/Quedan .+$/, 'Esperando al resto del grupo.'));
-    }
-  }
   function receive(next, sent, req) {
     incoming=next?.phase==='lobby'&&next.host!==self()&&Array.isArray(next.roster)&&
       !next.roster.some(row=>row[0]===self())?next.id:'';
@@ -230,7 +226,6 @@
     room = next?.game === game && Array.isArray(next.roster) ? next : null;
     busy = !!next && !room;
     base.receive(room ? null : next, sent, ours ? null : req);
-    memoryLabels();
     if (room) {
       last = performance.now();
       const sample = room.now + Math.min(350, Math.max(0, (last - sent) / 2 || 0)) - last;
@@ -243,12 +238,12 @@
       if (seated() && room.phase !== 'end') send('leave');
       return;
     }
-    if (!active()) return;
+    if (!active()) { settle(); return; }
     if (playing && (playing !== room?.id || !seated() || !room.toma)) {
       if (!finished) { close(); hooks.notify?.('Terminó la partida de Tomatodo.'); }
       return;
     }
-    if (seated() && room.toma) { table(); return; }
+    if (seated() && room.toma) { table(); settle(); return; }
     if (seated()) warning = '';
     else if (ours && req.cmd === 'create' && !next) warning = 'Espera unos segundos y vuelve a invitar.';
     else if (prior && !room && !busy) warning = 'La invitación terminó. Puedes abrir otra mesa.';
@@ -273,13 +268,6 @@
       }, true);
     }
     invite.children[2].addEventListener('click', () => { if (room) hidden = room.id; });
-    menu.addEventListener('click', memoryLabels);
-    if (window.MutationObserver) {
-      const observer = new MutationObserver(memoryLabels);
-      observer.observe(menu, {childList:true, subtree:true});
-      const memory = document.getElementById('memo-dialog');
-      if (memory) observer.observe(memory, {childList:true, subtree:true});
-    }
     box = document.createElement('dialog');
     box.id = 'mesas-red';
     box.setAttribute('aria-labelledby', 'mr-title');
@@ -339,16 +327,15 @@
     isOpen: () => active() || base.isOpen(),
     showInvite(show) { if(room)invitations(show);else base.showInvite(show); showNotice(); },
     close: () => active() ? close() : base.close(),
-    score(...args) { base.score(...args); memoryLabels(); },
     offer(id, callback) {
       if (id === game) return offer(callback);
       if (active() || room) return false;
-      const ok = base.offer(id, callback); memoryLabels(); return ok;
+      return base.offer(id, callback);
     },
     open(id, callback) {
       if (id === game || !id && room) return offer(callback);
       if (active() || room) return false;
-      const ok = base.open(id, callback); memoryLabels(); return ok;
+      return base.open(id, callback);
     },
     key(e) {
       if (!active()) return base.key(e);
