@@ -31,10 +31,12 @@
 #memo-portrait {width:100%;height:100%;image-rendering:pixelated}
 #memo-dialog #memo-host {font-size:clamp(11px,min(3.2vw,2dvh),16px);color:var(--gold);letter-spacing:.04em}
 #memo-dialog h2 {font:900 clamp(18px,min(5.4vw,4.1dvh),32px)/1.05 'Trebuchet MS','Segoe UI',sans-serif;margin:3px 0 0;color:var(--paper);letter-spacing:-.025em}
-#memo-close,#memo-repeat,#memo-speak {min-height:40px;min-width:40px;border:1px solid #fff6c45e;border-radius:12px;background:#ffffff12;display:grid;place-items:center;padding:6px}
+#memo-close,#memo-repeat,#memo-speak,#memo-music {min-height:40px;min-width:40px;border:1px solid #fff6c45e;border-radius:12px;background:#ffffff12;display:grid;place-items:center;padding:6px}
 #memo-dialog #memo-close {font-size:27px;line-height:1}
 #memo-dialog #memo-speak {display:flex;gap:6px;padding:5px 10px;font-size:clamp(12px,2dvh,16px);justify-content:center}
-#memo-speak[aria-pressed=true] {background:#e2f7c7;color:#123a34}
+#memo-dialog #memo-speak[aria-pressed=true],#memo-dialog #memo-music[aria-pressed=true] {background:#e2f7c7;color:#123a34}
+#memo-music {position:relative}
+#memo-music[aria-pressed=false]::after {content:"";position:absolute;width:75%;height:3px;border-radius:3px;background:#ffbf96;transform:rotate(45deg);box-shadow:0 0 0 1.5px var(--deep)}
 #memo-speak svg {width:21px;height:21px}
 #memo-speak[aria-pressed=true] .memo-mute,#memo-speak[aria-pressed=false] .memo-waves {display:none}
 .memo-tools {justify-content:space-between;font-size:clamp(12px,min(3.6vw,2.25dvh),18px);font-variant-numeric:tabular-nums}
@@ -70,7 +72,31 @@
 #memo-dialog[data-math="yes"] .answer.up .memo-word {font-size:clamp(22px,min(7.1vw,5.5dvh),44px)}
 #memo-dialog .memo-card.found {border-color:#97e9a3;background:#efffe9;box-shadow:inset 0 -3px #9dde99,0 3px #154c3f}
 #memo-dialog .memo-card.found:after {content:'✓';display:grid;place-items:center;position:absolute;top:2px;right:2px;width:1.22em;height:1.22em;border-radius:50%;background:#176743;color:white;font-size:clamp(11px,2dvh,16px)}
-#memo-dialog .memo-card.miss {border-color:#ff9679}
+#memo-dialog .memo-card.miss {
+  border-color:#ff7968;background:#fff1e7;
+  box-shadow:inset 0 -3px #ffba9c,0 3px #80313c;
+  animation:memo-miss .35s ease-out;
+}
+/* A stamped X on each wrong card shrinks to the corner so the pupils can
+   still read both labels. Use drawn strokes to avoid platform emoji. */
+#memo-dialog .memo-card.miss::after {
+  content:"";position:absolute;top:1px;right:1px;
+  width:clamp(19px,min(8cqw,4.2dvh),36px);aspect-ratio:1;
+  border:2px solid #da1b35;border-radius:50%;pointer-events:none;
+  background:linear-gradient(45deg,transparent 38%,#da1b35 39% 61%,transparent 62%) center/64% 64% no-repeat,
+    linear-gradient(-45deg,transparent 38%,#da1b35 39% 61%,transparent 62%) center/64% 64% no-repeat,white;
+  box-shadow:0 2px 0 #92132c,0 3px 5px #65172d38;
+  transform-origin:top right;animation:memo-stamp .5s ease-out;
+}
+@keyframes memo-stamp {
+  0%{transform:scale(.3)}
+  28%{transform:scale(1.75) rotate(-6deg)}
+  72%{transform:scale(.9)}
+}
+@keyframes memo-miss {
+  20%,60%{transform:translateX(-3px)}
+  40%,80%{transform:translateX(3px)}
+}
 .memo-help {min-height:clamp(63px,10dvh,94px);border-radius:11px;color:var(--ink);background:var(--paper);padding:7px 12px;justify-content:space-between;font-size:clamp(13px,min(3.6vw,2.15dvh),18px)}
 #memo-dialog #memo-feedback {font-weight:500;color:#365b56;font-size:.95em;margin-top:3px}
 #memo-dialog #memo-repeat {border-color:#14443d55;background:#e6ecd4;color:#184d46;flex-shrink:0}
@@ -90,8 +116,13 @@
   #memo-dialog {--gap:5px;--edge:8px;box-shadow:0 3px #614e2b;--face:clamp(12px,2.5dvh,16px)}
   #memo-dialog .memo-panel {grid-template-rows:auto auto 3px minmax(0,1fr) auto auto}
   #memo-dialog .memo-head h2{font-size:clamp(17px,3.4dvh,22px)}
-  #memo-dialog #memo-speak {min-height:32px}
+  #memo-dialog #memo-speak,#memo-music {min-height:32px}
   .memo-help {padding:5px 8px;min-height:66px;font-size:12px}
+}
+@media (max-width:365px) {
+  .memo-tools{gap:4px}
+  #memo-dialog #memo-speak {padding:4px 6px}
+  #memo-dialog #memo-speak b{display:none}
 }
 @media (min-aspect-ratio: 6/5) and (max-height:680px) {
   #memo-dialog {width:min(98vw,1040px);height:97dvh;--face:clamp(12px,min(2.15vw,3.8dvh),22px)}
@@ -120,5 +151,5 @@
   #memo-dialog.finished #memo-repeat {display:none}
 }
 @media (prefers-reduced-motion:reduce){
-  #memo-dialog *,#memo-dialog .memo-card.up {transition:none!important;animation:none!important}
+  #memo-dialog *,#memo-dialog .memo-card.up,#memo-dialog .memo-card.miss::after {transition:none!important;animation:none!important}
 }

@@ -218,15 +218,24 @@
     }
     window.SchoolAssets = {url, load, version: current.version, release: current.release, refresh};
     function style(name, path){
-      const link=document.getElementById(name+'-style'), href=url(path);
+      let link=document.getElementById(name+'-style');
+      const href=url(path);
+      if(!link){
+        link=document.createElement('link');
+        link.id=name+'-style';
+        link.rel='stylesheet';
+        link.href=href;
+        document.head.append(link);
+        return;
+      }
       // The HTML already contains the per-file hash on a normal load.
       // Direct uploads and explicit refreshes still use the release URL.
       if(link.href!==href)link.href=href;
     }
     style('game','style.css');
     window.INSURGENTES_SALA_URL ??= 'https://sala-los-insurgentes.mariposasamarillasmauriciobab1.workers.dev/api/sala';
-    for(const name of ['saltos','weather','controls','hide-seek','sala-online','pase-invitado','ruleta','pantallas','arcade','patio-responsive','ritmo-responsive','misiones-responsive','menus-responsive','honor','memoramas','partidas'])style(name,name+'.css');
-    const scripts = ['direccion.js','engine.js','visita.js','weather.js','characters.js','adventure-save.js','cloud-save.js','update-runtime.js','audio.js','school-settings.js','keyboard.js','controls-ui.js','character-ui.js','playground-engine.js','playground-ui.js','missions-engine.js','missions-ui.js','pacman-engine.js','pacman-ui.js','saltos-ui.js','theater-song.js','theater-engine.js','theater-ui.js','hide-seek-engine.js','hide-seek-ui.js','recordar-id.js','pase-invitado.js','ruleta.js','sala-online.js','juego-puntos.js','mundo-online.js','patio-detalles.js','honor.js','memoramas.js','memoramas-ui.js','partidas.js','game.js','school-editor.js'];
+    for(const name of ['saltos','weather','controls','hide-seek','sala-online','pase-invitado','ruleta','pantallas','arcade','patio-responsive','ritmo-responsive','misiones-responsive','menus-responsive','honor','memoramas','partidas','ajedrez','tomatodo'])style(name,name+'.css');
+    const scripts = ['direccion.js','engine.js','visita.js','weather.js','characters.js','adventure-save.js','cloud-save.js','update-runtime.js','audio.js','school-settings.js','keyboard.js','controls-ui.js','character-ui.js','playground-engine.js','playground-ui.js','missions-engine.js','missions-ui.js','pacman-engine.js','pacman-ui.js','saltos-ui.js','theater-song.js','theater-engine.js','theater-ui.js','hide-seek-engine.js','hide-seek-ui.js','recordar-id.js','pase-invitado.js','ruleta.js','sala-online.js','juego-puntos.js','mundo-online.js','patio-detalles.js','honor.js','memoramas.js','memoramas-ui.js','partidas.js','pirinola-arte.js','tomatodo.js','ajedrez.js','mesas-red.js','mesas-aula.js','game.js','school-editor.js'];
     // Discover downloads together, execute strictly in dependency order.
     if (online && document.createElement('link').relList?.supports?.('preload')) {
       // Prepare the cover while the scripts are evaluated, using the same

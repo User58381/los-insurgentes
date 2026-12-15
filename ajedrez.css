@@ -1,0 +1,193 @@
+#ajedrez-dialog{
+  --aj-size:min(70vw,calc(100dvh - 48px),calc(100vw - 322px),670px);
+  --aj-edge:clamp(13px,2.3vmin,21px);
+  --aj-gap:clamp(10px,1.7vmin,18px);
+  --aj-brass:#f2c886;--aj-text:#fff4d6;--aj-neon:#c9ff88;
+  box-sizing:border-box;position:fixed;inset:0;margin:auto;width:max-content;max-width:calc(100vw - 10px);
+  max-height:calc(100dvh - 10px);padding:var(--aj-gap);border-radius:19px;
+  background:radial-gradient(ellipse at top right,#45635a,transparent 60%),linear-gradient(130deg,#334e44,#1b302a);
+  border:2px solid #ba8e5c;color:var(--aj-text);touch-action:pan-y pinch-zoom;overflow:auto;overscroll-behavior:contain;
+  box-shadow:0 0 0 3px #292a22,inset 0 2px 0 #ffffff33,inset 0 -4px 0 #0d1e1c,0 24px 80px #0009;
+  font:16px/1.2 'Trebuchet MS',system-ui,sans-serif;
+}
+#ajedrez-dialog[open]{
+  display:grid;grid-template-columns:var(--aj-size) clamp(250px,26vw,315px);
+  grid-template-areas:'board title' 'board rival' 'board status' 'board you' 'board actions';
+  align-items:center;justify-content:center;gap:var(--aj-gap);grid-template-rows:auto auto minmax(86px,1fr) auto auto;
+}
+#ajedrez-dialog::backdrop{background:radial-gradient(#102721b8,#051511f7);backdrop-filter:blur(4px)}
+#ajedrez-dialog *{box-sizing:border-box}
+#ajedrez-dialog button{
+  border:1px solid #b5b39480;background:#1e3832;padding:0;border-radius:9px;cursor:pointer;
+  font:inherit;font-weight:bold;min-width:0;color:var(--aj-text);min-height:44px;
+  display:flex;align-items:center;justify-content:center;touch-action:manipulation;
+  box-shadow:inset 0 2px 0 #ffffff18,0 3px 0 #102721;
+}
+#ajedrez-dialog [hidden]{display:none!important}
+#ajedrez-dialog button:active{filter:brightness(.92)}
+#ajedrez-dialog button:disabled{opacity:.5;cursor:default}
+#ajedrez-dialog button:focus-visible{outline:3px solid #ffe878;outline-offset:-3px;z-index:2}
+#ajedrez-dialog .aj-header{grid-area:title;display:flex;align-items:center;gap:9px;min-width:0}
+#ajedrez-dialog .aj-header svg{width:clamp(42px,6.8vmin,64px);color:var(--aj-brass);transform:rotate(-15deg)}
+#ajedrez-dialog h2{
+  font:bold italic clamp(29px,4.8vmin,45px)/1 Georgia,serif;margin:0;color:var(--aj-text);
+  letter-spacing:-.04em;text-shadow:0 2px 0 #10251d;
+}
+#ajedrez-dialog .aj-header small{display:block;font:bold clamp(11px,1.4vmin,14px) monospace;color:var(--aj-brass);letter-spacing:.13em}
+#ajedrez-dialog .aj-exit{margin-left:auto;font-size:27px;min-width:44px;border-radius:50%;color:var(--aj-brass)}
+#ajedrez-dialog .aj-frame{
+  grid-area:board;position:relative;width:var(--aj-size);height:var(--aj-size);
+  display:grid;padding:var(--aj-edge);isolation:isolate;border-radius:10px;
+  background:linear-gradient(120deg,#efc07f,#91714e 18%,#cf9f63 37%,#b8874c 61%,#f3ca85 85%,#b88454);
+  box-shadow:0 3px 0 #59432c,0 5px 0 #0c221d, inset 0 1px 2px #fff8, inset 0 -2px 2px #573c24;
+}
+#ajedrez-dialog .aj-frame:before{
+  content:'';position:absolute;inset:0;z-index:-1;border-radius:inherit;
+  --bolt:radial-gradient(circle,#624429 1px,#ac8557 2px,#684329 3px,transparent 4px);
+  background:var(--bolt) left top,var(--bolt) right top,var(--bolt) right bottom,var(--bolt) left bottom;
+  background-size:var(--aj-edge) var(--aj-edge);background-repeat:no-repeat;
+}
+#ajedrez-dialog .aj-board{
+  display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));
+  width:100%;height:100%;box-shadow:0 0 0 3px #3f3924,0 0 0 5px #fae0a285;container-type:inline-size;
+}
+#ajedrez-dialog :is(.aj-files,.aj-ranks){
+  display:grid;position:absolute;place-items:center;font:bold calc(var(--aj-edge) * .65)/1 monospace;color:#342619;text-shadow:0 1px #fff4;
+}
+#ajedrez-dialog .aj-files{inset:auto var(--aj-edge) 0;height:var(--aj-edge);grid-template-columns:repeat(8,1fr)}
+#ajedrez-dialog .aj-ranks{inset:var(--aj-edge) auto var(--aj-edge) 0;width:var(--aj-edge);grid-template-rows:repeat(8,1fr)}
+#ajedrez-dialog .aj-cell{
+  --field:#588064;min-height:0;min-width:0;width:100%;height:100%;border-radius:0;position:relative;
+  border:0;box-shadow:inset 0 0 0 .6px #9ee5817a;
+  background:linear-gradient(#c2ff7c13 1px,transparent 1px),linear-gradient(90deg,#c2ff7c13 1px,transparent 1px),radial-gradient(transparent 40%,#041d1330),var(--field);
+  background-size:25% 25%,25% 25%,cover,cover;
+}
+#ajedrez-dialog .aj-odd{--field:#274938}
+#ajedrez-dialog .aj-last{--field:#8e8c3e;box-shadow:inset 0 0 0 2px #ffef7eb0}
+#ajedrez-dialog .aj-possible:after,#ajedrez-dialog .aj-capture:after,#ajedrez-dialog .aj-tip:after{
+  content:'';display:block;position:absolute;inset:34%;background:#e1ff81;border-radius:50%;pointer-events:none;
+  box-shadow:0 0 0 2px #366135,0 0 14px #c5ff5399;
+}
+#ajedrez-dialog .aj-capture:after{inset:3%;border:3px solid #ffb35b;background:transparent;box-shadow:0 0 0 1px #813d2b}
+#ajedrez-dialog .aj-selected{--field:#829937;box-shadow:inset 0 0 0 3px #eaff8f}
+#ajedrez-dialog .aj-threat{--field:#99402d;box-shadow:inset 0 0 0 3px #ff9168}
+#ajedrez-dialog .aj-tip:after{inset:8%;border:3px dashed #fff785;background:#ffdc5322}
+#ajedrez-dialog .aj-man{
+  position:relative;display:block;width:100%;aspect-ratio:1;flex:none;pointer-events:none;user-select:none;
+  color:#cbff6e;filter:drop-shadow(0 -1px .4px #e4ffd477) drop-shadow(0 2px 1px #000b);
+  font:normal 10cqw/1.22 serif;
+}
+#ajedrez-dialog .aj-dark{color:#24312c;filter:drop-shadow(0 -1px .5px #fff6da) drop-shadow(0 2px 1px #000b)}
+#ajedrez-dialog.aj-loaded .aj-man{background-image:var(--aj-sheet);background-size:600% 200%;background-repeat:no-repeat}
+#ajedrez-dialog.aj-loaded .aj-man>span{display:none}
+#ajedrez-dialog .aj-man i{
+  position:absolute;right:2%;bottom:3%;width:clamp(12px,3.1cqw,19px);aspect-ratio:1;display:grid;place-items:center;
+  background:#dcff96;border-radius:4px;box-shadow:0 0 0 1px #1f3a2b;font:bold clamp(9px,2.2cqw,14px)/1 monospace;color:#122e19;
+}
+#ajedrez-dialog .aj-dark i{color:#fff0cc;background:#202e2d;box-shadow:0 0 0 1px #ffedbc99}
+#ajedrez-dialog .aj-player{
+  display:flex;align-items:center;gap:8px;min-width:0;padding:9px 7px;border:1px solid #b9debb40;border-radius:11px;
+  background:#122b24aa;box-shadow:inset 0 2px 2px #14241f77;
+}
+#ajedrez-dialog .aj-player.aj-on{border-color:#b5e18b;background:#3b573b}
+#ajedrez-dialog .aj-player.aj-on strong:before{
+  content:'';display:inline-block;background:var(--aj-neon);width:8px;height:8px;box-shadow:0 0 7px #b5ff65;
+  border-radius:50%;margin-right:6px;vertical-align:2px;
+}
+#ajedrez-dialog .aj-rival{grid-area:rival}
+#ajedrez-dialog .aj-you{grid-area:you}
+#ajedrez-dialog .aj-player>div{min-width:0}
+#ajedrez-dialog .aj-player strong{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:17px}
+#ajedrez-dialog .aj-player small{display:block;color:#d5e7cd;white-space:nowrap;font-size:13px;margin-top:2px}
+#ajedrez-dialog :is(.aj-player,.aj-line,.aj-promote)>.aj-man{width:45px;font-size:34px;text-align:center}
+#ajedrez-dialog :is(.aj-player,.aj-promote) i{display:none}
+#ajedrez-dialog .aj-taken{display:grid;grid-template-columns:repeat(5,10px);justify-content:end;margin-left:auto;padding-right:10px;flex:none}
+#ajedrez-dialog .aj-taken:empty{display:none}
+#ajedrez-dialog .aj-taken .aj-man{width:20px;height:20px;margin-top:-5px;font-size:15px}
+#ajedrez-dialog .aj-screen{
+  grid-area:status;align-self:stretch;display:flex;flex-direction:column;justify-content:center;gap:6px;
+  position:relative;overflow:hidden;border:3px solid #0f2319;border-radius:14px;min-width:0;padding:13px;
+  background:radial-gradient(ellipse at 50% 65%,#245433,#0d2b1b);box-shadow:inset 0 0 12px #0008,0 2px #b1bda56b;
+  color:#e0ffb9;font-size:clamp(15px,2.2vmin,20px);text-wrap:pretty;
+}
+#ajedrez-dialog .aj-screen:after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(#09070018 1px,transparent 1px);background-size:100% 4px}
+#ajedrez-dialog .aj-screen strong{font:bold clamp(17px,3.1vmin,26px)/1.08 monospace;color:var(--aj-neon);text-shadow:0 0 8px #bcff664d}
+#ajedrez-dialog .aj-screen.aj-alert strong{color:#ffb28c}
+#ajedrez-dialog .aj-screen.aj-won{background:#365b2b;border-color:#f0c17c}
+#ajedrez-dialog .aj-actions{grid-area:actions;display:flex;gap:8px;min-width:0}
+#ajedrez-dialog .aj-actions button{flex:1;white-space:nowrap;font-size:clamp(14px,2vmin,17px)}
+#ajedrez-dialog .aj-actions button.aj-draw{flex:0 0 auto;padding:0 7px}
+#ajedrez-dialog .aj-hint svg{width:20px;margin-right:5px}
+#ajedrez-dialog :is(.aj-hint,.aj-again,.aj-resume){
+  background:linear-gradient(#ffe5a6,#e3ab60);box-shadow:inset 0 2px #fff6,0 3px #674425;color:#302c1a;
+}
+#ajedrez-dialog .aj-panel{
+  position:absolute;inset:0;display:grid;place-items:center;z-index:3;background:#0b211edb;
+  padding:10px;overflow:auto;overscroll-behavior:contain;
+}
+#ajedrez-dialog .aj-panel section{
+  width:min(460px,100%);max-height:100%;display:flex;flex-direction:column;overflow:hidden;
+  padding:14px;border:2px solid var(--aj-brass);background:#25493a;box-shadow:0 8px 25px #0007;border-radius:14px;
+}
+#ajedrez-dialog h3{font-size:21px;color:var(--aj-brass);margin:0 0 10px}
+#ajedrez-dialog .aj-info{overflow:auto;overscroll-behavior:contain;padding-right:6px;margin-bottom:12px;touch-action:pan-y}
+#ajedrez-dialog .aj-info p{margin:0 0 12px;line-height:1.35}
+#ajedrez-dialog .aj-line{display:flex;gap:10px;align-items:center;margin-bottom:10px}
+#ajedrez-dialog .aj-line p{margin:0}
+#ajedrez-dialog .aj-promote{gap:15px;justify-content:flex-start;padding:4px 18px;width:100%;margin:4px 0}
+@media (max-height:475px){
+  #ajedrez-dialog{--aj-gap:7px;--aj-size:min(calc(100dvh - 30px),calc(100vw - 280px))}
+  #ajedrez-dialog[open]{grid-template-rows:auto auto minmax(66px,1fr) auto auto}
+  #ajedrez-dialog .aj-player{padding:3px}
+  #ajedrez-dialog .aj-player>.aj-man{width:36px;font-size:28px}
+  #ajedrez-dialog .aj-player strong{font-size:15px}
+  #ajedrez-dialog .aj-screen{padding:6px 10px;gap:3px;font-size:14px}
+  #ajedrez-dialog .aj-header small{letter-spacing:.08em}
+}
+@media (max-width:590px) and (min-height:476px), (max-aspect-ratio:1/1) and (min-height:610px){
+  #ajedrez-dialog{
+    --aj-gap:9px;
+    --aj-size:max(250px,min(calc(100vw - 36px),calc(100dvh - 338px),620px));
+  }
+  #ajedrez-dialog[open]{
+    grid-template-columns:var(--aj-size);grid-template-areas:'title' 'rival' 'board' 'you' 'status' 'actions';
+    grid-template-rows:auto auto auto auto minmax(73px,auto) auto;
+  }
+  #ajedrez-dialog .aj-header svg{width:44px}
+  #ajedrez-dialog .aj-header small{font-size:11px}
+  #ajedrez-dialog h2{font-size:29px}
+  #ajedrez-dialog .aj-player{padding:4px 7px}
+  #ajedrez-dialog .aj-player>div{display:flex;align-items:baseline;gap:6px;overflow:hidden}
+  #ajedrez-dialog .aj-player small{font-size:12px}
+  #ajedrez-dialog .aj-player>.aj-man{width:34px;font-size:25px}
+  #ajedrez-dialog .aj-screen{padding:7px 11px;gap:3px;font-size:14px}
+  #ajedrez-dialog .aj-screen strong{font-size:18px}
+}
+@media(max-width:555px) and (max-height:475px){
+  #ajedrez-dialog{--aj-size:min(calc(100dvh - 30px),calc(100vw - 222px))}
+  #ajedrez-dialog[open]{grid-template-columns:var(--aj-size) 190px}
+  #ajedrez-dialog .aj-header svg,#ajedrez-dialog .aj-player>.aj-man{display:none}
+  #ajedrez-dialog .aj-actions button{font-size:12px}
+}
+@media(hover:hover){
+  #ajedrez-dialog button:not(:disabled):hover{filter:brightness(1.18)}
+}
+@media(prefers-reduced-motion:no-preference){
+  #ajedrez-dialog .aj-selected .aj-man{transform:translateY(-5%)}
+  #ajedrez-dialog .aj-possible:after{animation:aj-blink 1s ease-in-out infinite alternate}
+  @keyframes aj-blink{to{transform:scale(.82);opacity:.8}}
+}
+@media(min-width:900px) and (min-height:595px) and (min-aspect-ratio:101/100){
+  #ajedrez-dialog .aj-screen:before{
+    content:attr(data-line);font:bold 13px/1.3 monospace;letter-spacing:.04em;color:#adc889;
+    padding-bottom:7px;margin-bottom:3px;border-bottom:1px dashed #bbe89966;
+  }
+}
+@media(max-width:590px) and (min-height:476px) and (max-height:610px){
+  #ajedrez-dialog{--aj-gap:6px;--aj-size:min(calc(100vw - 30px),calc(100dvh - 264px))}
+  #ajedrez-dialog[open]{grid-template-rows:auto auto auto auto minmax(62px,auto) auto}
+  #ajedrez-dialog .aj-player{padding:3px 6px}
+  #ajedrez-dialog .aj-player>.aj-man{width:25px;font-size:20px}
+  #ajedrez-dialog .aj-screen{padding:6px;font-size:13px;gap:2px}
+  #ajedrez-dialog .aj-screen strong{font-size:16px}
+}

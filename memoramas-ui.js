@@ -4,12 +4,43 @@
   const $=id=>document.getElementById('memo-'+id);
   const dialog=$('dialog'),grid=$('grid'),tip=$('tip'),status=$('feedback');
   const voice=$('speak'),repeat=$('repeat'),end=$('end');
+  const music=document.createElement('button');
+  music.type='button';music.id='memo-music';
+  music.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" width="22" height="22" fill="currentColor"><path d="M8 5v10.4a4.4 4.4 0 0 0-2-.4c-2.3 0-4 1.4-4 3.2s1.7 3.2 4 3.2 4-1.4 4-3.2V9l10-2.2v6.5a5 5 0 0 0-2-.4c-2.3 0-4 1.4-4 3.2s1.7 3.2 4 3.2 4-1.4 4-3.2V2z"/></svg>';
+  voice.before(music);
   const synth=window.speechSynthesis, supported=!!synth&&typeof SpeechSynthesisUtterance==='function';
   let current=null,options=null,voiceOn=false,lastText='',utterance=null,timer=0;
-  let input=0,next=0,voiceFailed=false;
+  let input=0,next=0,voiceFailed=false,musicOn=true,previewTrack=null,readingTimer=0;
+  // The school uses its shared player. An offline practice page can supply
+  // its own embedded track instead, without starting another player in-game.
+  function syncPreview(){
+    if(!previewTrack)return;
+    if(!musicOn||document.hidden)previewTrack.pause();
+    else if(previewTrack.paused)previewTrack.play().catch(()=>{});
+  }
+  function updateMusic(){
+    music.setAttribute('aria-pressed',String(musicOn));
+    music.title=musicOn?'Silenciar música':'Activar música';
+    music.setAttribute('aria-label',music.title);
+    syncPreview();
+  }
+  music.addEventListener('click',()=>{
+    if(!current||music.hidden)return;
+    musicOn=!musicOn;
+    updateMusic();
+    options.onMusicChange?.(musicOn);
+  });
+  function reading(active){
+    clearTimeout(readingTimer);
+    if(previewTrack)previewTrack.volume=active ? .09 : .32;
+    options?.onReading?.(active);
+    // Some mobile voices never send their final event.
+    if(active)readingTimer=setTimeout(()=>reading(false),18000);
+  }
   const stop=()=>{
     if(!utterance)return;
     utterance=null;
+    reading(false);
     synth?.cancel();
   };
   function speak(text){
@@ -24,14 +55,16 @@
       u.lang=best?.lang||'es-MX';
       if(best)u.voice=best;
       u.rate=.96;
-      u.onend=()=>{if(utterance===u)utterance=null;};
+      u.onend=()=>{if(utterance===u){utterance=null;reading(false);}};
       u.onerror=e=>{
-        if(utterance!==u||['canceled','interrupted'].includes(e.error))return;
-        utterance=null; voiceFailed=true;voiceOn=false;updateVoice();
+        if(utterance!==u)return;
+        u.onend();
+        if(!['canceled','interrupted'].includes(e.error)){voiceFailed=true;voiceOn=false;updateVoice();}
       };
       utterance=u;
+      reading(true);
       synth.speak(u);
-    }catch{utterance=null;voiceFailed=true;voiceOn=false;updateVoice();}
+    }catch{utterance=null;reading(false);voiceFailed=true;voiceOn=false;updateVoice();}
   }
   function updateVoice(){
     voice.setAttribute('aria-pressed',String(voiceOn));
@@ -94,7 +127,7 @@
     const found=event.type!=='miss';
     const both=[s.cards[s.first],s.cards[s.second]].sort((a,b)=>a.side-b.side);
     const combo=both.map(c=>c.label.replace('\n',' · ')).join('  →  ');
-    status.textContent=found?'¡Muy bien! '+combo:'Sigue buscando. '+message;
+    status.textContent=found?'¡Muy bien! '+combo:'No forman pareja. '+message;
     speak(message+(s.done?' ¡Misión cumplida!':found?' ¡Muy bien!':''));
     options.sound(s.done?'victory':found?'correct':'try');
     if(found)options.onPair(s.found-1,s.turns);
@@ -150,6 +183,13 @@
     options=o;
     voiceFailed=false;
     voiceOn=supported&&o.speaking!==false;
+    musicOn=o.speaking!==false;
+    if(o.track&&window.Audio){
+      previewTrack=new Audio(o.track);
+      previewTrack.loop=true;previewTrack.volume=.32;
+    }
+    music.hidden=!musicOn||!(previewTrack||o.onMusicChange);
+    updateMusic();
     dialog.style.setProperty('--memo-sheet','url("'+(window.SchoolAssets?.url('assets/memopatio.webp')||'assets/memopatio.webp')+'")');
     start();
   }
@@ -157,6 +197,9 @@
     if(!current)return;
     const report={won:current.done,found:current.found,turns:current.turns};
     stop();clearTimeout(timer);dialog.close();
+    if(previewTrack){
+      previewTrack.pause();previewTrack.removeAttribute('src');previewTrack.load();previewTrack=null;
+    }
     const callback=options.onClose;
     grid.replaceChildren();lastText='';current=options=null;
     callback(report);
@@ -173,11 +216,11 @@
   $('close').addEventListener('click',close);
   $('back').addEventListener('click',close);
   dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});
-  window.addEventListener('pagehide',stop);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();syncPreview();});
+  window.addEventListener('pagehide',()=>{stop();previewTrack?.pause();});
   function move(x,y){
     const cards=Array.from(grid.children),i=cards.indexOf(document.activeElement);
-    const list=[voice,$('close'),...(end.hidden?cards:[$('again'),$('back')]),repeat].filter(b=>!b.hidden&&!b.disabled);
+    const list=[music,voice,$('close'),...(end.hidden?cards:[$('again'),$('back')]),repeat].filter(b=>!b.hidden&&!b.disabled);
     const index=list.indexOf(document.activeElement);
     let target;
     if(i>=0){
@@ -193,6 +236,7 @@
     if(['escape','b','backspace'].includes(key)){if(!e.repeat)close();return true;}
     if(['enter',' ','a'].includes(key)){if(!e.repeat&&dialog.contains(document.activeElement))document.activeElement.click();return true;}
     if(key==='r'){if(!e.repeat)repeat.click();return true;}
+    if(key==='m'&&!music.hidden){if(!e.repeat)music.click();return true;}
     const dir={arrowleft:[-1,0],arrowright:[1,0],arrowup:[0,-1],arrowdown:[0,1]}[key];
     if(dir){move(...dir);return true;}
     return false;
@@ -208,5 +252,6 @@
     if(confirm&&dialog.contains(document.activeElement))document.activeElement.click();
   }
   window.SchoolMemory={open,close,key,pad,isOpen:()=>!!current,
+    musicMuted:()=>!!current&&!musicOn,
     snapshot:()=>current&&({id:current.id,found:current.found,turns:current.turns,won:current.done})};
 })();

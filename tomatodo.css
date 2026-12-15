@@ -1,0 +1,85 @@
+#toma-dialog{
+  --tt-gold:#ffda78;--tt-ink:#102c2c;
+  color:#fff4d7;font:700 16px/1.25 "Trebuchet MS",Arial,sans-serif;
+  position:fixed;inset:0;box-sizing:border-box;margin:auto;overflow:hidden;
+  width:min(96vw,980px);height:min(94dvh,685px);max-width:none;max-height:none;
+  padding:0;border:2px solid #c89852;border-radius:26px;
+  background:#103632;box-shadow:0 22px 90px #001914aa,inset 0 0 0 4px #27181066;
+  text-align:left;isolation:isolate;touch-action:manipulation;
+}
+#toma-dialog::backdrop{background:#031818c9}
+#toma-dialog *{box-sizing:border-box;user-select:none;-webkit-user-select:none}
+#toma-dialog [hidden]{display:none!important}
+#toma-dialog .tt-room{display:grid;position:relative;height:100%;grid-template-columns:minmax(0,1fr) minmax(260px,33%);grid-template-rows:auto minmax(0,1fr);gap:16px;padding:20px}
+#toma-dialog header{display:flex;align-items:center;justify-content:space-between;grid-column:1/-1;color:#fff4d7;gap:12px;background:none;border:0;position:static;padding:0}
+#toma-dialog header small{color:var(--tt-gold);display:block;font:bold 11px/1.4 Arial;letter-spacing:.15em}
+#toma-dialog header strong{display:block;font:900 clamp(30px,5vmin,46px)/1 Georgia;letter-spacing:-.04em}
+#toma-dialog button{font:inherit;display:inline-grid;place-items:center;cursor:pointer;background:#205049;color:#fbf5de;border:1px solid #548377;border-radius:14px;box-shadow:none;min-height:44px;min-width:44px;padding:6px 9px;touch-action:manipulation;transition:background .12s,transform .12s}
+#toma-dialog button:enabled:active{transform:scale(.97)}
+#toma-dialog button:focus-visible{outline:3px solid white;outline-offset:2px}
+#toma-dialog button:disabled{cursor:default;opacity:.62}
+#toma-dialog .tt-nav{display:flex;gap:9px}
+#toma-dialog .tt-nav button,#toma-dialog .tt-amount button{font-size:23px}
+#toma-dialog .tt-field{display:grid;grid-template-rows:auto minmax(0,1fr) auto;position:relative;border-radius:22px;min-height:0;padding:16px;border:2px solid #b37d45;box-shadow:inset 0 0 0 4px #62402b,inset 0 0 0 6px #ca9043,inset 0 0 94px #061817aa;background:radial-gradient(ellipse at center,#1c9379 0,#116961 52%,#0c4440 95%)}
+#toma-dialog .tt-field:before{content:"";position:absolute;inset:17% 6% 21%;border:2px dashed #fff7bd31;box-shadow:0 0 0 10px #fbffca09;border-radius:50%;pointer-events:none}
+#toma-dialog .tt-round,#toma-dialog .tt-amount,#toma-dialog .tt-pool{display:flex;align-items:center;gap:8px}
+#toma-dialog .tt-round{justify-content:space-between;font-size:clamp(12px,2.6vmin,16px);color:#ffefc5}
+#toma-dialog .tt-pool{background:#072d2abb;padding:6px 10px;border-radius:30px;font-size:14px}
+#toma-dialog b{font-weight:900;color:var(--tt-gold);font-variant-numeric:tabular-nums}
+#toma-dialog .tt-pool b{font-size:20px}
+#toma-dialog .tt-stage{position:relative;min-height:0}
+#toma-dialog .tt-stage canvas{position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;display:block;background:transparent;touch-action:none;image-rendering:auto;cursor:grab}
+#toma-dialog .tt-message{display:grid;gap:3px;text-align:center;z-index:1}
+#toma-dialog .tt-message strong{font:900 clamp(22px,4.6vmin,38px)/1.1 Georgia;color:var(--tt-gold);text-shadow:0 3px 1px #062c28}
+#toma-dialog .tt-message span{font-size:clamp(13px,2.5vmin,17px);line-height:1.2;min-height:1.2em;overflow-wrap:anywhere}
+#toma-dialog .tt-side{display:flex;flex-direction:column;min-height:0;gap:14px;justify-content:center}
+#toma-dialog .tt-setup{display:grid;gap:16px}
+#toma-dialog .tt-modes{padding:4px;background:#082b29;border-radius:15px;display:grid;grid-template-columns:1fr 1fr}
+#toma-dialog .tt-modes button{border:0;background:transparent;font-size:15px}
+#toma-dialog button[aria-pressed=true]{background:#88e8bd;color:var(--tt-ink)}
+#toma-dialog .tt-amount{justify-content:space-between;gap:5px}
+#toma-dialog .tt-amount b{font-size:25px;min-width:32px;text-align:center}
+#toma-dialog .tt-seats{display:grid;gap:8px;overflow:auto;padding:3px;min-height:0}
+#toma-dialog .tt-seat{display:flex;gap:10px;align-items:center;border-radius:14px;padding:9px 12px;background:#1c4b44;border:2px solid transparent;color:#eff4df;font-size:17px}
+#toma-dialog .tt-seat span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#toma-dialog .tt-seat b{margin-left:auto;color:var(--chip);font-size:22px}
+#toma-dialog .tt-current,#toma-dialog .tt-winner{background:#275c4e;border-color:var(--chip);box-shadow:0 0 0 2px #082927}
+#toma-dialog .tt-out{opacity:.55}
+#toma-dialog i{background:radial-gradient(circle,transparent 45%,#0003 46% 52%,transparent 54%),radial-gradient(circle at 30% 20%,#fff8,transparent 55%),var(--chip,#ffbe34);width:22px;height:22px;flex:none;box-shadow:inset 0 0 0 2px #fff5,0 2px 0 var(--chip,#ffbe34),0 4px 0 #0006;border-radius:50%}
+#toma-dialog .tt-fly{position:absolute;top:0;left:0;z-index:4;pointer-events:none}
+#toma-dialog .tt-play,#toma-dialog article button{background:linear-gradient(#ffdf88,#ffbb3e);border:1px solid #ffe89d;color:#332817;box-shadow:0 5px 0 #a6601c;min-height:56px;font:900 21px/1.05 "Trebuchet MS",sans-serif;width:100%;margin-bottom:5px}
+#toma-dialog .tt-play:disabled{opacity:1;background:#224f48;color:#cce9d6;border-color:#50927f;box-shadow:0 4px 0 #092c27;font-size:17px}
+#toma-dialog article{position:absolute;z-index:6;inset:0;margin:auto;background:#123c37;padding:20px 25px;overflow:auto;width:min(100%,520px);max-height:100%;height:fit-content;box-shadow:0 0 0 100vmax #021414bb;border-radius:20px;border:2px solid #ffdf80;font-size:16px;font-weight:500;line-height:1.42;overscroll-behavior:contain}
+#toma-dialog article h2{color:#ffdf80;font:900 28px/1.1 Georgia;margin:0}
+#toma-dialog article ul{padding-left:20px}
+@media(max-aspect-ratio:1/1),(max-width:630px) and (min-height:560px){
+  #toma-dialog{width:min(98vw,640px);height:min(98dvh,1020px);border-radius:20px}
+  #toma-dialog .tt-room{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;gap:10px;padding:12px}
+  #toma-dialog .tt-side,#toma-dialog .tt-setup{gap:10px}
+  #toma-dialog .tt-seats{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  #toma-dialog .tt-seat{font-size:15px;padding:6px 8px;gap:6px}
+  #toma-dialog .tt-seat b{font-size:18px}
+  #toma-dialog i{width:18px;height:18px}
+  #toma-dialog .tt-field{padding:14px}
+  #toma-dialog .tt-amount strong{margin-right:auto}
+}
+@media(max-height:570px){
+  #toma-dialog{width:99vw;height:99dvh;border-radius:14px}
+  #toma-dialog .tt-room{padding:7px;gap:7px}
+  #toma-dialog header small{font-size:9px}
+  #toma-dialog header strong{font-size:24px}
+  #toma-dialog .tt-field{padding:10px}
+  #toma-dialog .tt-round,#toma-dialog .tt-pool{font-size:12px;gap:5px}
+  #toma-dialog .tt-pool{padding:3px 7px}
+  #toma-dialog .tt-pool b,#toma-dialog .tt-seat b{font-size:16px}
+  #toma-dialog .tt-seat{font-size:14px;padding:4px 6px;gap:5px;min-height:30px}
+  #toma-dialog i{width:16px;height:16px}
+  #toma-dialog .tt-message strong{font-size:20px}
+  #toma-dialog .tt-side,#toma-dialog .tt-setup,#toma-dialog .tt-seats{gap:5px}
+  #toma-dialog .tt-play{min-height:42px}
+  #toma-dialog button{min-height:37px;min-width:39px;padding:4px 6px}
+}
+@media(max-height:390px) and (min-aspect-ratio:1/1){
+  #toma-dialog .tt-seats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #toma-dialog .tt-room{grid-template-columns:1fr minmax(235px,38%)}
+}

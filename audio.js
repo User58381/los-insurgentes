@@ -29,7 +29,7 @@
       this.music=null;this.playPending=false;this.blocked=false;this.playEpoch=0;this.destroyed=false;
       this.now=options.now||(()=>root.performance?.now?.()??Date.now());this.retryAt=0;
       if(this.Audio){
-        this.music=new this.Audio();this.music.preload='none';this.music.volume=.32;
+        this.music=new this.Audio();this.music.preload='none';this.setDucked(false);
         this.music.addEventListener('ended',()=>{
           if(this.destroyed||this.playlist.length<2)return;
           this.playlistIndex=(this.playlistIndex+1)%this.playlist.length;
@@ -92,6 +92,10 @@
     setMusicPaused(paused){
       if(this.musicOnlyPaused===!!paused)return;this.musicOnlyPaused=!!paused;
       if(this.musicOnlyPaused)this.pauseMusic();else{this.blocked=false;this.retryAt=0;this.startMusic();}
+    }
+    // Reduce only the backing track while a card is being read aloud.
+    setDucked(reading){
+      if(this.music)this.music.volume=reading ? .09 : .32;
     }
     // Return the same promise for preloading, reactivation and playback.
     // Do not schedule another decode if the page closed during a download.
