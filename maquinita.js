@@ -32,7 +32,7 @@
   }
   function hint(){
     $('titulo').textContent='Escanea tu ID';
-    $('guia').textContent='Acerca tu QR de alumno o maestro al lector.';
+    $('guia').textContent='Acerca tu QR o escribe tu código de 5 letras.';
     $('pie').textContent='Continúa la misma partida que juegas en casa.';
   }
   function idle(message=''){
@@ -183,7 +183,7 @@
       status('Sin conexión. Vuelve a escanear cuando haya internet.',true);return;
     }
     const seq=++attempt;
-    show('validando',visiting?'Validando tu pase…':'Validando tu tarjeta…');
+    show('validando',visiting?'Validando tu pase…':id.length===5?'Validando tu código…':'Validando tu tarjeta…');
     clearTimeout(guestTimer);
     const target=game;
     function failed(message){
@@ -214,11 +214,12 @@
   }
   const scanner=window.LectorMaquinita.crear({
     leer:read,
-    parcial(n){
+    parcial(n, corto){
       readLength=n;
       if(state()!=='listo')return;
       frame.dataset.turno=n?'activo':'libre';
-      status(n?'Leyendo tarjeta…':readyText);
+      if(corto)status(n<=5 ? 'Código · '+n+' de 5 letras' : 'Usa solo 5 letras');
+      else status(n?'Leyendo tarjeta…':readyText);
     },
     error(){if(state()==='listo'){status('Lectura incompleta. Escanea de nuevo.',true);beep([293,220]);}}
   });
@@ -277,7 +278,7 @@
     if(end){consume(e);scanner.terminar();return;}
     if(key==='Backspace'){consume(e);scanner.borrar();return;}
     if(key.length!==1)return;
-    const start=/^[IiDd]$/.test(key);
+    const start=/^[a-z]$/i.test(key);
     if(!readLength && !start)return;
     consume(e);
     if(!readLength && start){unlock();fullscreen();}
@@ -289,7 +290,12 @@
       if(/DOC/i.test(text))consume(e);
       return;
     }
-    consume(e);unlock();scanner.escribir(text);
+    consume(e);unlock();
+    // Pegar las cinco letras reemplaza una escritura parcial.
+    if(/^[A-CE-HJ-NP-Z][A-HJ-NP-Z]{4}$/i.test(text.trim())){
+      scanner.limpiar();
+      scanner.escribir(text.trim());
+    }else scanner.escribir(text);
   }
   window.addEventListener('keydown',onKey,true);
   window.addEventListener('keyup',onKeyUp,true);

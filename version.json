@@ -1,5 +1,5 @@
 {
-  "version": "v26-1320dd539d750a3a",
+  "version": "v26-005bc68debd64806",
   "assets": {
     "Pacman_Educativo_Web.html": "50d94181dff87ea1e2e1",
     "adventure-save.js": "15479788d8374b36f029",
@@ -72,9 +72,9 @@
     "honor.js": "cb6bd876b21933beb163",
     "juego-puntos.js": "f13863b78f2aae53bf7b",
     "keyboard.js": "82d437e74ec233067767",
-    "lector-maquinita.js": "7abea9d229f22e547c5f",
+    "lector-maquinita.js": "d7c5568d36897cfe46c0",
     "maquinita.css": "8192eba04f5b2b702ffc",
-    "maquinita.js": "e4f5c94f17b771bca1b4",
+    "maquinita.js": "fa0b542678815e6e7dab",
     "memoramas-ui.js": "b52e2d78678f72d1f840",
     "memoramas.css": "a61c8d4cc726854c2f23",
     "memoramas.js": "c79986ae8ada864bd77d",
@@ -98,12 +98,12 @@
     "pirinola-arte.js": "d0a872492de486a6cd76",
     "playground-engine.js": "b385c9fbf2c1936365bb",
     "playground-ui.js": "08de3e76a75362675576",
-    "recordar-id.js": "dc0df66e87a7509fae04",
+    "recordar-id.js": "13bf558c14b68d8ef91e",
     "ritmo-responsive.css": "08fe190b89670d3dd54d",
     "ruleta.css": "1bd472a803cb0032c68f",
     "ruleta.js": "9b541e43d8a5736d3dad",
     "sala-online.css": "d8d3987ee3b9eca4e6ea",
-    "sala-online.js": "54711f23c4eb3853b612",
+    "sala-online.js": "f0c03b5618a83bdee735",
     "saltos-art.js": "3a8468da25f71a808746",
     "saltos-audio.js": "7e172b47545da37839cd",
     "saltos-enemigos.js": "b1b4207ab71f02144878",
@@ -126,6 +126,6 @@
     "visita.js": "0bd0665f042826c38ebb",
     "weather.css": "c21fefc971b4f26d521c",
     "weather.js": "8ee9d751efadbb3a3696",
-    "maquinita.html": "b89763eb62e9fe16dd0e"
+    "maquinita.html": "dc97ab6e1b8a284b101a"
   }
 }

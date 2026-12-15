@@ -191,3 +191,67 @@ test('personal de apoyo puede usar su QR tras una lectura parcial, con o sin Ent
     assert.equal(lector.errores(),1);
   }
 });
+
+test('las cinco letras admiten teclado lento, minúsculas y correcciones sin enviar fragmentos', () => {
+  const lector=preparar();
+  for (const c of 'qTyd') {
+    lector.escribir(c);
+    lector.avanzar(9000);
+  }
+  lector.borrar();
+  lector.escribir('M');
+  lector.terminar();
+  lector.avanzar(5000);
+  assert.deepEqual(lector.leidos,[]);
+  assert.equal(lector.errores(),0);
+  lector.escribir('w');
+  lector.avanzar(249);
+  assert.deepEqual(lector.leidos,[]);
+  lector.avanzar(1);
+  assert.deepEqual(lector.leidos,['QTYMW']);
+  assert.deepEqual(lector.largos,[1,2,3,4,3,4,5,0]);
+});
+
+test('código manual con o sin Enter, cancelación y caducidad', () => {
+  const lector=preparar();
+  lector.escribir('15abCde');
+  lector.avanzar(899);
+  assert.deepEqual(lector.leidos,[]);
+  lector.avanzar(1);
+  assert.deepEqual(lector.leidos,['ABCDE']);
+  lector.escribir('abcde\r\n');
+  lector.avanzar(249);
+  lector.limpiar();
+  lector.avanzar(30000);
+  assert.deepEqual(lector.leidos,['ABCDE']);
+  lector.escribir('abcd');
+  lector.avanzar(30000);
+  assert.equal(lector.errores(),1);
+  assert.equal(lector.largos.at(-1),0);
+  lector.escribir('xYzAb\t');
+  lector.avanzar(250);
+  assert.deepEqual(lector.leidos,['ABCDE','XYZAB']);
+});
+
+test('un fragmento de tarjeta, una cifra, un símbolo o una letra sobrante no dan acceso', () => {
+  for (const entrada of ['IDABC','IXABC','DOCAB','INVAB','DABCD','AIBCD','AOBCE','áBCDE','AB1DE',
+                         'ABC-D','#ABCDE','ABCDEF','ABCDE0','ABCDE_','ABCDE'.repeat(40)]) {
+    const lector=preparar();
+    lector.escribir(entrada);
+    lector.terminar();
+    lector.avanzar(30000);
+    assert.deepEqual(lector.leidos,[]);
+    assert.equal(lector.errores(),1);
+  }
+});
+
+test('una lectura QR completa reemplaza las letras a medio escribir sin confundir el perfil', () => {
+  for (const qr of [A,'INV-01234567','IX'+'0'.repeat(24),'DOC'+'0'.repeat(24)]) {
+    const lector=preparar();
+    lector.escribir('xYzd');
+    lector.escribir(qr+'\n');
+    lector.avanzar(250);
+    assert.deepEqual(lector.leidos,[qr]);
+    assert.equal(lector.errores(),0);
+  }
+});

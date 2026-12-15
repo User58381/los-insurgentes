@@ -4,6 +4,7 @@
   // A same-origin cabinet hosts this very game. A query string alone never
   // enables a second kind of login, and no credential crosses a frame URL.
   const cabinet = window.frameElement?.dataset?.maquinita === 'escolar';
+  const shortCode = /^[A-CE-HJ-NP-Z][A-HJ-NP-Z]{4}$/i;
   const groups = {'3A': '3.º A', '6B': '6.º B', P: 'Personal de apoyo', G: 'Invitado'};
   const colors = {'3A':'#ffd459','6B':'#6eebff',P:'#76f2bd',G:'#ffacda'};
   const groupLabel = (name, group) => group === 'G' ? name : name + ' · ' + groups[group];
@@ -628,7 +629,7 @@
       return;
     }
     const privateId=updateCredentialForm();
-    if(privateId)ui.id.value='';
+    if(privateId || shortCode.test(id))ui.id.value='';
     return enter({action:'join',studentId:id},privateId?'private':ui.remember?.checked?'remember':'manual');
   }
 
@@ -658,7 +659,7 @@
       const cabinetCard = source === 'cabinet';
       if ((guest !== (data.group === 'G')) || (!restoring && guest !== (source === 'guest')) ||
           (staff !== (data.group === 'P')) || (data.role === 'staff' && !staff) ||
-          (!restoring && staff !== /^IX/i.test(request.studentId)) ||
+          (!restoring && staff !== (/^IX[0-9A-F]{24}$/i.test(request.studentId) || shortCode.test(request.studentId))) ||
           (data.role === 'teacher' && !teacher) ||
           (cabinetCard && teacher !== request.studentId.startsWith('DOC')) ||
           !data.token || !data.playerId || !/^[a-f0-9]{64}$/i.test(data.profileKey) || !Object.hasOwn(groups, data.group)) {
@@ -697,8 +698,8 @@
         connectionText = error.status === 401 || error.code === 'expired'
           ? 'Tu sesión terminó. Entra de nuevo con tu ID.'
           : 'No pudimos recuperar la sesión. Revisa tu conexión y entra con tu ID.';
-      } else if (error.status === 429 || error.code === 'rate_limited') connectionText = 'Espera un momento antes de volver a intentar.';
-      else if ([400, 401, 403].includes(error.status) || error.code === 'invalid_id') connectionText = source==='guest'?'Revisa tu pase de invitado y vuelve a intentar.':source==='private'?'Revisa tu ID docente y vuelve a intentar.':'Revisa tu ID de Aula Digital QR y vuelve a intentar.';
+      } else if (error.status === 429 || error.code === 'rate_limited') connectionText = shortCode.test(request.studentId) ? 'Demasiados intentos. Usa tu QR original o prueba el código más tarde.' : 'Espera un momento antes de volver a intentar.';
+      else if ([400, 401, 403].includes(error.status) || error.code === 'invalid_id') connectionText = source==='guest'?'Revisa tu pase de invitado y vuelve a intentar.':source==='private'?'Revisa tu ID docente y vuelve a intentar.':'Revisa tu ID o tu código y vuelve a intentar.';
       else connectionText = 'No pudimos conectar con la sala. Revisa tu conexión y vuelve a intentar.';
     } finally {
       if (attempt === joinAttempt) {
@@ -940,7 +941,7 @@
       <dialog id="sala-dialog" aria-labelledby="sala-heading">
         <header><h2 id="sala-heading">Sala de la escuela</h2><button type="button" class="close-button" data-sala="close" aria-label="Volver al juego">✕</button></header>
         <form data-sala="form" autocomplete="off">
-          <p>Tu ID de Aula Digital QR elige tu personaje y grupo. Tus compañeros verán tu nombre de pila.</p>
+          <p>Escribe tu ID de Aula Digital QR o tu código de cinco letras. Tus compañeros verán tu nombre de pila.</p>
           <label>Mi ID<input data-sala="id" type="password" maxlength="160" autocomplete="off" data-1p-ignore data-lpignore="true" autocapitalize="none" spellcheck="false" required></label>
           <label id="remember-choice" hidden>
             <input data-sala="remember" type="checkbox" autocomplete="off" aria-describedby="remember-hint">
@@ -1074,7 +1075,7 @@
     return '';
   }
   async function enterCabinet(id){
-    if(typeof id!=='string' || !/^(?:ID[0-9A-F]{8}|(?:DOC|IX)[0-9A-F]{24})$/.test(id) || !ui || !endpoint() || joining || session ||
+    if(typeof id!=='string' || (!/^(?:ID[0-9A-F]{8}|(?:DOC|IX)[0-9A-F]{24})$/.test(id) && !shortCode.test(id)) || !ui || !endpoint() || joining || session ||
         document.getElementById('start-button').disabled)return 'El lector aún no está listo.';
     await enter({action:'join',studentId:id},'cabinet');
     if(!session)return connectionText || 'Vuelve a escanear tu tarjeta.';

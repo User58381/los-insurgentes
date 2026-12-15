@@ -28,3 +28,13 @@ test('un cambio de juego, servidor o contenido impide reutilizar el ID de otro o
   await assert.rejects(seal(webcrypto,scope,'incorrecto'));
   await assert.rejects(unseal(webcrypto,scope,null));
 });
+
+test('el acceso breve admite minúsculas y se cifra solo en el dispositivo elegido',async()=>{
+  const a=await seal(webcrypto,scope,'  qtymw  ');
+  assert.equal(a.key.extractable,false);
+  assert.equal(a.key.algorithm.name,'AES-GCM');
+  assert.equal(await unseal(webcrypto,scope,structuredClone(a)),'QTYMW');
+  for(const invalid of ['ABCD','AB1DE','ABCDEF','ÍABCD','A-BDE','ID1B2','DOCAB','INVAB']){
+    await assert.rejects(seal(webcrypto,scope,invalid));
+  }
+});
