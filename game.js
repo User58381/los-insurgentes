@@ -456,7 +456,9 @@
     $('start-screen').hidden=true;clearInput();
     $('director-message').textContent=studentProfile?.role==='guest'
       ? '¡Te damos la bienvenida a Los Insurgentes! Explora la escuela y gana puntos. La ruleta los entregará a 3.º A o a 6.º B. Tus puntos se quedan en el marcador, pero tu aventura termina cuando sales.'
-      : G.WELCOME_TEXT;
+      : studentProfile?.role==='staff'
+        ? '¡Bienvenido, Alex! Cada vez que ganes puntos, la ruleta elegirá a qué grupo se los das, 3.º A o 6.º B. Tu aventura se guarda para la próxima vez que juegues.'
+        : G.WELCOME_TEXT;
     welcomeDialog.showModal();keyboard.focus($('welcome-continue'),false);
     syncMusic();
     void activateSound('start');
@@ -578,7 +580,7 @@
         updateVictoryScore();
         victoryDialog.showModal();clearInput();playTone('victory');
       }
-      if(event.type==='goal'){showToast(studentProfile?.role==='guest' && event.text.includes('+20')?'¡Gooool! +20 puntos a la ruleta':event.text);particles();playTone('goal');}
+      if(event.type==='goal'){showToast(['guest','staff'].includes(studentProfile?.role) && event.text.includes('+20')?'¡Gooool! +20 puntos a la ruleta':event.text);particles();playTone('goal');}
       if(event.type==='toast')showToast(event.text);
       if(event.type==='scoreboard')showToast(scoreboardSummary());
       if(event.type==='romina-talk')openRomina();

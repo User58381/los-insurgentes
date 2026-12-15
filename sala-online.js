@@ -189,6 +189,7 @@
   // keeps teaching sessions out of the ranking. It never enables editing.
   function canEditSchool() { return !cabinet && isTeacher(); }
   function isGuest() { return session?.role === 'guest' && session.group === 'G'; }
+  function usesRoulette() { return isGuest() || (session?.role === 'staff' && session.group === 'P'); }
   function showEditorAccess() {
     const tools=document.getElementById('teacher-tools'), button=document.getElementById('teacher-edit');
     const allowed=canEditSchool();
@@ -310,12 +311,12 @@
   async function submitScore(key, eventId) {
     const owner = session;
     if (!owner) throw Object.assign(new Error('Inicia sesión para registrar puntos.'), {code: 'expired'});
-    if (isTeacher() || owner.role === 'staff') return {added:0, personalPoints:0};
+    if (isTeacher()) return {added:0, personalPoints:0};
     try {
       const result = await post({action: 'score', token: owner.token, key, eventId});
       if (session === owner) {
         applyScore(result);
-        if (isGuest() && result.spin) window.SchoolRoulette?.show(result.spin);
+        if (usesRoulette() && result.spin) window.SchoolRoulette?.show(result.spin);
       }
       return result;
     } catch (error) {
@@ -509,7 +510,7 @@
     if (signedIn) {
       // Stop play immediately. Keep only the previous token for the last
       // awards, even when a different pupil signs in before the reply.
-      const scoring = leaving && !pagehide && signedIn.role !== 'teacher' && signedIn.role !== 'staff' &&
+      const scoring = leaving && !pagehide && signedIn.role !== 'teacher' &&
         window.SchoolGamePoints?.finish?.((key,eventId) =>
           post({action:'score',token:signedIn.token,key,eventId},true));
       window.dispatchEvent(new CustomEvent('sala-left'));
@@ -771,7 +772,7 @@
       if (!Array.isArray(data.players)) throw new Error();
       if (data.world) window.SchoolWorld?.receive?.(data.world, current.playerId, sent, worldRequest);
       const goal = data.world?.lastGoal;
-      if (isGuest() && goal?.by === current.playerId && goal.spin) window.SchoolRoulette?.show(goal.spin);
+      if (usesRoulette() && goal?.by === current.playerId && goal.spin) window.SchoolRoulette?.show(goal.spin);
       updatePeers(data.players, current.playerId);
       applyOnline(data.online, retryDelay === 0);
       if (data.league===1) current.league = true;

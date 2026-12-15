@@ -162,8 +162,8 @@
   }
 
   window.addEventListener('sala-joined', async event => {
-    // Teachers and support staff can play, but their practice must never enter student rankings.
-    if(['teacher','staff'].includes(event.detail.role)) {profile=null;clearTimeout(timer);return;}
+    // Support players keep their own queue. Only teachers play without contributing points.
+    if(event.detail.role==='teacher') {profile=null;clearTimeout(timer);return;}
     profile = event.detail.profileKey;
     const owner = profile;
     retryDelay = 1000;
