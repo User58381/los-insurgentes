@@ -2,7 +2,7 @@
 // A successful session supplies the owner, and only the award ledger grants points.
 export const CHALLENGE_IDS = [
   'daniel', 'alexis', 'joaquin', 'dalila', 'criss', 'cesia', 'diana', 'dibujo',
-  'ingles', 'uniforme', 'puntualidad', 'romina'
+  'ingles', 'uniforme', 'puntualidad', 'romina', 'memoangel', 'memoemilio'
 ];
 export const STATIONS = ['fountain', 'classroom', 'field'];
 const fields = ['v', 'scene', 'x', 'y', 'facing', 'started', 'completed', 'won',

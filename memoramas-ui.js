@@ -1,0 +1,212 @@
+(function(){
+  'use strict';
+  const Deck=window.SchoolMemoDeck;
+  const $=id=>document.getElementById('memo-'+id);
+  const dialog=$('dialog'),grid=$('grid'),tip=$('tip'),status=$('feedback');
+  const voice=$('speak'),repeat=$('repeat'),end=$('end');
+  const synth=window.speechSynthesis, supported=!!synth&&typeof SpeechSynthesisUtterance==='function';
+  let current=null,options=null,voiceOn=false,lastText='',utterance=null,timer=0;
+  let input=0,next=0,voiceFailed=false;
+  const stop=()=>{
+    if(!utterance)return;
+    utterance=null;
+    synth?.cancel();
+  };
+  function speak(text){
+    lastText=text;
+    stop();
+    if(!voiceOn||!supported||document.hidden)return;
+    try{
+      const u=new SpeechSynthesisUtterance(text);
+      const voices=synth.getVoices().filter(v=>/^es(?:[-_]|$)/i.test(v.lang));
+      const mexican=v=>/^es[-_]mx$/i.test(v.lang);
+      const best=voices.find(v=>mexican(v)&&v.localService)||voices.find(mexican)||voices.find(v=>v.localService)||voices[0];
+      u.lang=best?.lang||'es-MX';
+      if(best)u.voice=best;
+      u.rate=.96;
+      u.onend=()=>{if(utterance===u)utterance=null;};
+      u.onerror=e=>{
+        if(utterance!==u||['canceled','interrupted'].includes(e.error))return;
+        utterance=null; voiceFailed=true;voiceOn=false;updateVoice();
+      };
+      utterance=u;
+      synth.speak(u);
+    }catch{utterance=null;voiceFailed=true;voiceOn=false;updateVoice();}
+  }
+  function updateVoice(){
+    voice.setAttribute('aria-pressed',String(voiceOn));
+    voice.setAttribute('aria-label',voiceOn?'Silenciar voz':'Activar voz en español');
+    voice.disabled=!supported;
+    repeat.disabled=!supported;
+    voice.querySelector('b').textContent=voiceOn?'Voz':'Sin voz';
+    if(!supported||voiceFailed)status.textContent='Voz no disponible. Lee el texto de las tarjetas.';
+  }
+  function showCard(button,item,n){
+    const open=item.matched||current.first===n||current.second===n;
+    button.classList.toggle('up',open);
+    button.classList.toggle('found',item.matched);
+    button.classList.toggle('miss',open&&!item.matched&&current.second>=0);
+    button.setAttribute('aria-pressed',String(open));
+    button.setAttribute('aria-label',open?(item.matched?'Pareja encontrada. ':'')+item.speech:'Tarjeta '+(n+1)+', oculta');
+    if(!open){
+      button.replaceChildren();
+      const index=document.createElement('span');
+      index.textContent=n+1; index.className='memo-number';button.append(index);
+      return;
+    }
+    if(!button.querySelector('.memo-word')){
+      button.replaceChildren();
+      if(item.icon!==null){
+        const img=document.createElement('span');
+        img.className='memo-art';
+        img.style.backgroundPosition=(item.icon%4)*100/3+'% '+Math.floor(item.icon/4)*100/3+'%';
+        button.append(img);
+      }
+      const label=document.createElement('span');
+      label.textContent=item.label;
+      label.className='memo-word';
+      button.append(label);
+    }
+  }
+  function refresh(){
+    const s=current;
+    for(let n=0;n<s.cards.length;n++)showCard(grid.children[n],s.cards[n],n);
+    $('found').textContent=s.found+' / 6 parejas';
+    $('turns').textContent=s.turns+(s.turns===1?' intento':' intentos');
+    dialog.style.setProperty('--memo-pct',(s.found*100/6)+'%');
+  }
+  function flip(n){
+    if(!current)return;
+    const s=current, target=s.cards[n];
+    if(target.matched||s.first===n){
+      speak(target.speech);
+      return;
+    }
+    const event=Deck.flip(s,n);
+    if(!event)return;
+    refresh();
+    const message=event.item.speech;
+    if(event.type==='first'){
+      status.textContent=message;
+      speak(message);
+      return;
+    }
+    const found=event.type!=='miss';
+    const both=[s.cards[s.first],s.cards[s.second]].sort((a,b)=>a.side-b.side);
+    const combo=both.map(c=>c.label.replace('\n',' · ')).join('  →  ');
+    status.textContent=found?'¡Muy bien! '+combo:'Sigue buscando. '+message;
+    speak(message+(s.done?' ¡Misión cumplida!':found?' ¡Muy bien!':''));
+    options.sound(s.done?'victory':found?'correct':'try');
+    if(found)options.onPair(s.found-1,s.turns);
+    if(s.done){
+      // Fewer turns produce a higher best. Awards are separate from the record.
+      options.onWin(Math.max(1,106-s.turns));
+      tip.textContent='¡Misión cumplida!';
+      status.textContent='6 parejas en '+s.turns+' intentos. '+(s.turns===6?'¡Ronda perfecta!':'¡Lo lograste!');
+      end.hidden=false;
+      $('again').hidden=!!window.SchoolPartidas?.inTeam();
+      dialog.classList.add('finished');
+      ($('again').hidden?$('back'):$('again')).focus({preventScroll:true});
+    }else if(found){
+      Deck.settle(s);
+    }else{
+      // Keep the labels visible, but never block the game on a voice callback.
+      timer=setTimeout(()=>{
+        if(s!==current)return;
+        Deck.settle(s);refresh();status.textContent='Intenta con otras dos tarjetas.';
+      },options.group==='6B'?1800:1450);
+    }
+  }
+  function start(){
+    clearTimeout(timer);stop();
+    const s=current=Deck.create(options.id,options.group);
+    grid.replaceChildren();
+    $('title').textContent=s.info.name;
+    $('host').textContent=options.host+'  ·  '+(s.group==='6B'?'6.º B':'3.º A');
+    dialog.dataset.host=s.info.host;
+    dialog.dataset.math=options.group==="6B"||options.id==="memoemilio"?"yes":"no";
+    dialog.classList.remove('finished');
+    end.hidden=true;input=0;next=0;
+    tip.textContent=s.info.instruction;
+    status.textContent=options.best?'Tu mejor ronda fue de '+(106-options.best)+' intentos.':'Elige dos tarjetas.';
+    updateVoice();
+    for(let i=0;i<s.cards.length;i++){
+      const btn=document.createElement('button');
+      btn.type='button';
+      btn.className='memo-card '+(s.cards[i].side?'answer':'clue');
+      btn.addEventListener('click',()=>flip(i));
+      grid.append(btn);
+    }
+    refresh();
+    if(!dialog.open)dialog.showModal();
+    const canvas=$('portrait'),ctx=canvas.getContext('2d');
+    ctx.clearRect(0,0,144,144);
+    options.drawHost(ctx);
+    grid.firstChild.focus({preventScroll:true});
+    speak(s.info.instruction);
+  }
+  function open(o){
+    if(dialog.open)return;
+    options=o;
+    voiceFailed=false;
+    voiceOn=supported&&o.speaking!==false;
+    dialog.style.setProperty('--memo-sheet','url("'+(window.SchoolAssets?.url('assets/memopatio.webp')||'assets/memopatio.webp')+'")');
+    start();
+  }
+  function close(){
+    if(!current)return;
+    const report={won:current.done,found:current.found,turns:current.turns};
+    stop();clearTimeout(timer);dialog.close();
+    const callback=options.onClose;
+    grid.replaceChildren();lastText='';current=options=null;
+    callback(report);
+  }
+  voice.addEventListener('click',()=>{
+    voiceOn=!voiceOn;voiceFailed=false;
+    updateVoice();
+    if(voiceOn)speak(lastText);else stop();
+  });
+  repeat.addEventListener('click',()=>{
+    voiceOn=true;voiceFailed=false;updateVoice();speak(lastText);
+  });
+  $('again').addEventListener('click',start);
+  $('close').addEventListener('click',close);
+  $('back').addEventListener('click',close);
+  dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});
+  window.addEventListener('pagehide',stop);
+  function move(x,y){
+    const cards=Array.from(grid.children),i=cards.indexOf(document.activeElement);
+    const list=[voice,$('close'),...(end.hidden?cards:[$('again'),$('back')]),repeat].filter(b=>!b.hidden&&!b.disabled);
+    const index=list.indexOf(document.activeElement);
+    let target;
+    if(i>=0){
+      const columns=getComputedStyle(grid).gridTemplateColumns.split(' ').length;
+      const j=i+x+y*columns;
+      target=cards[j]||(j<0?voice:repeat);
+    }else target=list[(index+(x||y)+list.length)%list.length];
+    if(target?.disabled)target=$('close');
+    target?.focus({preventScroll:true});
+  }
+  function key(e){
+    const key=e.key.toLowerCase();
+    if(['escape','b','backspace'].includes(key)){if(!e.repeat)close();return true;}
+    if(['enter',' ','a'].includes(key)){if(!e.repeat&&dialog.contains(document.activeElement))document.activeElement.click();return true;}
+    if(key==='r'){if(!e.repeat)repeat.click();return true;}
+    const dir={arrowleft:[-1,0],arrowright:[1,0],arrowup:[0,-1],arrowdown:[0,1]}[key];
+    if(dir){move(...dir);return true;}
+    return false;
+  }
+  function pad(x,y,confirm,back,timestamp){
+    if(back)return close();
+    const d=Math.abs(x)>.5?Math.sign(x):Math.abs(y)>.5?Math.sign(y)*2:0;
+    if(d&&(d!==input||timestamp>=next)){
+      move(Math.abs(d)===1?d:0,Math.abs(d)===2?d/2:0);
+      next=timestamp+(d!==input?350:160);
+    }
+    input=d;
+    if(confirm&&dialog.contains(document.activeElement))document.activeElement.click();
+  }
+  window.SchoolMemory={open,close,key,pad,isOpen:()=>!!current,
+    snapshot:()=>current&&({id:current.id,found:current.found,turns:current.turns,won:current.done})};
+})();

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es" data-version="v26-28190a803b6a946e">
+<html lang="es" data-version="v26-42e03278f3bf4bdc">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
@@ -23,9 +23,32 @@
   <link id="misiones-responsive-style" rel="stylesheet" href="misiones-responsive.css?v=c435b062fcbb4531ce3e">
   <link id="menus-responsive-style" rel="stylesheet" href="menus-responsive.css?v=2ab671dad703cb0c37df">
   <link id="saltos-style" rel="stylesheet" href="saltos.css?v=f3cb07a835c79f72457b">
-  <script defer src="bootstrap.js?v=v26-28190a803b6a946e"></script>
+  <link id="memoramas-style" rel="stylesheet" href="memoramas.css?v=f893130f9494b5f0f68a">
+  <link id="partidas-style" rel="stylesheet" href="partidas.css?v=78534740147412aa5358">
+  <script defer src="bootstrap.js?v=v26-42e03278f3bf4bdc"></script>
 </head>
 <body>
+  <dialog id="memo-dialog" data-juego="" aria-labelledby="memo-title" aria-describedby="memo-tip">
+    <section class="memo-panel">
+      <header class="memo-head">
+        <div class="memo-bust"><canvas id="memo-portrait" width="144" height="144" aria-hidden="true"></canvas></div>
+        <div class="memo-headline"><p id="memo-host"></p><h2 id="memo-title"></h2></div>
+        <button type="button" id="memo-close" aria-label="Cerrar memorama">×</button>
+      </header>
+      <div class="memo-tools">
+        <div class="memo-count"><span aria-hidden="true">★</span> <span id="memo-found"></span></div>
+        <div id="memo-turns"></div>
+        <button type="button" id="memo-speak" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="memo-waves" d="M16 9q3 3 0 6m3-9q5 6 0 12"/><path class="memo-mute" d="m16 9 6 6m0-6-6 6"/></svg><b>Voz</b></button>
+      </div>
+      <div class="memo-progress" aria-hidden="true"><i></i></div>
+      <div id="memo-grid" role="group" aria-label="Memorama de seis parejas"></div>
+      <div class="memo-help">
+        <div><p id="memo-tip"></p><p id="memo-feedback" role="status" aria-live="polite"></p></div>
+        <button type="button" id="memo-repeat" aria-label="Volver a escuchar" title="Volver a escuchar"><svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" fill="none" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5"/><path fill="currentColor" d="m10 9 5 3-5 3z"/></svg></button>
+      </div>
+      <div id="memo-end" hidden><button type="button" id="memo-again">Otra ronda</button><button type="button" id="memo-back">Volver al patio</button></div>
+    </section>
+  </dialog>
   <main id="game-shell" aria-label="Aventura en la escuela Los Insurgentes">
     <canvas id="world" data-juego="" tabindex="0" aria-label="Terreno de la escuela. Flechas para moverte, Enter para A, espacio para B y correr, E para pausa y mapa."></canvas>
     <div id="oliver-invitation" class="speech-bubble" hidden><strong>Trompo</strong><span>¿Quieres jugar trompo conmigo?</span></div>
@@ -194,7 +217,7 @@
           <p><b>+20</b> por cada ronda de trompo que ganes o cada gol del patio si fuiste la última persona en patear el balón.</p>
           <p>El cartel suma puntos del juego. Los maestros y el personal de apoyo juegan en modo de práctica. Las calificaciones se llevan por separado.</p></details><p>Entra a Dirección desde la explanada y gira a la izquierda en la sala de juntas para visitar la oficina. Desde la esquina de 3.º A, sigue la pared de Usos múltiples hacia la entrada. Pasa el dispensador de agua y la hielera y toca el cuadro de honor para ver los retratos de 3.º A y 6.º B.</p><p>Busca el letrero de escondidas en la explanada y el del trompo frente a los salones.</p><p>En el teatro, a la izquierda de la explanada, puedes ensayar una canción con el maestro de tercero. Acércate a las escaleras y pulsa Enter o A.</p><p class="fine-print">Flechas para moverte; Enter es A. Mantén espacio (B) para correr. E abre o cierra la pausa y el mapa. En teléfono: cruceta y A.</p><div class="keyboard-options"><button id="map-run" class="uniform-button" type="button" aria-pressed="false">Paso: caminar</button><button id="map-sound" class="uniform-button" type="button" aria-pressed="true">♫ Sonido activado</button></div><p class="controller-help">Xbox 360: joystick o cruceta para caminar; A para actuar; B para correr o cerrar; X / START para abrir el mapa; Y para sonido. En los retos, elige con la cruceta y confirma con A.</p><a class="download-link" href="https://github.com/User58381/los-insurgentes/archive/refs/heads/main.zip">Descargar los archivos del juego</a></div>
         <section class="adventure-tools"><h3>Juega con tus compañeros</h3><p>Encuéntralos en la escuela o elige un reto aquí. Para desbloquear la misión de limpieza, acércate al personaje que pide ayuda en la explanada.</p><div id="challenge-list" class="challenge-list"></div><button id="map-character" class="uniform-button" type="button">Cambiar personaje</button></section>
-        <section class="adventure-tools"><h3>Misiones de los maestros</h3><p>Habla con cada docente para aprender con su comisión. El dibujo se juega dentro del salón con el maestro de tercero.</p><div id="teacher-mission-list" class="challenge-list"></div></section>
+        <section class="adventure-tools"><h3>Misiones de los maestros</h3><p>Busca las tarjetas doradas de Ángel y Emilio en la explanada o abre aquí un memorama. Los retos cambian según tu grupo. El dibujo se juega dentro del salón con el maestro de tercero.</p><div id="teacher-mission-list" class="challenge-list"></div></section>
         <section class="adventure-tools" id="personal-saves"><h3>Tu partida</h3><div class="cloud-save"><p id="cloud-status" role="status" aria-live="polite">Entra con tu ID para recuperar tu partida.</p><button id="cloud-save-now" class="uniform-button" type="button" disabled>Guardar en la nube ahora</button></div><p id="adventure-save-status" role="status">Se guarda automáticamente en este navegador.</p><div class="backup-buttons"><button id="adventure-export" class="uniform-button" type="button">Guardar copia completa</button><button id="adventure-import" class="uniform-button" type="button">Restaurar copia</button></div><input id="adventure-import-file" type="file" accept=".json,application/json" hidden><p class="fine-print">Al entrar con tu ID recuperas estrellas, retos, récords y el último lugar guardado. Antes de cambiar de equipo, espera a que aparezca «Partida guardada en la nube». También puedes descargar una copia personal.</p><p id="update-status" class="fine-print" role="status">Las actualizaciones conservan tu partida.</p></section>
         <section id="guest-info" class="adventure-tools" hidden><h3>Partida de invitado</h3><p>La ruleta entrega cada premio a 3.º A o a 6.º B. Cada grupo tiene 50 % de probabilidad. Los puntos se quedan en el marcador al salir y tu siguiente partida comienza de cero.</p></section>
         <section class="school-tools" id="teacher-tools" hidden><button id="teacher-edit" class="uniform-button" type="button" data-open-school-editor disabled>⚙ Editar escuela</button><p>Cambia los nombres de los edificios y los grupos de los maestros en este navegador. Puedes exportar una copia de los cambios.</p></section>

@@ -53,7 +53,10 @@
   let socketRetry = 0, wsDue = 0, httpDue = 0, inActivity = false;
   // The quota belongs to the whole school, even when players split across rooms.
   // 58 active players: 72.5 inbound messages/s. HTTPS polls cost a full request.
-  function socketPeriod() { return Math.max(330, Math.ceil(800 * online.size / 58)); }
+  // Only accepted, live matches use the faster clock. The Worker has a
+  // six-message/s limit and we still allow only one request in flight.
+  function leaguePeriod() { return session?.league && window.SchoolPartidas?.period?.(); }
+  function socketPeriod() { return leaguePeriod() || Math.max(330, Math.ceil(800 * online.size / 58)); }
   function httpPeriod() { return Math.max(2500, 250 * online.size); }
   function channelReady() { return channel?.readyState === 1; }
   function postponeSocket() {
@@ -63,6 +66,7 @@
   function nextPeriod() {
     if (!session?.live) return peers.size ? pollMs : 2400;
     if (!channelReady()) return httpPeriod();
+    if (leaguePeriod()) return leaguePeriod();
     if (!hooks.isPlaying() && !dialog.open) return 4500;
     return peers.size ? socketPeriod() : 1300;
   }
@@ -458,6 +462,7 @@
     if (show && inActivity) schedule(0);
     inActivity = Boolean(session && !show);
     if (sidebar.hidden !== !show) sidebar.hidden = !show;
+    if (session?.league) window.SchoolPartidas?.showInvite(show);
     if (noticeUntil && Date.now() > noticeUntil) {
       sidebarNotice.textContent = '';
       noticeUntil = 0;
@@ -494,6 +499,7 @@
     if (!pagehide) cancelUpdate();
     const signedIn = session;
     session = null;
+    window.SchoolPartidas?.reset();
     showEditorAccess();
     disconnect(); nextSocket=socketRetry=wsDue=httpDue=0; inActivity=false; setClassmates([]); present=new Set();
     clearOnline();
@@ -659,7 +665,7 @@
       }
       setClassmates(guest ? [] : data.classmates);
       session = {token:data.token, playerId:data.playerId, name:displayName(data), group:data.group,
-        characterId:characterFor(data), live:data.transport==='ws', repeatScores:data.scoring===2,
+        characterId:characterFor(data), live:data.transport==='ws', repeatScores:data.scoring===2, league:data.league===1,
         role:guest?'guest':teacher?'teacher':staff?'staff':'student'};
       showEditorAccess();
       applyOnline(data.online, false);
@@ -757,8 +763,9 @@
     greetingQueued = false;
     try {
       const worldRequest = window.SchoolWorld?.request?.() || {};
+      const match = current.league ? window.SchoolPartidas?.request() : null;
       const sent = performance.now();
-      const data = await movement({action: 'sync', token: current.token, ...hooks.position(), ...worldRequest, ...(save?{save}:{}), ...(greeting ? {greeting: 'hola'} : {})});
+      const data = await movement({action: 'sync', token: current.token, ...hooks.position(), ...worldRequest, ...(match?{match}:{}), ...(save?{save}:{}), ...(greeting ? {greeting: 'hola'} : {})});
       if (session !== current) return;
       if(save)window.SchoolCloud.acknowledge(save,data.saved);
       if (!Array.isArray(data.players)) throw new Error();
@@ -767,6 +774,8 @@
       if (isGuest() && goal?.by === current.playerId && goal.spin) window.SchoolRoulette?.show(goal.spin);
       updatePeers(data.players, current.playerId);
       applyOnline(data.online, retryDelay === 0);
+      if (data.league===1) current.league = true;
+      if (current.league) window.SchoolPartidas?.receive(data.match, sent, match);
       applyScore(data);
       lastResponse = Date.now();
       retryDelay = 0;
@@ -982,6 +991,25 @@
     ui.form.addEventListener('submit', join);
     ui.close.addEventListener('click', () => dialog.close());
     ui.greet.addEventListener('click', greet);
+    window.SchoolPartidas?.init({
+      menu: dialog, insertBefore: ui.greet, onModalChange: hooks.onModalChange,
+      startGame: hooks.onTeamGame, endGame: hooks.onTeamEnd,
+      sprite: hooks.drawLeagueSprite, sound: hooks.sound, notify: hooks.notify,
+      self: () => session?.playerId, online: () => online.size,
+      ready: () => Boolean(session?.league && channelReady()),
+      canInvite: () => hooks.isPlaying() && !document.querySelector('dialog[open]'),
+      wake: () => schedule(0),
+      person(id) {
+        const person = online.get(id);
+        if (!person) return {};
+        const groupCode = person.group, label = person.label;
+        const staff = staffSprite(person) && window.SchoolGame?.TEACHERS?.find(t=>t.id===person.characterId);
+        if (staff) return {...staff, kind:'staff', groupCode, label};
+        const style = (id===session?.playerId ? hooks.position().avatar : peers.get(id)?.avatar) ||
+          (groupCode==='6B' ? classmates : window.SchoolGame?.STUDENTS)?.find(p=>p.id===person.characterId)?.style;
+        return {kind:'student', groupCode, label, style:style==='girl'?'girl':'boy'};
+      }
+    });
     document.getElementById('cloud-save-now')?.addEventListener('click',()=>void flushCloud());
     ui.leave.addEventListener('click', () => {
       dialog.close();
@@ -1067,6 +1095,7 @@
   }
   window.SchoolSala = {
     honorKey,
+    league: () => session?.league===true,
     repeatScores: () => session?.repeatScores===true,
     ...(cabinet ? {enterCabinet,leaveCabinet} : {}),
     classmates:()=>classmates, classmateName:id=>classmateNames.get(id)||'', activeCharacters:()=>present,

@@ -105,6 +105,15 @@
           s.records={...records};
           status('Tu primera partida se guardará al empezar.','ok');return null;
         }
+        // Preserve locally completed boards when a previous room version returns an older save.
+        if(localData && chosen!==localData){
+          for (const id of ['memoangel','memoemilio']) {
+            const m=localData.challenges[id];
+            if(!m)continue;
+            const old=chosen.challenges[id]||[false,0,0];
+            chosen.challenges[id]=[old[0]||m[0],Math.max(old[1],m[1]),Math.max(old[2],m[2])];
+          }
+        }
         const result=unpack(chosen,s.points);
         result.progress=validate(result.progress);
         if(local && chosen===localData)result.progress=local;
@@ -124,6 +133,10 @@
       s.progress=progress;
       if(!progress.started && !s.confirmed)return;
       const data=pack(progress,s.records);
+      if(root.SchoolSala && !root.SchoolSala.league?.()){
+        delete data.challenges.memoangel;
+        delete data.challenges.memoemilio;
+      }
       const fingerprint=JSON.stringify(data);
       if(fingerprint===s.latest)return;
       const prev=s.current;

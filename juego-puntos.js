@@ -6,7 +6,7 @@
   const pending = new Map();
   // Only these award families are one-time milestones under the current rules.
   // Acknowledgements live in this tab only. Every spin win remains independent.
-  const milestones = /^(?:quiz:|challenge:|pacman:|theater:)/;
+  const milestones = /^(?:quiz:|challenge:|pair:|pacman:|theater:)/;
   const confirmed = new Map();
   function alreadyQueued(owner, key) {
     if (confirmed.get(owner)?.has(key)) return true;
@@ -125,7 +125,27 @@
     return Promise.race([done, limit]).finally(() => clearTimeout(timeout));
   }
 
+  // The short team competition uses the original, live game events. A
+  // delayed award receipt or an offline replay cannot score in a new match.
+  // Sports use the shared server simulation and memory has its own pair count.
+  const steps={dibujo:12,ingles:6,uniforme:8,puntualidad:5,romina:5,criss:9,cesia:9,diana:9};
+  function teamProgress(key){
+    const match=window.SchoolPartidas, game=match?.inTeam();
+    if(!game)return;
+    if(Object.hasOwn(steps,game)){
+      // Keep the last points for a completed task, including the last
+      // confirmation on a quiz and the final color check on a drawing.
+      if(key==='play:step:'+game)match.add(Math.floor(90/steps[game]));
+      else if(key==='play:challenge:'+game||key==='challenge:'+game)match.score(100);
+    }else if(game==='trompo'&&key==='trompo-win')match.add(20);
+    else if(game==='pacman'||game==='saltos'){
+      if(key==='play:pacman-dots')match.add(5);
+      if(key==='play:pacman-sum')match.add(10);
+    }else if(game==='theater'&&key==='play:theater-notes')match.add(10);
+  }
+
   async function record(key) {
+    teamProgress(key);
     if (!profile) return;
     // Leave an existing pending event intact, including its UUID and retry timer.
     if (milestones.test(key) && alreadyQueued(profile, key)) return;

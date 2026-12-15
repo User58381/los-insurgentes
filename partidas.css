@@ -1,0 +1,118 @@
+/* Match invitations belong to the world, never to an open mini-game. */
+#partidas-aviso {
+  position:absolute;z-index:8;left:50%;transform:translateX(-50%);
+  top:max(24dvh,110px);display:flex;align-items:center;gap:6px;pointer-events:auto;
+  width:max-content;max-width:min(490px,94vw);padding:7px 8px 7px 14px;
+  border:2px solid #f0ce75;border-radius:13px;background:#103b3a;box-shadow:0 4px 0 #08292dcc;
+  font:bold 15px/1.2 "Trebuchet MS",sans-serif;color:#fffbe7;
+}
+#partidas-aviso span{overflow-wrap:anywhere}
+#partidas-aviso button,#partidas-dialog button {
+  font:inherit;font-weight:800;min-height:44px;min-width:44px;line-height:1.2;border-radius:10px;
+  border:2px solid #8fbea9;color:#f5fff4;background:#205452;padding:9px 13px;touch-action:manipulation;
+}
+#partidas-aviso button:last-child{font-size:22px;padding:4px}
+#partidas-aviso button:first-of-type,#partidas-dialog .pt-gold,#sala-dialog #partidas-abrir {
+  background:#ffcf65;border:2px solid #ffe4a1;color:#143d39;box-shadow:0 3px 0 #925629;
+}
+#sala-dialog #partidas-abrir {margin:0 0 9px;border-color:#dab066}
+#partidas-dialog {
+  --coral:#ff9f85;--blue:#88d8ff;--accent:#ffd36f;
+  width:min(610px,calc(100vw - 20px));max-width:none;max-height:calc(100dvh - 20px);
+  border:3px solid #e2b456;border-radius:16px;box-shadow:0 5px 0 #113434,0 18px 60px #001c25a8;
+  background:#113d3c;color:#fff7e1;padding:0;overflow:auto;overscroll-behavior:contain;
+  font:16px/1.35 "Trebuchet MS",sans-serif;text-align:left;touch-action:pan-y;color-scheme:dark;
+}
+#partidas-dialog::backdrop{background:#031c26b8}
+#partidas-dialog header{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:15px 19px;border-bottom:1px solid #ffeda941;background:#0e302f}
+#partidas-dialog header small{font-size:12px;letter-spacing:1.6px;color:#f3ce7e;font-weight:900}
+#partidas-dialog h2{font-size:clamp(19px,4.8vw,26px);color:#fff8dc;margin:2px 0 0;line-height:1.15}
+#partidas-dialog [data-p=exit]{font-size:25px;padding:5px 10px}
+#partidas-dialog main{padding:16px 20px 21px}
+#partidas-dialog p{margin:0 0 15px;color:#ebf8ed}
+#partidas-dialog .pt-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#partidas-dialog .pt-list button{min-height:65px;text-align:left;background:#1d514b;border:1px solid #74a797;box-shadow:0 3px 0 #0e2c2d}
+#partidas-dialog .pt-list button:nth-child(-n+2){background:#256b60;border-color:#f7da85}
+#partidas-dialog .pt-list small{display:block;font-size:13px;margin-top:4px;color:#ffe3a1;font-weight:normal}
+#partidas-dialog .pt-sign{font-size:clamp(22px,6vw,32px);color:#ffdb88;font-weight:bold;line-height:1.1;margin:8px 0 15px;overflow-wrap:anywhere}
+#partidas-dialog .pt-roster{max-height:24dvh;overflow:auto;touch-action:pan-y;border-radius:10px;padding:10px 12px;margin-bottom:12px;background:#0c3031;line-height:1.65;overflow-wrap:anywhere}
+#partidas-dialog [data-p=note]{color:#b3f3ce;font-size:15px;font-weight:bold}
+#partidas-dialog .pt-buttons{display:flex;flex-wrap:wrap;gap:11px}
+#partidas-dialog .pt-buttons button{flex:1 1 128px;min-height:51px}
+#partidas-dialog .pt-buttons button:not(.pt-gold){background:#194948}
+#partidas-dialog .pt-buttons .pt-gold{flex-grow:2}
+#partidas-dialog [data-p="go"]:disabled{opacity:.76}
+#partidas-dialog [data-p="go"]:active{transform:translateY(2px);box-shadow:none}
+#partidas-dialog button:focus-visible{outline-offset:2px}
+@media(hover:hover){#partidas-dialog button:hover,#partidas-aviso button:hover{filter:brightness(1.14)}}
+#partidas-dialog[data-screen=arena] {
+  --stick:min(118px,29vw,20dvh);--action:min(104px,27vw,18dvh);
+  width:min(920px,calc(100vw - 12px));max-height:calc(100dvh - 12px);touch-action:none;
+  user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+}
+#partidas-dialog[data-screen=arena] header{padding:7px 12px}
+#partidas-dialog[data-screen=arena] main{padding:0}
+#partidas-dialog .pt-bar{padding:8px 12px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px;font-size:clamp(14px,3.8vw,22px);font-weight:900}
+#partidas-dialog .pt-bar span:last-child{text-align:right}
+#partidas-dialog[data-mode=football] .pt-bar span:first-child{color:var(--coral)}
+#partidas-dialog[data-mode=football] .pt-bar span:last-child{color:var(--blue)}
+#partidas-dialog .pt-bar strong{color:#ffdc91;font-variant-numeric:tabular-nums}
+#partidas-dialog .pt-view{display:grid;place-items:center;background:#0c3034;overflow:hidden;position:relative}
+#partidas-dialog canvas{width:100%;height:auto;aspect-ratio:784/484;max-height:calc(100dvh - 165px - var(--stick));object-fit:contain;display:block}
+#partidas-dialog [data-p=message]{position:absolute;background:#163539ed;color:#ffdf83;text-shadow:0 2px #113033;padding:11px 22px;border:2px solid #ffd272;border-radius:12px;font-size:clamp(24px,5vw,45px)}
+#partidas-dialog .pt-controls{display:flex;align-items:center;justify-content:space-around;gap:9px;padding:10px 12px 13px;min-height:calc(var(--stick) + 20px)}
+#partidas-dialog .pt-help{text-align:center;line-height:1.25}
+#partidas-dialog .pt-help b{display:block;color:#ffdf92;font-size:clamp(15px,4vw,24px);overflow-wrap:anywhere}
+#partidas-dialog .pt-help small{display:block;max-width:270px;color:#d1eee0;font-size:clamp(12px,3vw,15px);margin:6px auto 0}
+#partidas-dialog .pt-stick{width:var(--stick);height:var(--stick);border-radius:50%;background:#0b2e2d;border:2px solid #7bafa0;display:grid;place-items:center;touch-action:none;flex:none;position:relative}
+#partidas-dialog .pt-stick i{position:absolute;color:#a4cfbf;font-size:12px;font-style:normal}
+#partidas-dialog .pt-stick i:first-child{top:1px}
+#partidas-dialog .pt-stick i:nth-child(2){right:3px}
+#partidas-dialog .pt-stick i:nth-child(3){bottom:1px}
+#partidas-dialog .pt-stick i:nth-child(4){left:3px}
+#partidas-dialog .pt-stick b{width:47%;height:47%;border-radius:50%;background:#448978;border:2px solid #addecd;box-shadow:0 4px 0 #164d46;pointer-events:none}
+#partidas-dialog .pt-a {
+  border-radius:50%;width:var(--action);height:var(--action);flex:none;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:1px;border:3px solid #ffe7a5;box-shadow:0 4px 0 #995a2c;
+  background:#ffd36d;color:#133b38;touch-action:none;padding:0;
+}
+#partidas-dialog .pt-a b{font-size:clamp(20px,4dvh,32px);line-height:1}
+#partidas-dialog .pt-a span{font-size:clamp(12px,2dvh,16px)}
+#partidas-dialog .pt-ready{background:#adf375;border-color:#ecffbd;box-shadow:0 4px 0 #497c33,0 0 0 5px #a5e2673f}
+#partidas-dialog .pt-a:active{transform:translateY(3px)}
+@media(max-width:450px){
+  #partidas-dialog main{padding:11px 13px 17px}
+  #partidas-dialog header{padding:12px}
+  #partidas-dialog .pt-list button{font-size:15px;padding:9px}
+  #partidas-dialog .pt-controls{padding:10px 8px 14px;gap:6px}
+}
+@media(max-height:510px) and (min-aspect-ratio: 5/4){
+  #partidas-dialog[data-screen=arena]{width:min(960px,100vw - 8px);max-height:calc(100dvh - 8px);--stick:min(108px,18vw,32dvh);--action:min(90px,17vw,30dvh)}
+  #partidas-dialog[data-screen=arena] header{padding:3px 9px;gap:7px}
+  #partidas-dialog[data-screen=arena] header h2{font-size:16px}
+  #partidas-dialog[data-screen=arena] header small{font-size:10px}
+  #partidas-dialog[data-screen=arena] header [data-p=exit]{min-height:39px;min-width:39px}
+  #partidas-dialog [data-p=arena]{position:relative;min-height:10px}
+  #partidas-dialog .pt-bar{font-size:16px;position:absolute;top:-46px;right:63px;max-width:52vw;padding:12px 0;gap:10px;white-space:nowrap}
+  #partidas-dialog .pt-view{height:calc(100dvh - 64px)}
+  #partidas-dialog canvas{width:100%;height:100%;max-width:calc(100vw - var(--stick) - var(--action) - 42px);max-height:calc(100dvh - 64px)}
+  #partidas-dialog .pt-controls{position:absolute;inset:0;padding:3px 7px 12px;pointer-events:none;justify-content:space-between;align-items:flex-end}
+  #partidas-dialog .pt-stick,#partidas-dialog .pt-a{pointer-events:auto}
+  #partidas-dialog .pt-help{position:absolute;right:4px;top:8px;width:var(--action)}
+  #partidas-dialog .pt-help b{font-size:14px}
+  #partidas-dialog .pt-help small{display:none}
+  #partidas-dialog .pt-a{margin-left:auto}
+}
+@media(max-height:510px) and (max-width:600px){
+  #partidas-dialog[data-screen=arena] header h2{font-size:13px}
+  #partidas-dialog .pt-bar{font-size:12px}
+}
+#partidas-dialog [data-p=read]{margin:-3px 0 14px;min-height:40px;font-size:14px;color:#ffe39d;border:1px solid #87a892}
+#partidas-dialog [data-p=read]::before{content:"♪";margin-right:7px}
+.pt-live-score {
+  position:fixed;top:max(0px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);
+  z-index:90;max-width:96vw;white-space:nowrap;pointer-events:none;user-select:none;
+  padding:1px 9px 2px;border:1px solid #d2b666;border-top:none;border-radius:0 0 9px 9px;
+  font:bold clamp(11px,1.8dvh,15px)/1.15 "Trebuchet MS",sans-serif;
+  background:#103c3bf2;color:#ffedb6;text-align:center;font-variant-numeric:tabular-nums;
+}

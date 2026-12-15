@@ -1,4 +1,5 @@
 import { CHALLENGE_IDS, STATIONS, profileQuery, cloudFrom, writeProgress } from './progress.mjs';
+import { matchSync } from './partidas.mjs';
 import { readWorld, spinGroup } from './world.mjs';
 
 // Entry point for the shared school rooms. All sheet access is server-side.
@@ -328,7 +329,7 @@ function onlineList(rows) {
 function sessionResponse(env, identity, peers, groupsScore, personal, guestPoints = 0) {
   const guest = identity.group === 'G';
   return {
-    ...identity, transport:'ws', classmates:guest ? [] : classmates(env),
+    ...identity, scoring:2, league:1, transport:'ws', classmates:guest ? [] : classmates(env),
     personalPoints: guest ? guestPoints : personal.results[0].points, cloud:guest ? null : cloudFrom(personal.results[0]),
     ...onlineList(visiblePeers(peers.results, guest)),
     ...scoreboard(groupsScore.results)
@@ -548,11 +549,22 @@ async function sync(env, input, ctx) {
   const personalPoints = guest ? (world.lastGoal?.spin
     ? env.DB.prepare('SELECT guest_points FROM sala_sessions WHERE member_hash=?').bind(active.member_hash).first()?.guest_points
     : active.guest_points) : board.personal.get(active.member_hash);
-  return {world, players, saved, personalPoints:personalPoints || 0, ...onlineList(peers), ...board.group};
+  const competition = input.match?.v === 1 && peers.some(p => p.playerId === playerId)
+    ? {match:matchSync(local, input.match, playerId, peers, Date.now())} : {};
+  return {league:1, ...competition, world, players, saved, personalPoints:personalPoints || 0, ...onlineList(peers), ...board.group};
 }
 
+// The cabinet and browser replay the same UUID after a timeout. A new
+// attempt uses a new UUID, but old milestone keys still earn only once.
+const repeat = (key, points) => ['play:' + key, {points, once:0}];
 const achievements = new Map([
+  ...STATIONS.flatMap(station => [0,1].map(i => repeat('quiz:' + station + ':' + i, 10))),
+  ...CHALLENGE_IDS.flatMap(id => [repeat('step:' + id, 5), repeat('challenge:' + id, 80)]),
+  repeat('pacman-dots', 5), repeat('pacman-sum', 10), repeat('theater-notes', 5),
+  repeat('theater-50', 10), repeat('theater-75', 20), repeat('theater-90', 30),
   ...STATIONS.flatMap(station => [0, 1].map(index => ['quiz:' + station + ':' + index, { points: 10, once: 1 }])),
+  ...['memoangel','memoemilio'].flatMap(id => Array.from({length:6},
+    (_, i) => ['pair:' + id + ':' + i, { points: 5, once: 1 }])),
   ...CHALLENGE_IDS
     .map(id => ['challenge:' + id, { points: 80, once: 1 }]),
   ...['pacman:1', 'pacman:3', 'pacman:5', 'pacman:10', 'theater:50', 'theater:75', 'theater:90'].map(key => [key, { points: 10, once: 1 }]),
@@ -584,9 +596,12 @@ async function score(env, input) {
         points = {'theater:50':10, 'theater:75':20, 'theater:90':30}[input.key] - earned;
       }
       if (points > 0) {
-        const recent = db.prepare(`SELECT COUNT(*) AS n FROM ${ledger} WHERE member_hash = ? AND earned_at > ?`)
+        // Quick actions like jumping rope should not exhaust a guest's
+        // allowance for a completed challenge. Keep the overall rate bounded.
+        const recent = db.prepare(`SELECT COUNT(*) AS n, COUNT(CASE WHEN points > 5 THEN 1 END) AS major
+          FROM ${ledger} WHERE member_hash = ? AND earned_at > ?`)
           .bind(member, now - 60000).first();
-        if (recent.n >= (guest ? 24 : 80)) fail('rate_limited');
+        if (recent.n >= 80 || (guest && points > 5 && recent.major >= 24)) fail('rate_limited');
         const group = guest ? spinGroup() : active.group_id;
         db.prepare(`INSERT INTO ${ledger}(member_hash,event_id,group_id,reward_key,once_only,points,earned_at)
           VALUES (?,?,?,?,?,?,?)`).bind(member,eventId,group,input.key,reward.once,points,now).run();
@@ -622,7 +637,7 @@ export default {
       const path = new URL(request.url).pathname;
       if (!['/', '/api/sala'].includes(path)) fail('not_found');
       if (request.method === 'OPTIONS') return response(request, null, 204);
-      if (request.method === 'GET' && path === '/') return response(request, { ok: true, servicio: 'Sala Los Insurgentes' }, 200);
+      if (request.method === 'GET' && path === '/') return response(request, { ok: true, servicio: 'Sala Los Insurgentes', scoring:2, league:1 }, 200);
       if (request.method !== 'POST') fail('invalid_request');
       if (Number(request.headers.get('Content-Length')) > 2048) fail('invalid_request');
       const text = await request.text();

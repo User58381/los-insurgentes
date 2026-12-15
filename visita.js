@@ -57,9 +57,26 @@
   game.TEACHERS.push(alex);
   const greeters=[claudia,alex];
   const available=(state,actor)=>state.player?.id!==actor.id && !state.activeCharacters?.has(actor.id);
+  // Las actividades de recreo solo cambian la explanada, no las aulas.
+  const memos=game.PATIO_MEMOS={
+    angel:{id:'memoangel',label:'Memorama con Ángel',x:811,y:793},
+    emilio:{id:'memoemilio',label:'Memorama con Emilio',x:611,y:799}
+  };
+  game.startTrompo = state => {
+    if(state.phase!=='play'||state.quiz)return false;
+    state.phase='trompo';
+    state.player.walking=false;
+    state.trompo={round:1,stage:'aim',clock:0,power:0,wins:0,oliverWins:0,elapsed:0,tops:[],message:'Pulsa Enter o A cuando la aguja esté en la zona dorada.'};
+    state.events.push({type:'trompo-open'});
+    return true;
+  };
   game.teachersInScene=state=>{
     const people=base.teachersInScene(state);
-    return state.scene==='outside'?people.filter(actor=>!actor.greeting||available(state,actor)):people;
+    if(state.scene!=='outside')return people;
+    return people.filter(actor=>!actor.greeting||available(state,actor)).map(actor=>{
+      const spot=memos[actor.id];
+      return spot?{...actor,x:spot.x,y:spot.y,memo:spot.id}:actor;
+    });
   };
   game.roomEntrance = scene => rooms.has(scene) ? rooms.door : base.roomEntrance(scene);
   game.classmatesInScene = (state, sixth, time) =>
@@ -101,6 +118,12 @@
     const target = base.nearby(state);
     if (state.scene !== 'outside' || doorPriority.has(target?.id)) return target;
     if (rooms.byDoor(state.player,game.CLASSROOM_DOOR,game.EMILIO_DOOR)) return rooms.door;
+    if(!['door','fountain','field','ball'].includes(target?.id)){
+      for(const [hostId,spot] of Object.entries(memos)){
+        if(Math.hypot(state.player.x-spot.x,state.player.y-spot.y)<38)
+          return {...spot,id:'teacher-'+hostId,hostId,memo:spot.id};
+      }
+    }
     const honor = globalThis.SchoolHonor;
     if ((!target || target.id.startsWith('teacher-') || target.id==='director' || target.id==='bicentenario'
         || (target.id==='challenge-criss' && state.player.x>=940))
@@ -122,6 +145,12 @@
   game.interact = function (state, kick) {
     if (state.phase !== 'play' || state.quiz) return base.interact(state,kick);
     const target = game.nearby(state);
+    if(target?.memo){
+      state.player.walking=false;
+      state.phase='mission';
+      state.events.push({type:'teacher-mission',id:target.memo,hostId:target.hostId});
+      return target.id;
+    }
     if(target?.id.startsWith('greet-')){
       state.events.push({type:'toast',text:target.message});
       return target.id;
