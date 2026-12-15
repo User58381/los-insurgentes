@@ -1,4 +1,5 @@
 import { CHALLENGE_IDS, STATIONS, profileQuery, cloudFrom, writeProgress } from './progress.mjs';
+import { participationReport, schoolDate } from './participacion.mjs';
 import { matchSync } from './partidas.mjs';
 import { readWorld, spinGroup } from './world.mjs';
 
@@ -503,6 +504,67 @@ async function editor(env, token) {
   return {role:'teacher', group:active.group_id, characterId:active.character_id};
 }
 
+async function participation(env, input) {
+  const hash = await sessionHash(input.token);
+  const {active, teacher} = authenticated(env, hash, Date.now());
+  if (!teacher) fail('teacher_only');
+  const group = active.group_id;
+  if (!GROUPS.includes(group) || (input.group !== undefined && input.group !== group)) fail('forbidden');
+  return groupReport(env, group, () => {
+    const current = authenticated(env, hash, Date.now());
+    if (!current.teacher || current.active.group_id !== group) fail('teacher_only');
+  });
+}
+
+// The caller authenticates before entering this helper. A fresh cached result
+// returns synchronously without yielding. Recheck permission after each await.
+async function groupReport(env, group, verify = () => {}) {
+  if (!GROUPS.includes(group)) fail('forbidden');
+  const local = cache(env);
+  const reports = local.participation ??= new Map();
+  const cached = reports.get(group);
+  const now = Date.now();
+  if (cached && now >= cached.asOf && now - cached.asOf < 15000 &&
+      schoolDate(cached.asOf) === schoolDate(now)) return cached;
+
+  // Read the existing list without a Sheets refresh or a database write.
+  // A null source disables the refresh path even if the stored list is old.
+  const row = env.DB.prepare('SELECT member_hashes,good_at FROM sala_groups WHERE group_id=?').bind(group).first();
+  const snapshot = setting(env.ROSTER_JSON, []).find(item => item.classId === group);
+  const snapshotAt = Number(env.ROSTER_AS_OF) || Date.parse(env.ROSTER_AS_OF || '');
+  // Legacy raw snapshots require a signing key. On a cold start, fail closed
+  // if it is missing instead of letting the login helper create a new one.
+  if (!row?.member_hashes && !env.PROFILES?.[group]?.length && snapshot &&
+      !local.key && !env.SALA_SECRET &&
+      !env.DB.prepare('SELECT 1 FROM sala_config WHERE name=?').bind('identity_key').first()) fail('unavailable');
+  const list = await loadGroup(env, group, null, snapshot, snapshotAt, row, now);
+  verify();
+  if (!list?.members.size) fail('unavailable');
+  const asOf = Date.now();
+  const report = await participationReport(env.DB, group, list, presence(env), AGES.presence, asOf);
+  verify();
+  if ((reports.get(group)?.asOf ?? 0) <= asOf) reports.set(group, report);
+  return report;
+}
+
+// Read-only key for the owner-only viewer. Only the public verification point
+// is used here. The private signing key stays in the hosted Site's secret store.
+const ppPublicKey = Object.freeze({"kty":"EC","x":"qy-F5RPlRg_N3VTLJail6KIVpD1qnOphwO9B4DxPaFI","y":"eMjlS108mrh_3_FESimqWSD0XilXBqHl8yE5qj3Jkas","crv":"P-256"});
+let ppKey;
+async function privatePanelReport(env, input) {
+  const {at, signature} = input;
+  const recent = () => Number.isSafeInteger(at) && Math.abs(Date.now() - at) <= 30000;
+  if (!recent() || typeof signature !== 'string' || !/^[a-f0-9]{128}$/.test(signature)) fail('forbidden');
+  ppKey ??= crypto.subtle.importKey('jwk',ppPublicKey,{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
+  const signed = Uint8Array.from(signature.match(/../g), pair => parseInt(pair,16));
+  const verified = await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},await ppKey,signed,
+    new TextEncoder().encode('participacion:v1:' + at));
+  if (!verified || !recent()) fail('forbidden');
+  const reports = {};
+  for (const group of ['3A','6B']) reports[group] = await groupReport(env, group);
+  return {reports};
+}
+
 async function leave(env, input) {
   const hash = await sessionHash(input.token);
   if (input.save !== undefined) {
@@ -637,7 +699,7 @@ export default {
       const path = new URL(request.url).pathname;
       if (!['/', '/api/sala'].includes(path)) fail('not_found');
       if (request.method === 'OPTIONS') return response(request, null, 204);
-      if (request.method === 'GET' && path === '/') return response(request, { ok: true, servicio: 'Sala Los Insurgentes', scoring:2, league:1 }, 200);
+      if (request.method === 'GET' && path === '/') return response(request, { ok: true, servicio: 'Sala Los Insurgentes', scoring:2, league:1, participacion:1 }, 200);
       if (request.method !== 'POST') fail('invalid_request');
       if (Number(request.headers.get('Content-Length')) > 2048) fail('invalid_request');
       const text = await request.text();
@@ -658,6 +720,8 @@ export default {
           result = {key:env.HONOR_KEY};
           break;
         }
+        case 'panelReport': result = await privatePanelReport(env, input); break;
+        case 'participation': result = await participation(env, input); break;
         case 'editor': result = await editor(env, input.token); break;
         case 'score': result = await score(env, input); break;
         case 'save': {

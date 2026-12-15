@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es" data-version="v26-005bc68debd64806">
+<html lang="es" data-version="v26-3d8ed5c8f6f13f29">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
@@ -25,7 +25,7 @@
   <link id="saltos-style" rel="stylesheet" href="saltos.css?v=f3cb07a835c79f72457b">
   <link id="memoramas-style" rel="stylesheet" href="memoramas.css?v=a61c8d4cc726854c2f23">
   <link id="partidas-style" rel="stylesheet" href="partidas.css?v=aabf0b698e3ba7bcb613">
-  <script defer src="bootstrap.js?v=v26-005bc68debd64806"></script>
+  <script defer src="bootstrap.js?v=v26-3d8ed5c8f6f13f29"></script>
 </head>
 <body>
   <dialog id="memo-dialog" data-juego="" aria-labelledby="memo-title" aria-describedby="memo-tip">
@@ -220,7 +220,10 @@
         <section class="adventure-tools"><h3>Misiones de los maestros</h3><p>Busca las tarjetas doradas de Ángel y Emilio en la explanada o abre aquí un memorama. Los retos cambian según tu grupo. El dibujo se juega dentro del salón con el maestro de tercero.</p><div id="teacher-mission-list" class="challenge-list"></div></section>
         <section class="adventure-tools" id="personal-saves"><h3>Tu partida</h3><div class="cloud-save"><p id="cloud-status" role="status" aria-live="polite">Entra con tu ID para recuperar tu partida.</p><button id="cloud-save-now" class="uniform-button" type="button" disabled>Guardar en la nube ahora</button></div><p id="adventure-save-status" role="status">Se guarda automáticamente en este navegador.</p><div class="backup-buttons"><button id="adventure-export" class="uniform-button" type="button">Guardar copia completa</button><button id="adventure-import" class="uniform-button" type="button">Restaurar copia</button></div><input id="adventure-import-file" type="file" accept=".json,application/json" hidden><p class="fine-print">Al entrar con tu ID recuperas estrellas, retos, récords y el último lugar guardado. Antes de cambiar de equipo, espera a que aparezca «Partida guardada en la nube». También puedes descargar una copia personal.</p><p id="update-status" class="fine-print" role="status">Las actualizaciones conservan tu partida.</p></section>
         <section id="guest-info" class="adventure-tools" hidden><h3>Partida de invitado</h3><p>La ruleta entrega cada premio a 3.º A o a 6.º B. Cada grupo tiene 50 % de probabilidad. Los puntos se quedan en el marcador al salir y tu siguiente partida comienza de cero.</p></section>
-        <section class="school-tools" id="teacher-tools" hidden><button id="teacher-edit" class="uniform-button" type="button" data-open-school-editor disabled>⚙ Editar escuela</button><p>Cambia los nombres de los edificios y los grupos de los maestros en este navegador. Puedes exportar una copia de los cambios.</p></section>
+        <section class="school-tools" id="teacher-tools" hidden>
+          <button id="teacher-participation" class="uniform-button" type="button" aria-haspopup="dialog" disabled>Participación</button>
+          <span id="participation-status" role="status" hidden></span>
+          <button id="teacher-edit" class="uniform-button" type="button" data-open-school-editor disabled>⚙ Editar escuela</button><p>Cambia los nombres de los edificios y los grupos de los maestros en este navegador. Puedes exportar una copia de los cambios.</p></section>
         <section class="uniform-settings" aria-labelledby="uniform-title">
           <div class="uniform-control"><label id="uniform-title" for="school-day">Uniforme del grupo</label><select id="school-day"><option value="auto">Hoy · automático</option><option value="1">Lunes · gala</option><option value="2">Martes · blanco y cuadros</option><option value="3">Miércoles · polo rojo</option><option value="4">Jueves · blanco y cuadros</option><option value="5">Viernes · polo rojo</option></select></div>
           <p id="uniform-summary"></p>

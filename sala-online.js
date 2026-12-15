@@ -196,7 +196,67 @@
     const allowed=canEditSchool();
     if(tools)tools.hidden=!allowed;
     if(button)button.disabled=!allowed;
+    clearParticipation();
   }
+
+  let participationAssets, panelAttempt=0;
+  function clearParticipation() {
+    panelAttempt++;
+    window.SchoolParticipation?.close();
+    const status=document.getElementById('participation-status');
+    if(status)status.hidden=true;
+    const button=document.getElementById('teacher-participation');
+    if(button)button.disabled=!canEditSchool();
+  }
+
+  // Do not load the panel or read any stats on student devices.
+  async function openParticipation() {
+    const owner=session, map=document.getElementById('map-dialog');
+    if(!canEditSchool() || !map?.open)return;
+    const button=document.getElementById('teacher-participation');
+    const status=document.getElementById('participation-status');
+    const attempt=++panelAttempt;
+    const authorized=()=>attempt===panelAttempt && session===owner && canEditSchool() && map.open;
+    button.disabled=true;
+    status.hidden=false;
+    status.textContent='Abriendo participación…';
+    try {
+      if(!participationAssets){
+        const link=document.createElement('link');
+        link.rel='stylesheet';
+        link.href=window.SchoolAssets.url('participacion.css');
+        const styled=new Promise((resolve,reject)=>{
+          link.onload=resolve;
+          link.onerror=reject;
+          document.head.append(link);
+        });
+        participationAssets=Promise.all([styled,window.SchoolAssets.load('participacion.js')])
+          .catch(error=>{link.remove();participationAssets=null;throw error;});
+      }
+      await participationAssets;
+      if(!authorized())return;
+      status.hidden=true;
+      window.SchoolParticipation.open(owner.group,async(group,signal)=>{
+        if(!authorized())throw new Error();
+        try {
+          const data=await post({action:'participation',token:owner.token},false,signal);
+          if(!authorized() || data.ok!==true || data.group!==owner.group)throw new Error();
+          return data;
+        } catch(error) {
+          if(authorized() && (error.status===401 || error.code==='expired'))expire();
+          throw error;
+        }
+      });
+    } catch {
+      if(authorized()){
+        status.hidden=false;
+        status.textContent='No se pudo abrir el panel. Revisa tu conexión y vuelve a intentar.';
+      }
+    } finally {
+      if(authorized())button.disabled=false;
+    }
+  }
+
   async function verifyEditor() {
     const owner=session;
     if(!canEditSchool())return false;
@@ -256,9 +316,12 @@
     } catch { return null; }
   }
 
-  async function post(body, keepalive = false) {
+  async function post(body, keepalive = false, signal) {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 12000);
+    const cancel = () => controller.abort();
+    if (signal?.aborted) cancel();
+    else signal?.addEventListener('abort',cancel,{once:true});
+    const timeout = setTimeout(cancel, 12000);
     try {
       const response = await fetch(endpoint(), {
         method: 'POST', headers: {'Content-Type': 'text/plain;charset=UTF-8'},
@@ -273,7 +336,7 @@
         throw error;
       }
       return data;
-    } finally { clearTimeout(timeout); }
+    } finally { clearTimeout(timeout); signal?.removeEventListener('abort',cancel); }
   }
 
   function updateTotals(value, dates) {
@@ -776,6 +839,13 @@
       if (usesRoulette() && goal?.by === current.playerId && goal.spin) window.SchoolRoulette?.show(goal.spin);
       updatePeers(data.players, current.playerId);
       applyOnline(data.online, retryDelay === 0);
+      if (Array.isArray(data.online) && canEditSchool() && window.SchoolParticipation?.isOpen()) {
+        let count=0;
+        for (const person of online.values()) {
+          if (person.group===current.group && person.role==='student') count++;
+        }
+        window.SchoolParticipation.updateOnline(current.group,count);
+      }
       if (data.league===1) current.league = true;
       if (current.league) window.SchoolPartidas?.receive(data.match, sent, match);
       applyScore(data);
@@ -1012,6 +1082,8 @@
         return {kind:'student', groupCode, label, style:style==='girl'?'girl':'boy'};
       }
     });
+    document.getElementById('teacher-participation')?.addEventListener('click',openParticipation);
+    document.getElementById('map-dialog')?.addEventListener('close',clearParticipation);
     document.getElementById('cloud-save-now')?.addEventListener('click',()=>void flushCloud());
     ui.leave.addEventListener('click', () => {
       dialog.close();
@@ -1102,9 +1174,10 @@
     ...(cabinet ? {enterCabinet,leaveCabinet} : {}),
     classmates:()=>classmates, classmateName:id=>classmateNames.get(id)||'', activeCharacters:()=>present,
     prepareUpdate, cancelUpdate, isResuming: () => resuming,
-    init, draw, open, refreshSidebar, isTeacher: canEditSchool, isGuest, enterGuest, verifyEditor, submitScore, wake: () => schedule(0), authenticated: () => Boolean(session), personalPoints: () => personal, isOpen: () => Boolean(dialog?.open), totals: () => totals, updatedAt: () => updatedAt,
+    init, draw, open, refreshSidebar, isTeacher: canEditSchool, isGuest, enterGuest, verifyEditor, submitScore, wake: () => schedule(0), authenticated: () => Boolean(session), personalPoints: () => personal, isOpen: () => Boolean(dialog?.open || window.SchoolParticipation?.isOpen()), totals: () => totals, updatedAt: () => updatedAt,
     identity: () => session ? groupLabel(online.get(session.playerId)?.label || session.name,session.group) : '',
     pad(x, y, confirm, back, timestamp, menu) {
+      if (window.SchoolParticipation?.isOpen())return window.SchoolParticipation.pad(x,y,confirm,back,timestamp,menu);
       if (back) dialog.close();
       else menu(dialog, x, y, confirm, timestamp, ui.close);
     }

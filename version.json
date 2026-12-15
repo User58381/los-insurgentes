@@ -1,5 +1,5 @@
 {
-  "version": "v26-005bc68debd64806",
+  "version": "v26-3d8ed5c8f6f13f29",
   "assets": {
     "Pacman_Educativo_Web.html": "50d94181dff87ea1e2e1",
     "adventure-save.js": "15479788d8374b36f029",
@@ -89,6 +89,8 @@
     "pacman-engine.js": "c9623c819eda96fa37f3",
     "pacman-ui.js": "b339c385093dccb5354d",
     "pantallas.css": "d70dcc6722407b778e98",
+    "participacion.css": "d7b85a72b5045013c323",
+    "participacion.js": "220d048e40be04c5bd96",
     "partidas.css": "aabf0b698e3ba7bcb613",
     "partidas.js": "f19e424e3d1799201b78",
     "pase-invitado.css": "8385d2d2ce103b43d1b6",
@@ -103,7 +105,7 @@
     "ruleta.css": "1bd472a803cb0032c68f",
     "ruleta.js": "9b541e43d8a5736d3dad",
     "sala-online.css": "d8d3987ee3b9eca4e6ea",
-    "sala-online.js": "f0c03b5618a83bdee735",
+    "sala-online.js": "26c02359e5d5d6f7f1a1",
     "saltos-art.js": "3a8468da25f71a808746",
     "saltos-audio.js": "7e172b47545da37839cd",
     "saltos-enemigos.js": "b1b4207ab71f02144878",
