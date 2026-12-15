@@ -1191,3 +1191,101 @@ test('Mesas de ambos salones, atajos, ayuda, rivales y turnos locales sin contam
  T.openMap();d.getElementById('mesa-6b').click();assert(w.Ajedrez.active());w.Ajedrez.close();
  assert.equal(d.querySelectorAll('dialog[open]').length,0);
 });
+
+// These accounts, response and clock are simulated. No real server is contacted.
+async function participationRoom(role='teacher'){
+  const r=await runtime([],{room:true}), {document:d,window:w}=r;
+  const requests=[], form=d.querySelector('[data-sala="form"]');
+  const entry=d.getElementById('teacher-participation');
+  assert(entry.disabled);
+  w.INSURGENTES_SALA_URL='/local-fixture';
+  const player={role,characterId:role==='teacher'?'angel':'fixture',group:'3A',displayName:'Prueba',
+    playerId:'test',room:'outside',avatar:'boy'};
+  const period={unique:1,days:[{date:'2026-01-01',unique:1}],games:[{id:'quiz',unique:1}]};
+  const report={ok:true,group:'3A',roster:10,online:1,rewarded:1,saved:3,asOf:Date.UTC(2026,0,1,15),
+    periods:{today:{unique:0,days:[{date:'2026-01-01',unique:0}],games:[]},week:period,month:period}};
+  r.reply=async()=>report;
+  w.fetch=async(url,options)=>{
+    const body=JSON.parse(options.body);
+    if(body.action==='participation'){
+      assert.equal(options.cache,'no-store');
+      assert.deepEqual(body,{action:'participation',token:'session-test'});
+      requests.push(body.action);
+      const result=await r.reply();
+      return {ok:true,json:async()=>result};
+    }
+    return {ok:true,json:async()=>({...player,profileKey:'f'.repeat(64),type:'game',
+      online:[player],personalPoints:0,token:'session-test'})};
+  };
+  const tick=()=>new Promise(setImmediate);
+  w.__test.startGame();
+  form.reportValidity=()=>true;
+  d.querySelector('[data-sala="id"]').value=role==='teacher'?'DOC-local':'student-fixture';
+  form.dispatchEvent({type:'submit'});
+  await tick();
+  assert(w.SchoolSala.authenticated());
+  assert.equal(w.SchoolSala.isTeacher(),role==='teacher');
+  w.__test.getState().phase='play';
+  w.__test.openMap();
+  assert(d.getElementById('map-dialog').open);
+  const open=async()=>{
+    entry.click();
+    const link=d.head.querySelectorAll('link').find(e=>e.href==='participacion.css');
+    if(link?.onload){ link.onload(); link.onload=null; }
+    await tick();
+  };
+  return Object.assign(r,{requests,entry,report,open,tick});
+}
+
+test('participación: no se carga ni consulta para estudiantes, incluso al intentar abrir el botón',async()=>{
+  const r=await participationRoom('student');
+  assert(r.document.getElementById('teacher-tools').hidden);
+  assert(r.entry.disabled);
+  r.entry.disabled=false;
+  await r.open();
+  assert.equal(r.window.SchoolParticipation,undefined);
+  assert.equal(r.requests.length,0);
+});
+
+test('participación: carga diferida, filtros locales, actualización manual y cierre con control',async()=>{
+  const r=await participationRoom(), {window:w,document:d}=r;
+  assert.equal(w.SchoolParticipation,undefined);
+  assert.equal(r.requests.length,0);
+  assert(!r.entry.disabled);
+  await r.open();
+  const dialog=d.querySelector('.pp-panel');
+  assert(dialog?.open && w.SchoolSala.isOpen());
+  assert.match(dialog.textContent,/3.º A/);
+  assert.doesNotMatch(dialog.textContent,/6.º B|session-test/);
+  assert.match(dialog.querySelector('.pp-number').textContent,/1 de 10/);
+  assert.match(dialog.querySelector('.pp-live').textContent,/En línea ahora/);
+  dialog.querySelectorAll('.pp-switch')[0].children[0].click();
+  assert.match(dialog.querySelector('.pp-empty').textContent,/explorar/);
+  assert.equal(r.requests.length,1);
+  dialog.querySelector('.pp-refresh').click();
+  await r.tick();
+  assert.equal(r.requests.length,2);
+  w.SchoolSala.pad(0,0,false,true,0,()=>assert.fail());
+  assert.equal(d.querySelector('.pp-panel'),null);
+  assert.equal(dialog.textContent,'');
+  assert(d.getElementById('map-dialog').open);
+  assert(!w.SchoolSala.isOpen());
+});
+
+test('participación: descarta respuestas ajenas y tardías y limpia el panel al salir',async()=>{
+  const r=await participationRoom(), d=r.document;
+  r.reply=async()=>({...r.report,group:'6B'});
+  await r.open();
+  assert.match(d.querySelector('.pp-status').textContent,/No se pudo/);
+  assert(!d.querySelector('.pp-number'));
+  let resolve;
+  r.reply=()=>new Promise(done=>{resolve=done;});
+  d.querySelector('.pp-refresh').click();
+  await r.tick();
+  d.querySelector('[data-sala="leave"]').click();
+  resolve(r.report);
+  await r.tick();
+  assert(r.entry.disabled && d.getElementById('teacher-tools').hidden);
+  assert(!d.querySelector('.pp-panel'));
+  assert(!r.window.SchoolSala.authenticated());
+});

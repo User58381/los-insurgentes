@@ -36,6 +36,33 @@ export default {
     if (url.pathname === '/' && request.method === 'GET' && !isSocket(request)) {
       return api.fetch(request, env, ctx);
     }
+    // An aggregate-only read signed by the private Site. Its browser origin
+    // is allowed for this route only. Never forward a caller-selected action.
+    if (url.pathname === '/api/participacion') {
+      const panelOrigin='https://participacion-insurgentes-3a-6b.angel1232.chatgpt.site';
+      const requestOrigin=request.headers.get('Origin');
+      if (request.method !== 'POST' || (requestOrigin!==null && requestOrigin!==panelOrigin) ||
+          isSocket(request)) return failure(403,'forbidden');
+      const panelHeaders={'Content-Type':'application/json; charset=utf-8','Cache-Control':'private, no-store',
+        'X-Content-Type-Options':'nosniff','Vary':'Origin'};
+      if (requestOrigin===panelOrigin) panelHeaders['Access-Control-Allow-Origin']=panelOrigin;
+      const rejectPanel=status=>Response.json({ok:false},{status,headers:panelHeaders});
+      let fields;
+      try {
+        const buffer = await boundedBody(request);
+        if (!buffer) return rejectPanel(403);
+        fields = JSON.parse(new TextDecoder().decode(buffer));
+      } catch { return rejectPanel(403); }
+      const {at,signature} = fields || {};
+      if (!Number.isSafeInteger(at) || Math.abs(Date.now()-at)>30000 ||
+          typeof signature !== 'string' || !/^[a-f0-9]{128}$/.test(signature)) return rejectPanel(403);
+      try {
+        const school = env.SALA.get(env.SALA.idFromName('los-insurgentes'));
+        const summary = await school.fetch(url.origin + path,{method:'POST',headers:{Origin:origin},
+          body:JSON.stringify({action:'panelReport',at,signature})});
+        return new Response(summary.body,{status:summary.status,headers:panelHeaders});
+      } catch { return rejectPanel(503); }
+    }
     if (url.pathname !== path) return failure(404, 'not_found');
     if (request.headers.get('Origin') !== origin) return failure(403, 'forbidden');
     if (request.method === 'OPTIONS') return api.fetch(request, env, ctx);
