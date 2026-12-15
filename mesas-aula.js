@@ -63,7 +63,10 @@
   const original={...rooms};
   rooms.init=options=>{
     modalChanged=options.onModalChange;
-    return original.init(options);
+    return original.init({...options,
+      onInvitation:()=>{if(music?.enabled)void music.playInvitation?.();},
+      stopInvitation:()=>music?.stopInvitation?.()
+    });
   };
   rooms.isOpen=()=>!finished&&(active()||original.isOpen());
   rooms.inTeam=()=>finished||original.inTeam();

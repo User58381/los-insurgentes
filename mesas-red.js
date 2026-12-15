@@ -19,6 +19,70 @@
   function write(node, text) {
     if (node && node.textContent !== text) node.textContent = text;
   }
+  // A lobby is sent repeatedly. Announce its first visible appearance only.
+  // Keep a bounded history in memory for this session, including reconnects.
+  let incoming='', showing='', liveNotice;
+  const announced=new Set();
+  function stopNotice(){
+    if(!showing)return;
+    showing='';
+    hooks.stopInvitation?.();
+    liveNotice.textContent='';
+  }
+  function showNotice(){
+    if(!invite)return;
+    if(!incoming||invite.hidden||document.hidden){stopNotice();return;}
+    if(showing===incoming)return;
+    stopNotice();
+    showing=incoming;
+    if(announced.has(incoming))return;
+    if(announced.size>=32)announced.delete(announced.values().next().value);
+    announced.add(incoming);
+    liveNotice.textContent='Invitación en línea. '+invite.children[0].textContent;
+    hooks.onInvitation?.();
+  }
+  function setupNotice(){
+    const world=document.getElementById('world-ui');
+    // This overlay uses the same viewport, safe areas and zoom as the controls.
+    if(world&&invite.parentElement!==world){
+      invite.remove();
+      world.append(invite);
+    }
+    invite.setAttribute('aria-label','Invitación para jugar en línea');
+    const [message,view,later]=invite.children;
+    message.removeAttribute('role');
+    message.id='pt-invitacion-texto';
+    view.textContent='Ver invitación';
+    view.setAttribute('aria-describedby',message.id);
+    later.textContent='Ahora no';
+    later.setAttribute('aria-label','Ahora no');
+    const heading=document.createElement('div');
+    heading.className='pt-inv-heading';
+    heading.setAttribute('aria-hidden','true');
+    heading.innerHTML='<svg width="30" height="30" viewBox="0 0 32 32" fill="none" aria-hidden="true">'+
+      '<path d="M8 15c0-5 2-8 6-9V5a2 2 0 0 1 4 0v1c4 1 6 4 6 9 0 4 1 5 3 7a1.6 1.6 0 0 1-1.4 2.5H6.4A1.6 1.6 0 0 1 5 22c2-2 3-3 3-7Z" fill="#ffd069"/>'+
+      '<path d="M12.5 26a3.6 3.6 0 0 0 7 0" fill="#fff2b5"/>'+
+      '<path d="M6 6q-3 2-3 7m23-7q3 2 3 7M12 14q0-3 3-4" stroke="#fff5c0" stroke-width="2.2" stroke-linecap="round"/></svg>'+
+      '<b>Invitación en línea</b>';
+    invite.append(heading);
+    invite.classList.add('pt-inv');
+    liveNotice=document.createElement('div');
+    liveNotice.className='pt-reader';
+    liveNotice.setAttribute('role','status');
+    liveNotice.setAttribute('aria-live','polite');
+    liveNotice.setAttribute('aria-atomic','true');
+    (world||document.body).append(liveNotice);
+    invite.addEventListener('click',e=>{
+      if(e.target===view||e.target===later)stopNotice();
+    },true);
+    // Native keyboard activation must not interact with the map behind it.
+    invite.addEventListener('keydown',e=>{
+      if(e.key==='Escape'){e.preventDefault();later.click();document.getElementById('world')?.focus({preventScroll:true});}
+      if(e.key==='Enter'||e.key===' '||e.key==='Escape')e.stopPropagation();
+    });
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)stopNotice();});
+    window.addEventListener('pagehide',stopNotice);
+  }
   function changed() {
     if (window.MesasAula?.sync) window.MesasAula.sync();
     else hooks.onModalChange();
@@ -50,6 +114,7 @@
     changed();
   }
   function reset() {
+    stopNotice(); incoming=''; announced.clear();
     room = pending = null;
     hidden = awarded = warning = '';
     busy = canceled = false;
@@ -82,8 +147,9 @@
     const waiting = room.phase === 'lobby';
     const join = waiting && !seated() && room.roster.length < 6;
     write(launch, waiting ? 'Ver mesa · Tomatodo' : 'Tomatodo en curso');
-    invite.hidden = !(visible && join && !active() && ready() && hooks.canInvite() &&
+    const hideInvite = !(visible && join && !active() && ready() && hooks.canInvite() &&
       room.id !== hidden && now() < room.endAt);
+    if(invite.hidden!==hideInvite)invite.hidden=hideInvite;
     if (!invite.hidden) write(invite.children[0], label(room.host) + ' te invita a jugar Tomatodo');
   }
   function command() {
@@ -156,6 +222,8 @@
     }
   }
   function receive(next, sent, req) {
+    incoming=next?.phase==='lobby'&&next.host!==self()&&Array.isArray(next.roster)&&
+      !next.roster.some(row=>row[0]===self())?next.id:'';
     const ours = !!pending && req === pending;
     if (ours) pending = null;
     const prior = room;
@@ -169,6 +237,7 @@
       offset = prior?.id === room.id && Math.abs(sample - offset) < 800 ? offset + (sample - offset) / 5 : sample;
       invitations();
     } else if (prior && !next) write(invite.children[0], '');
+    showNotice();
     if (ours && canceled) {
       canceled = false;
       if (seated() && room.phase !== 'end') send('leave');
@@ -191,6 +260,7 @@
     menu = document.getElementById('partidas-dialog');
     launch = document.getElementById('partidas-abrir');
     invite = document.getElementById('partidas-aviso');
+    setupNotice();
     const button = document.createElement('button');
     button.type = 'button';
     button.dataset.game = game;
@@ -267,7 +337,7 @@
     request: () => pending || base.request(),
     period: () => pending || playing && room?.phase === 'play' ? 350 : box?.open ? 650 : base.period(),
     isOpen: () => active() || base.isOpen(),
-    showInvite(show) { base.showInvite(show); invitations(show); },
+    showInvite(show) { if(room)invitations(show);else base.showInvite(show); showNotice(); },
     close: () => active() ? close() : base.close(),
     score(...args) { base.score(...args); memoryLabels(); },
     offer(id, callback) {

@@ -3,6 +3,7 @@
   const AUDIO_PATHS={
     patio1:'assets/audio/cancionpatio1.mp3',patio2:'assets/audio/cancionpatio2.mp3',
     classroom:'assets/audio/cancion3a.mp3',trompo:'assets/audio/retooliver.mp3',
+    invitation:'assets/audio/invitacion.mp3',
     start:'assets/audio/start-106.wav',throw:'assets/audio/trompo-435.wav',kick:'assets/audio/balon-130.wav',
     cleanup:'assets/audio/limpieza-criss.mp3','cleanup-tick':'assets/audio/contador-criss.wav',
     football:'assets/audio/futbol.mp3',rope:'assets/audio/cuerda-dalila.mp3'
@@ -79,7 +80,7 @@
       this.scene=scene;this.playlist=PLAYLISTS[scene]||PLAYLISTS.outside;this.playlistIndex=0;
       this.useTrack(this.playlist[0]);
     }
-    stopVoices(){for(const voice of this.voices){try{voice.stop();}catch(_){}}this.voices.clear();this.effectEpoch++;}
+    stopVoices(){this.stopInvitation();for(const voice of this.voices){try{voice.stop();}catch(_){}}this.voices.clear();this.effectEpoch++;}
     setEnabled(enabled){
       this.enabled=!!enabled;
       if(!this.enabled){this.pauseMusic();this.stopVoices();}else{this.blocked=false;this.retryAt=0;this.startMusic();}
@@ -95,7 +96,56 @@
     }
     // Reduce only the backing track while a card is being read aloud.
     setDucked(reading){
-      if(this.music)this.music.volume=reading ? .09 : .32;
+      this.reading=!!reading;
+      if(this.music)this.music.volume=this.reading||this.invitation ? .09 : .32;
+    }
+    // The bell and the spoken invitation are one clip. No student details
+    // are sent to a voice provider and no recording is made while playing.
+    stopInvitation(){
+      const ticket=this.invitation;
+      if(!ticket)return;
+      this.invitation=null;
+      clearTimeout(ticket.timeout);
+      if(ticket.source){
+        ticket.source.onended=null;
+        try{ticket.source.stop();ticket.source.disconnect();}catch{}
+      }
+      if(ticket.media){
+        ticket.media.pause();
+        ticket.media.removeAttribute('src');ticket.media.load();
+      }
+      this.setDucked(this.reading);
+    }
+    async playInvitation(){
+      if(!this.enabled||!this.activated||this.paused||this.destroyed)return false;
+      this.stopInvitation();
+      const ticket=this.invitation={};
+      const current=()=>this.invitation===ticket;
+      const finish=()=>{if(current())this.stopInvitation();};
+      ticket.timeout=setTimeout(finish,8000);
+      try{
+        const ctx=this.context;
+        const buffer=ctx?.state==='running'?await this.loadBuffer('invitation'):null;
+        if(!current())return false;
+        if(root.document?.hidden){finish();return false;}
+        this.setDucked(this.reading);
+        if(buffer&&ctx.state==='running'){
+          const source=ticket.source=ctx.createBufferSource();
+          source.buffer=buffer;
+          source.connect(ctx.destination);
+          source.onended=finish;
+          source.start(0);
+        }else if(this.Audio){
+          // Some mobile browsers can play MP3 but cannot decode Web Audio.
+          this.bufferPromises.delete('invitation');
+          const media=ticket.media=new this.Audio();
+          media.addEventListener('ended',finish,{once:true});
+          media.addEventListener('error',finish,{once:true});
+          media.src=this.sources.invitation;
+          await media.play();
+        }else{finish();return false;}
+        return current();
+      }catch{finish();return false;}
     }
     // Return the same promise for preloading, reactivation and playback.
     // Do not schedule another decode if the page closed during a download.

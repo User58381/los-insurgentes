@@ -17,6 +17,7 @@
     "assets/audio/cuerda-dalila.mp3": "8511febe4e677180f647",
     "assets/audio/ensayo-teatro.mp3": "d3842106147dcf03a550",
     "assets/audio/futbol.mp3": "32b55f30a892e6b98d15",
+    "assets/audio/invitacion.mp3": "11a88c7fb1658efb1f1a",
     "assets/audio/limpieza-criss.mp3": "39d678c519dc166f17b3",
     "assets/audio/pacman/arcade.mp3": "40b3d4f1f124e6422922",
     "assets/audio/retooliver.mp3": "ddb857849ddb1bed036a",
@@ -54,7 +55,7 @@
     "assets/salon-3a-real.png": "7e5cf0f94c619651b026",
     "assets/teatro-ensayo.png": "bde729194387837dc57c",
     "assets/trompos.png": "52bc9f0a00b4cd6d7fdd",
-    "audio.js": "2bdd879e40d247a6076d",
+    "audio.js": "33729a9d5b70cf9d0647",
     "bootstrap.js": "27d2abfd9866280e6353",
     "character-ui.js": "42ccfa8b9694ae0ba132",
     "characters.js": "7e4dcc1c862cb324a722",
@@ -79,8 +80,8 @@
     "memoramas.css": "a61c8d4cc726854c2f23",
     "memoramas.js": "c79986ae8ada864bd77d",
     "menus-responsive.css": "2ab671dad703cb0c37df",
-    "mesas-aula.js": "c50ff3f80698e0c8d359",
-    "mesas-red.js": "e9b1ee6f67a76e4806c1",
+    "mesas-aula.js": "8b59e538933b6d9daf38",
+    "mesas-red.js": "960bc8d0f96047b9862c",
     "misiones-responsive.css": "c435b062fcbb4531ce3e",
     "missions-engine.js": "618f92baf13f456f2b41",
     "missions-ui.js": "414af0860a2903bad7da",
@@ -89,7 +90,7 @@
     "pacman-engine.js": "c9623c819eda96fa37f3",
     "pacman-ui.js": "b339c385093dccb5354d",
     "pantallas.css": "d70dcc6722407b778e98",
-    "partidas.css": "78534740147412aa5358",
+    "partidas.css": "aabf0b698e3ba7bcb613",
     "partidas.js": "4585aac038c51387bdf3",
     "pase-invitado.css": "8385d2d2ce103b43d1b6",
     "pase-invitado.js": "158306debc2ce1198762",
@@ -128,5 +129,6 @@
     "weather.js": "8ee9d751efadbb3a3696"
   },
   "mesas": 1,
-  "memorama": 2
+  "memorama": 2,
+  "invitaciones": 1
 }
