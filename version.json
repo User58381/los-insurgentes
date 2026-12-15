@@ -32,6 +32,7 @@
     "assets/audio/saltos/victoria.mp3": "497ab092df6c3b0f0e27",
     "assets/audio/start-106.wav": "df416f85a4b8f0cedc6c",
     "assets/audio/trompo-435.wav": "a45585b18e11f04abba5",
+    "assets/audio/voz-memorama.mp3": "1747d6324e5ea6ea6600",
     "assets/cuadro.bin": "9c530740182335bb80a5",
     "assets/director-bienvenida.png": "ae940727ee1c65318849",
     "assets/director-guadalupe.png": "b746d49fa531f8571cfa",
@@ -43,6 +44,7 @@
     "assets/maestro-angel.png": "446be06c86929dc2b6f7",
     "assets/mapa.png": "12fea3b79139a526f59e",
     "assets/maquinita-pacman.png": "0436458d4104cc1235d6",
+    "assets/memo-parejas.webp": "74610544bc49f1462542",
     "assets/memopatio.webp": "96ee23f629e4fdc6f9cb",
     "assets/personaje.png": "180d2f855852d55e3dd7",
     "assets/personal-apoyo.webp": "4e66f6d938080761bd66",
@@ -73,11 +75,11 @@
     "maquinita.css": "8192eba04f5b2b702ffc",
     "maquinita.html": "b89763eb62e9fe16dd0e",
     "maquinita.js": "e4f5c94f17b771bca1b4",
-    "memoramas-ui.js": "6c9732025b0a352777cc",
-    "memoramas.css": "1f890a42239bdd08287f",
-    "memoramas.js": "24369a4322a20b3f3aee",
+    "memoramas-ui.js": "e5c2c2f00fa7114abc87",
+    "memoramas.css": "a61c8d4cc726854c2f23",
+    "memoramas.js": "c79986ae8ada864bd77d",
     "menus-responsive.css": "2ab671dad703cb0c37df",
-    "mesas-aula.js": "78c42c179b8c6857847b",
+    "mesas-aula.js": "c50ff3f80698e0c8d359",
     "mesas-red.js": "e9b1ee6f67a76e4806c1",
     "misiones-responsive.css": "c435b062fcbb4531ce3e",
     "missions-engine.js": "618f92baf13f456f2b41",
@@ -125,5 +127,6 @@
     "weather.css": "c21fefc971b4f26d521c",
     "weather.js": "8ee9d751efadbb3a3696"
   },
-  "mesas": 1
+  "mesas": 1,
+  "memorama": 2
 }

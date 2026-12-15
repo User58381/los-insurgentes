@@ -37,42 +37,111 @@
     // Some mobile voices never send their final event.
     if(active)readingTimer=setTimeout(()=>reading(false),18000);
   }
-  const stop=()=>{
-    if(!utterance)return;
-    utterance=null;
+  // Una descarga bajo demanda. Los cortes se hacen en las pausas entre palabras.
+  // 0 es la bienvenida, 1–16 las ilustraciones, 17–24 las reacciones.
+  const cuts=[
+    [0,3.28],[3.68,4.95],[5.35,6.36],[6.79,7.61],[8.01,9.17],
+    [9.56,10.40],[10.74,12.00],[12.40,13.20],[13.59,14.55],
+    [14.94,15.85],[16.22,17.19],[17.57,18.37],[18.78,19.56],
+    [19.96,20.62],[21.00,21.90],[22.26,23.24],[23.58,24.44],
+    [24.74,26.07],[26.16,27.55],[27.80,28.88],[29.16,30.37],
+    [30.63,31.56],[31.66,32.88],[33.06,34.34],[34.56,38.00]
+  ];
+  const praise=['¡Muy bien!','¡Son iguales!','¡Otra pareja!','¡Lo tienes!'];
+  const cheer=['¡Casi!','¡Sigue buscando!','¡Intenta otra vez!'];
+  const won='¡Encontraste las seis parejas! ¡Misión cumplida!';
+  const asset=path=>window.SchoolAssets?.url(path)||path;
+  const context=()=>options?.voiceContext?.();
+  const canSpeak=()=>supported||!!context()?.decodeAudioData;
+  let retryRecording=false, voiceBuffer, voiceJob, lastClips=[];
+  function recorded(ctx){
+    if(!voiceBuffer){
+      const config=typeof AbortSignal!=='undefined'&&AbortSignal.timeout?{signal:AbortSignal.timeout(6000)}:{};
+      voiceBuffer=fetch(asset('assets/audio/voz-memorama.mp3'),config)
+        .then(r=>{if(!r.ok)throw Error('Voz sin conexión');return r.arrayBuffer();})
+        .then(bytes=>ctx.decodeAudioData(bytes))
+        .catch(()=>{retryRecording=true;return null;});
+    }
+    return voiceBuffer;
+  }
+  function silence(job){
+    for(const node of job.nodes){
+      node.onended=null;
+      try{node.stop();node.disconnect?.();}catch{}
+    }
+    job.nodes.length=0;
+  }
+  function finish(job){
+    if(job!==voiceJob)return;
+    voiceJob=null;utterance=null;
     reading(false);
-    synth?.cancel();
-  };
-  function speak(text){
-    lastText=text;
-    stop();
-    if(!voiceOn||!supported||document.hidden)return;
+  }
+  function stop(){
+    const job=voiceJob;
+    if(!job)return;
+    const talking=!!utterance;
+    finish(job);silence(job);
+    if(talking)synth.cancel();
+  }
+  function failed(job){
+    if(job!==voiceJob)return;
+    finish(job);voiceFailed=true;voiceOn=false;updateVoice();
+  }
+  function fallback(job){
+    if(voiceJob!==job)return;
+    if(!supported)return failed(job);
     try{
-      const u=new SpeechSynthesisUtterance(text);
+      const u=new SpeechSynthesisUtterance(job.text);
       const voices=synth.getVoices().filter(v=>/^es(?:[-_]|$)/i.test(v.lang));
-      const mexican=v=>/^es[-_]mx$/i.test(v.lang);
-      const best=voices.find(v=>mexican(v)&&v.localService)||voices.find(mexican)||voices.find(v=>v.localService)||voices[0];
+      const rank=v=>(/^es[-_]mx$/i.test(v.lang)?8:0)+(/Dalia|Sabina|Paulina|Mónica|Francisca|Elvira|Luciana|Helena/i.test(v.name)?4:0)+(v.localService?1:0);
+      const best=voices.sort((a,b)=>rank(b)-rank(a))[0];
       u.lang=best?.lang||'es-MX';
       if(best)u.voice=best;
-      u.rate=.96;
-      u.onend=()=>{if(utterance===u){utterance=null;reading(false);}};
-      u.onerror=e=>{
-        if(utterance!==u)return;
-        u.onend();
-        if(!['canceled','interrupted'].includes(e.error)){voiceFailed=true;voiceOn=false;updateVoice();}
-      };
-      utterance=u;
-      reading(true);
-      synth.speak(u);
-    }catch{utterance=null;reading(false);voiceFailed=true;voiceOn=false;updateVoice();}
+      u.rate=.90;u.pitch=1.10;
+      u.onend=()=>finish(job);
+      u.onerror=e=>['canceled','interrupted'].includes(e.error)?finish(job):failed(job);
+      utterance=u;synth.speak(u);
+    }catch{failed(job);}
+  }
+  async function playVoice(ctx,job,clips,delay){
+    try{
+      if(ctx.state==='suspended')await ctx.resume();
+      const buffer=await recorded(ctx);
+      if(job!==voiceJob)return;
+      if(!buffer||ctx.state!=='running')return fallback(job);
+      let when=ctx.currentTime+delay;
+      for(const [i,clip] of clips.entries()){
+        const [start,endAt]=cuts[clip];
+        const node=ctx.createBufferSource();
+        node.buffer=buffer;node.connect(ctx.destination);job.nodes.push(node);
+        node.onended=()=>{
+          node.disconnect?.();
+          if(i===clips.length-1)finish(job);
+        };
+        node.start(when,start,endAt-start);
+        when+=endAt-start+.035;
+      }
+    }catch{
+      if(voiceJob===job){silence(job);fallback(job);}
+    }
+  }
+  function speak(text,clips=lastClips,delay=0){
+    lastText=text;lastClips=clips;
+    stop();
+    if(!voiceOn||document.hidden)return;
+    const job=voiceJob={nodes:[],text};
+    reading(true);
+    const ctx=context();
+    if(ctx?.decodeAudioData&&clips.length)void playVoice(ctx,job,clips,delay);
+    else fallback(job);
   }
   function updateVoice(){
     voice.setAttribute('aria-pressed',String(voiceOn));
     voice.setAttribute('aria-label',voiceOn?'Silenciar voz':'Activar voz en español');
-    voice.disabled=!supported;
-    repeat.disabled=!supported;
+    voice.disabled=!canSpeak();
+    repeat.disabled=!canSpeak();
     voice.querySelector('b').textContent=voiceOn?'Voz':'Sin voz';
-    if(!supported||voiceFailed)status.textContent='Voz no disponible. Lee el texto de las tarjetas.';
+    if(!canSpeak()||voiceFailed)status.textContent='Voz no disponible. Lee el texto de las tarjetas.';
   }
   function showCard(button,item,n){
     const open=item.matched||current.first===n||current.second===n;
@@ -112,7 +181,8 @@
     if(!current)return;
     const s=current, target=s.cards[n];
     if(target.matched||s.first===n){
-      speak(target.speech);
+      if(target.matched)status.textContent=target.note;
+      speak(target.speech,[target.icon+1]);
       return;
     }
     const event=Deck.flip(s,n);
@@ -121,21 +191,27 @@
     const message=event.item.speech;
     if(event.type==='first'){
       status.textContent=message;
-      speak(message);
+      speak(message,[event.item.icon+1]);
       return;
     }
     const found=event.type!=='miss';
-    const both=[s.cards[s.first],s.cards[s.second]].sort((a,b)=>a.side-b.side);
-    const combo=both.map(c=>c.label.replace('\n',' · ')).join('  →  ');
-    status.textContent=found?'¡Muy bien! '+combo:'No forman pareja. '+message;
-    speak(message+(s.done?' ¡Misión cumplida!':found?' ¡Muy bien!':''));
-    options.sound(s.done?'victory':found?'correct':'try');
-    if(found)options.onPair(s.found-1,s.turns);
+    options.sound(s.done?'victory':found?'start':'try');
+    if(found){
+      const i=(s.found-1)%praise.length;
+      status.textContent=praise[i]+' '+target.note;
+      if(s.done)speak(won,[24],.23);
+      else speak(praise[i],[17+i],.18);
+      options.onPair(s.found-1,s.turns);
+    }else{
+      const i=(s.turns-s.found-1)%cheer.length;
+      status.textContent='No forman pareja. '+cheer[i];
+      speak(message+'. '+cheer[i],[target.icon+1,21+i],.12);
+    }
     if(s.done){
       // Fewer turns produce a higher best. Awards are separate from the record.
       options.onWin(Math.max(1,106-s.turns));
-      tip.textContent='¡Misión cumplida!';
-      status.textContent='6 parejas en '+s.turns+' intentos. '+(s.turns===6?'¡Ronda perfecta!':'¡Lo lograste!');
+      tip.textContent=s.turns===6?'¡Ronda perfecta!':'¡Misión cumplida!';
+      status.textContent=target.note;
       end.hidden=false;
       $('again').hidden=!!window.SchoolPartidas?.inTeam();
       dialog.classList.add('finished');
@@ -157,7 +233,6 @@
     $('title').textContent=s.info.name;
     $('host').textContent=options.host+'  ·  '+(s.group==='6B'?'6.º B':'3.º A');
     dialog.dataset.host=s.info.host;
-    dialog.dataset.math=options.group==="6B"||options.id==="memoemilio"?"yes":"no";
     dialog.classList.remove('finished');
     end.hidden=true;input=0;next=0;
     tip.textContent=s.info.instruction;
@@ -166,7 +241,7 @@
     for(let i=0;i<s.cards.length;i++){
       const btn=document.createElement('button');
       btn.type='button';
-      btn.className='memo-card '+(s.cards[i].side?'answer':'clue');
+      btn.className='memo-card';
       btn.addEventListener('click',()=>flip(i));
       grid.append(btn);
     }
@@ -176,13 +251,14 @@
     ctx.clearRect(0,0,144,144);
     options.drawHost(ctx);
     grid.firstChild.focus({preventScroll:true});
-    speak(s.info.instruction);
+    speak(s.info.instruction,[0]);
   }
   function open(o){
     if(dialog.open)return;
     options=o;
+    if(voiceFailed||retryRecording){voiceBuffer=null;retryRecording=false;}
     voiceFailed=false;
-    voiceOn=supported&&o.speaking!==false;
+    voiceOn=canSpeak()&&o.speaking!==false;
     musicOn=o.speaking!==false;
     if(o.track&&window.Audio){
       previewTrack=new Audio(o.track);
@@ -190,7 +266,8 @@
     }
     music.hidden=!musicOn||!(previewTrack||o.onMusicChange);
     updateMusic();
-    dialog.style.setProperty('--memo-sheet','url("'+(window.SchoolAssets?.url('assets/memopatio.webp')||'assets/memopatio.webp')+'")');
+    const artwork=asset('assets/memo-parejas.webp');
+    dialog.style.setProperty('--memo-sheet','url("'+artwork+'")');
     start();
   }
   function close(){
@@ -201,7 +278,7 @@
       previewTrack.pause();previewTrack.removeAttribute('src');previewTrack.load();previewTrack=null;
     }
     const callback=options.onClose;
-    grid.replaceChildren();lastText='';current=options=null;
+    grid.replaceChildren();lastText='';lastClips=[];current=options=null;
     callback(report);
   }
   voice.addEventListener('click',()=>{

@@ -26,6 +26,7 @@
   };
   const showMemory=memory.open;
   memory.open=options=>showMemory({...options,
+    voiceContext:()=>music?.context,
     onWin(score){
       options.onWin(score);
       if(rooms.inTeam()!==options.id)return;
