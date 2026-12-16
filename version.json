@@ -1,5 +1,5 @@
 {
-  "version": "v26-7b4f7cbfc16a71b6",
+  "version": "v26-aa3157dfd98831fb",
   "assets": {
     "adventure-save.js": "15479788d8374b36f029",
     "ajedrez.css": "767cfb6f91e6570b8f83",
@@ -111,7 +111,7 @@
     "missions-engine.js": "618f92baf13f456f2b41",
     "missions-ui.js": "414af0860a2903bad7da",
     "mundo-online.js": "547b4560742988b590e7",
-    "navidad-actor.js": "d151b4e4311a07bc8fa7",
+    "navidad-actor.js": "6f2164d42ca007f1d032",
     "navidad-cine.js": "335ddad0a00452bdb794",
     "navidad-clips.js": "fbd83994c288ee4091cf",
     "navidad-retos.js": "61f767371393f070fca6",

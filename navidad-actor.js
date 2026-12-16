@@ -62,20 +62,156 @@
   const q=sin(p*5)*19;
   c.fillStyle='#fffef1';path(c,[[0,13],[q,6],[q,-18],[0,-10]]);c.fill();c.restore();
  }
- // Same native atlas cuts as characters.js. Arms pivot at the sleeve. Feet
- // pass under the pelvis separately, the rear foot lifts on its return stroke.
+ // Un apoyo de la banda sonora por marca, en fracciones del plano de la fuente.
+ const beats=[-.026,.026,.08,.132,.183,.235,.292,.349];
+ function approach(u){
+  let i=0;
+  while(i<beats.length-2&&u>=beats[i+1])i++;
+  const p=sat((u-beats[i])/(beats[i+1]-beats[i])),n=i-1;
+  // El último paso frena sin deslizar los pies ya apoyados.
+  const x=n===5?325.5+50.5*p*(1.45+p*(.1-.55*p)):-76+73*(n+.5+p);
+  const step=1-between(u,.292,.349);
+  return {x,n,p,step,phase:Math.PI*(n+p-.5)};
+ }
+ // En el atlas de perfil el zapato cercano tapa el talón del otro.
+ // Inicio de pierna, tobillo, centros de apoyo cercano y lejano, y puntos
+ // (fila, columna) de la costura. Todas las medidas son píxeles del atlas.
+ const rightKeys=[
+  [163,193,45,74, [[163,69],[177,62],[185,61],[193,61],[197,64],[202,69],[210,69],[214,65]]],
+  [181,196,73,94, [[181,86],[195,86],[199,87],[203,91],[210,94],[218,94]]],
+  [163,193,45,73, [[163,68],[177,62],[188,60],[193,61],[197,64],[202,69],[210,68],[214,65]]],
+  [169,185,73,94, [[169,86],[184,85],[187,86],[191,89],[195,92],[201,93],[207,92]]],
+  [162,191,45,74, [[162,69],[178,62],[184,61],[192,61],[197,64],[201,70],[208,69],[213,66]]],
+  [159,184,64,94, [[159,89],[171,85],[181,82],[189,82],[194,85],[198,86],[206,84]]],
+  [162,191,43,72, [[162,63],[174,60],[183,57],[192,57],[196,62],[201,66],[208,65],[213,62]]],
+  [157,185,74,96, [[157,92],[168,89],[182,85],[187,86],[192,92],[197,95],[203,94],[207,93]]]
+ ];
+ const leftKeys=[
+  [163,193,65,35, [[163,44],[179,50],[193,51],[197,48],[203,43],[214,43]]],
+  [181,196,64,43, [[181,51],[196,51],[201,46],[207,42],[218,42]]],
+  [163,193,65,35, [[163,44],[179,50],[193,51],[197,48],[203,43],[214,43]]],
+  [171,188,65,42, [[171,51],[186,54],[191,50],[196,46],[209,44]]],
+  [164,193,66,34, [[164,45],[180,51],[194,54],[199,50],[204,45],[215,43]]],
+  [161,190,65,37, [[161,43],[174,49],[193,53],[198,50],[203,47],[210,47]]],
+  [162,191,67,38, [[162,46],[174,51],[189,54],[194,50],[201,45],[214,44]]],
+  [159,188,68,42, [[159,48],[174,53],[186,55],[191,52],[197,47],[209,46]]]
+ ];
+ function seamAt(points,y){
+  for(let i=1;i<points.length;i++){
+   const [a,x]=points[i-1],[b,z]=points[i];
+   if(y<=b)return round(blend(x,z,sat((y-a)/(b-a))));
+  }
+  return points[points.length-1][1];
+ }
+ // Solo se construyen las dos capas de una pose al caminar por primera vez.
+ // Al abrir el paso se descubre la parte oculta de un talón. Para completarla
+ // usamos el borde exterior del mismo uniforme, nunca el par de zapatos.
+ function cutLegs(z,canvas){
+  const {w,h,ax,body,side,dir,skirt,column,back}=z;
+  const plan=side?(dir===1?rightKeys:leftKeys)[column]:null;
+  const cut=plan?plan[0]:h-(skirt?(back?29:31):back?40:44);
+  const ankle=plan?plan[1]:h-(column<4?17:19);
+  const top=skirt?cut:cut-3,split=round(ax);
+  const parts=[canvas(w,h),canvas(w,h)];
+  const [far,near]=parts.map(p=>p.getContext('2d'));
+  for(const g of [far,near]){
+   g.imageSmoothingEnabled=false;
+   g.drawImage(body,0,top,w,h-top,0,top,w,h-top);
+  }
+  if(plan){
+   const travel=plan[3]-plan[2];
+   for(let y=top;y<h;y++){
+    const seam=seamAt(plan[4],y);
+    const x=dir>0?0:seam,ww=dir>0?seam:w-seam;
+    near.clearRect(dir>0?seam:0,y,w-ww,1);
+    far.clearRect(x,y,ww,1);
+    if(y<ankle-1||y>=h-2)continue;
+    const heel=plan[3]-dir*(skirt?13:17);
+    const l=dir>0?heel:seam,r=dir>0?seam:heel;
+    if(r>l)far.drawImage(body,l-travel,y+2,r-l,1,l,y,r-l,1);
+   }
+   far.globalCompositeOperation='source-atop';
+   far.fillStyle='#0e0c2938';far.fillRect(0,top,w,h-top);
+  }else{
+   far.clearRect(split,0,w-split,h);
+   near.clearRect(0,0,split,h);
+  }
+  // En la falda a cuadros hay tres filas de piel bajo el dobladillo
+  // que también deben moverse, sin repetir el borde de la tela.
+  const hem=side&&dir===1&&column===3?cut-3:cut;
+  return {cut:hem,ankle,top,parts,plan};
+ }
+ // El pie permanece fijo en coordenadas del patio durante todo su apoyo.
+ // Solo el pie libre avanza, flexiona la rodilla y vuelve a bajar.
+ function contact(m,index,anchor,ax,scale){
+  const {n,p,x}=m;
+  const plant=j=>j<5?-76+73*(j+1):376+(anchor-ax)*scale;
+  const support=(n&1)===index;
+  const sole=support?plant(n):blend(plant(n-1),plant(n+1),ease(p));
+  const swing=support?0:sin(Math.PI*p);
+  return {dx:(sole-x)/scale-(anchor-ax),rise:swing,bend:swing,roll:swing*cos(Math.PI*p)*.32};
+ }
+ function strideBack(u,index){
+  const center=between(u,.24,.66),p=index?between(u,.25,.4)*.5+between(u,.55,.655)*.5:between(u,.4,.55);
+  const swing=abs(sin(p*Math.PI*(index?2:1)));
+  return {dx:(center-p)*16,dy:(center-p)*49,rise:swing};
+ }
+ function drawLegs(k,z,m,scale,cycle,step,bob,canvas){
+  const {w,h,ax,side,dir,body,skirt}=z;
+  const {cut,ankle,top,parts,plan}=z.legs??=cutLegs(z,canvas);
+  for(let i=0;i<2;i++){
+   const img=parts[i],sign=i?1:-1;
+   let dx=0,dy=0,bend=0,angle=0;
+   const anchor=plan?plan[i?2:3]:ax+sign*15;
+   if(m.approach&&plan){
+    const motion=contact(m.approach,i,anchor,ax,scale);
+    dx=motion.dx;dy=(i===0?2:0)*step-motion.rise*(skirt?7:10);
+    bend=motion.bend*(skirt?3:7);angle=motion.roll;
+   }else if(m.retreat!=null){
+    const back=strideBack(m.retreat,i);
+    // La profundidad se acorta con la perspectiva. Deja espacio para
+    // la pantorrilla aun cuando el zapato sube detrás de la falda.
+    const depth=skirt?6:9;
+    dx=.75*back.dx/scale;
+    dy=depth*Math.tanh(back.dy/(12.5*scale))-back.rise*2;
+   }else{
+    dx=dir*sign*cycle*step*(side?21:2);
+    dy=-max(0,-sign*cos(m.phase||0))*step*(side?10:7);
+   }
+   dx=round(dx);dy=round(dy);
+   // La cadera queda bajo la ropa. Dos segmentos se unen en la rodilla.
+   // El zapato se traslada entero con el tobillo para no estirar la suela.
+   const inward=dx*(ax-anchor)>0;
+   const hipX=side?round(dx*(skirt?(inward?.43:.55):inward?.35:.1)):0;
+   const knee=round((top+ankle)*.5),kneeX=round(.5*(hipX+dx)+bend);
+   const kneeY=round((bob+dy)*.5-abs(bend)*.18);
+   function segment(a,b,x0,y0,x1,y1){
+    const len=b-a;
+    k.save();k.translate(x0,a+y0);
+    k.transform(1,0,(x1-x0)/len,max(.12,1+(y1-y0)/len),0,0);
+    k.drawImage(img,0,a,w,len+1,0,0,w,len+1);k.restore();
+   }
+   segment(top,knee,hipX,bob+min(0,cut-top),kneeX,kneeY);
+   segment(knee,ankle,kneeX,kneeY,dx,dy);
+   k.save();k.translate(anchor+dx,ankle+dy);k.rotate(angle);
+   k.drawImage(img,0,ankle-1,w,h-ankle+1,-anchor,-1,w,h-ankle+1);k.restore();
+  }
+  // Debajo de la costura no queda ningún píxel de los pies en reposo.
+  k.drawImage(body,0,0,w,cut,0,bob,w,cut);
+ }
  function rig(poses,girl,canvas=create){
   const buffer=canvas(280,300),k=buffer.getContext('2d',{willReadFrequently:true}),outline=canvas(280,300),o=outline.getContext('2d');
   const layers=poses.map(({fig,w,h,ax,ay,column},idx)=>{
    const f=canvas(w,h),g=f.getContext('2d');g.drawImage(fig,0,0);
    const side=idx===1||idx===2,back=idx===3,dir=idx===1?-1:1;
    const skirt=girl&&(column===1||column===3);
-   const hip=round(h*(skirt?.837:.735)),armCut=round(h*.475);
+   const armCut=round(h*.475);
    const arm=canvas(w,h),ac=arm.getContext('2d');
    const offset=idx===2?(girl?20:22):idx===1?(girl?19:21):0;
    const shoulder=round(ax-offset*dir),armpit=round(h*.574);
    if(side){
-    const line=[[-9,armCut+3],[11,armCut+4],[16,armpit-1],[12,armpit+18],[10,armpit+39],[-14,armpit+40],[-15,armpit+15],[-13,armpit-1]].map(([x,y])=>[shoulder+x*dir,y]);
+    const cuff=skirt&&dir===1?(column===3?154:166)-armpit:40;
+    const line=[[-9,armCut+3],[11,armCut+4],[16,armpit-1],[12,armpit+18],[10,armpit+cuff-1],[-14,armpit+cuff],[-15,armpit+15],[-13,armpit-1]].map(([x,y])=>[shoulder+x*dir,y]);
     ac.save();path(ac,line);ac.clip();ac.drawImage(fig,0,0);ac.restore();
     // Stitch a short section of the shirt and waistband behind the sleeve.
     g.save();g.globalCompositeOperation='destination-out';g.drawImage(arm,0,0);g.restore();
@@ -86,34 +222,32 @@
     g.fillStyle='#141327';path(g,[[sx-23,top],[sx-6,top],[sx-5,btm],[sx-backEdge-3,btm],[sx-29,top+21]]);g.fill();
     g.drawImage(fig,dir>0?sx-4:sx-1,top,7,btm-top,sx-25,top,23,btm-top);
     g.drawImage(fig,dir>0?sx-4:sx-1,top+24,7,btm-top-24,sx-backEdge,top+24,backEdge-2,btm-top-24);
+    if(skirt&&dir===1){
+     // Al separar la mano, reconstruir la tela que tapa hasta el borde
+     // original de la falda. Así no se arrastra el dobladillo con el brazo.
+     const lo=armpit+cuff,hi=lo-32;
+     g.fillStyle='#141327';
+     path(g,[[sx-28,hi],[sx-5,hi],[sx-5,lo+1],[sx-43,lo+1]]);g.fill();
+     g.save();
+     path(g,[[sx-25,hi],[sx-5,hi],[sx-5,lo],[sx-40,lo]]);g.clip();
+     g.drawImage(fig,sx-6,hi,34,32,sx-40,hi,35,32);
+     g.restore();
+     g.drawImage(fig,0,lo,w,h-lo,0,lo,w,h-lo);
+    }
     g.restore();
    }
-   return {w,h,ax,ay,column,side,dir,hip,armCut,shoulder,armpit,arm,body:f,back,skirt};
+   return {w,h,ax,ay,column,side,dir,armCut,shoulder,armpit,arm,body:f,back,skirt};
   });
   function pose(c,t,x,y,height,idx,m={}){
-   const z=layers[idx],{w,h,ax,ay,side,dir,hip,shoulder,armpit,arm,body,skirt}=z;
+   const z=layers[idx],{w,h,ax,ay,side,dir,shoulder,armpit,arm,body}=z;
    const phase=m.phase||0,step=m.step||0,cycle=sin(phase),reach=m.reach||0;
-   const bob=round((1-abs(cos(phase)))*4.5*step+1.15*sin(t*3.9)+(m.nod||0)*4);
+   const bob=round((m.approach?cos(m.approach.p*tau)*2.4:abs(cycle)*3.2)*step+1.15*sin(t*3.9)*(1-step)+(m.nod||0)*4);
    const foot=round(y),s=height/h,hop=m.jump||0;
    const sx=round(140-ax),sy=round(258-ay);
    k.setTransform(1,0,0,1,0,0);k.clearRect(0,0,280,300);k.imageSmoothingEnabled=false;
    k.save();k.translate(sx,sy);
-   if(step>.015){
-    const split=round(ax),lo=round(ax-(skirt?23:37)),hi=round(ax+(skirt?23:37));
-    for(const sign of [-1,1]){
-     const bounds=dir===1?[[23,100],[54,112],[22,100],[53,114],[23,100],[42,121],[20,98],[54,119]]:[[14,87],[23,81],[14,87],[20,84],[11,88],[11,86],[14,90],[18,85]];
-     const [lx,rx]=bounds[z.column]||[lo,hi];
-     const start=side?lx:(sign===-1?lo:split),wide=side?rx-lx:(sign===-1?split-lo:hi-split);
-     const len=h-hip+3,forward=sign*cycle*step,lift=max(0,-sign*cos(phase))*step*(side?10:8),stride=forward*(side?15:2.5)*dir;
-     k.save();k.translate(start,hip-3+bob);
-     k.transform(1,0,stride/len,1-(lift+bob)/len,0,0);
-     if(side&&sign===-1)k.globalAlpha=.98;
-     const narrow=side?.36*step:0;
-     k.drawImage(body,start,hip-3,wide,len,wide*narrow*.5,0,wide*(1-narrow),len);k.restore();
-    }
-    k.save();k.beginPath();k.rect(0,bob,w,hip+1);if(!side){k.rect(0,hip+bob,lo,h-hip);k.rect(hi,hip+bob,w-hi,h-hip);}k.clip();
-    k.drawImage(body,0,bob);k.restore();
-   }else k.drawImage(body,0,bob);
+   if(step>.001||m.approach?.p<1)drawLegs(k,z,m,s,cycle,step,bob,canvas);
+   else k.drawImage(body,0,bob);
    if(side){
     k.save();k.translate(shoulder+reach*dir*14,armpit+bob);k.rotate(dir*(.32*cycle*step-1.67*reach));
     k.drawImage(arm,-shoulder,-armpit);k.restore();
@@ -219,8 +353,8 @@
   const [start,end]=timing[key],s=t-start,u=s/(end-start),six=Number(grade)===6;
   c.save();c.imageSmoothingEnabled=false;
   if(key==='fuente'){
-   const arrive=1-(1-sat(u/.395))**1.67,x=blend(-76,376,arrive);
-   const step=1-between(u,.293,.397),reach=between(u,.655,.745)*(1-between(u,.79,.86));
+   const gait=approach(u),{x,step,phase}=gait;
+   const reach=between(u,.655,.745)*(1-between(u,.79,.86));
    const turn=u>.884,success=between(u,.747,.797);
    const pop=sin(Math.PI*sat((u-.784)/.136));
    const pos=between(u,.19,.425),sx=blend(617,511,pos)+11*sin(3.4*s),sy=blend(247,194,pos)+10*cos(4.2*s)-30*success;
@@ -231,7 +365,7 @@
     spark(c,sx+rad*cos(z),sy+rad*.59*sin(z),(2.6+sin(j+t*5)*2)*a,success?'#fff08a':'#a3edff');
    }
    star(c,sx,sy,r*a*(1+.12*sin(t*5.1)+.36*sin(success*Math.PI)),.13*sin(3*t),success<.4);
-   pose(c,t,x,434,238,turn?0:2,{step,phase:arrive*32.3,glow:success,reach,jump:24*pop,smile:turn?1:0,tilt:step*.047-reach*.033});
+   pose(c,t,x,434,238,turn?0:2,{step,phase,approach:u<.349?gait:null,glow:success,reach,jump:24*pop,smile:turn?1:0,tilt:step*.024-reach*.033});
    const gone=1-between(u,.763,.861);
    for(const [i,[ox,oy,label]] of [[633,150,'book'],[705,224,'tri'],[646,304,'A'],[548,334,'memo'],[457-24*reach,332,'6']].entries()){
     const show=between(u,.342+.042*i,.446+.042*i)*gone;
@@ -290,9 +424,9 @@
    }
    c.restore();
   }else if(key==='ayuda'){
-   const walk=between(u,.25,.655),step=sin(walk*Math.PI);
+   const walk=between(u,.24,.66),step=sin(walk*Math.PI);
    const x=549-16*walk,y=468-49*walk;
-   pose(c,t,x,y,179-13*walk,3,{phase:walk*10.83,step,glow:.32});
+   pose(c,t,x,y,179-13*walk,3,{phase:walk*10.83,retreat:u,step,glow:.32});
    for(let j=0;j<8;j++){
     const v=(t*1.41+.137*j)%1;spark(c,x+47*cos(j*4.2),y-117*v,3.2*sin(v*Math.PI)*walk);
    }
@@ -300,5 +434,5 @@
   }
   c.restore();return true;
  }
- return {fromGame,rig,draw,star,light,spark,book,burst,icon,formula,disk,between,sat,ease,blend,timing};
+ return {fromGame,rig,draw,approach,contact,strideBack,star,light,spark,book,burst,icon,formula,disk,between,sat,ease,blend,timing};
 });
