@@ -41,6 +41,7 @@ test('cada docente entra y recupera su propio perfil aunque no haya conexión co
     const resumed = await send({action:'resume', token:session.token});
     for (const actor of [session, resumed]) {
       assert.equal(actor.playerId, session.playerId);
+      assert.equal(actor.staffGold, 1);
       assert.equal(actor.role, 'teacher');
       assert.equal(actor.group, group);
       assert.equal(actor.characterId, characterId);
@@ -69,7 +70,8 @@ test('la presencia identifica al maestro sin exponer sus credenciales ni admitir
   assert.equal(peer.onlineCount, 2);
   assert.equal(peer.players[0].role, 'teacher');
   assert.equal(peer.players[0].characterId, 'angel');
-  assert.equal(peer.players[0].gold,undefined);
+  assert.equal(peer.players[0].gold,true);
+  assert.equal((await send({...move,token:teacher.token})).players[0].gold,undefined);
   assert.equal(peer.online.find(p=>p.playerId === student.playerId).role, undefined);
   for (const secret of [teacher.token, teacher.profileKey, dummy('A'), fake.teacher_revision])
     assert(!JSON.stringify(peer).includes(secret));

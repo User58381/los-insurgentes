@@ -133,6 +133,11 @@ function characterKey(group, id) {
   if (group==='6B') return /^s6b-\d{2}$/.test(id)?id:null;
   return /^[a-z0-9_-]{1,50}$/i.test(id) && !id.startsWith('s6b-') ? id : null;
 }
+// El pase de apoyo de Alex se emitió originalmente sin referencia gráfica.
+// Solo se normaliza la identidad que confirmó el servidor.
+function sessionCharacter(active) {
+  return active.group_id==='P' && active.character_id==null ? 'alex' : active.character_id;
+}
 // Only successful joins and resumes receive these labels. Keep the two original
 // fields first for old clients. Never forward the membership reference or ID.
 function classmates(env) {
@@ -331,7 +336,7 @@ function onlineList(rows) {
 function sessionResponse(env, identity, peers, groupsScore, personal, guestPoints = 0) {
   const guest = identity.group === 'G';
   return {
-    ...identity, scoring:2, league:1, goldOutfit:1, goldRegistry:1, transport:'ws', classmates:guest ? [] : classmates(env),
+    ...identity, scoring:2, league:1, goldOutfit:1, goldRegistry:1, staffGold:1, transport:'ws', classmates:guest ? [] : classmates(env),
     personalPoints: guest ? guestPoints : personal.results[0].points, cloud:guest ? null : cloudFrom(personal.results[0]),
     ...onlineList(visiblePeers(peers.results, guest)),
     ...scoreboard(groupsScore.results)
@@ -399,7 +404,7 @@ async function join(request, env, input) {
   const role = teacher ? {role:'teacher'} : group==='P' ? {role:'staff'} : {};
   const reviewed = !teacher && group!=='P' && (profile(env, group, member) ||
     setting(env.ROSTER_JSON, []).find(item => item.classId === group)?.rows?.find(row=>cleanId(row?.id)===id));
-  const characterId = teacher?.characterId || characterKey(group,reviewed?.characterId);
+  const characterId = group==='P' ? 'alex' : teacher?.characterId || characterKey(group,reviewed?.characterId);
   const avatar = reviewed?.avatar==='girl'?'girl':'boy';
   const displayName = teacher?.displayName || verifiedName(reviewed) || match.displayName || (group === '3A' ? 'Jugador de 3.º A' : 'Jugador de 6.º B');
   const token = randomHex(32), playerId = randomHex(12), expiresAt = now + AGES.session;
@@ -474,11 +479,12 @@ async function resume(env, token) {
   ]);
   const active = update.results[0];
   const role = checkRole(env, active) ? {role:'teacher'} : active.group_id === 'G' ? {role:'guest'} : active.group_id==='P' ? {role:'staff'} : {};
+  const characterId = sessionCharacter(active);
   const profileKey = await keyed(env, 'profile:' + active.member_hash);
   remember(env, {...role, playerId:active.player_id, alias:active.alias, displayName:active.display_name,
-    group:active.group_id, joinedAt:active.joined_at, avatar:active.base_avatar, characterId:active.character_id}, active.member_hash, active.expires_at, now);
+    group:active.group_id, joinedAt:active.joined_at, avatar:active.base_avatar, characterId}, active.member_hash, active.expires_at, now);
   return sessionResponse(env,{
-    ...role, characterId:active.character_id, avatar:active.base_avatar,
+    ...role, characterId, avatar:active.base_avatar,
     token, profileKey, playerId: active.player_id, alias: active.alias,
     displayName: active.display_name, group: active.group_id, expiresAt: active.expires_at
   }, live(env, now), groupsScore, personal, active.guest_points);
@@ -627,11 +633,16 @@ async function sync(env, input, ctx) {
   const old = presence(env).get(active.member_hash)?.player;
   const last = old?.playerId===playerId ? old.greetedAt : 0;
   const guest = active.group_id === 'G';
+  const characterId = sessionCharacter(active);
+  // La cortesía solo depende de la sesión verificada. Los clientes anteriores
+  // omiten el campo, y los nuevos pueden enviar false para usar el uniforme.
+  const courtesy = teacher ? TEACHERS[active.group_id].characterId===characterId
+    : active.group_id==='P' && characterId==='alex';
+  const gold = courtesy ? input.gold!==false
+    : !teacher && GROUPS.includes(active.group_id) && input.gold===true;
   remember(env,{...(teacher ? {role:'teacher'} : guest ? {role:'guest'} : active.group_id==='P' ? {role:'staff'} : {}), playerId, alias:active.alias, displayName:active.display_name, group:active.group_id,
-    joinedAt:active.joined_at, room, x, y, dir, avatar:active.base_avatar, characterId:active.character_id,
-    // Only a cosmetic choice, like a greeting. Absence resets it on legacy
-    // clients. Never use this bit to grant progress, points or permissions.
-    gold:!teacher&&GROUPS.includes(active.group_id)&&input.gold===true?true:undefined,
+    joinedAt:active.joined_at, room, x, y, dir, avatar:active.base_avatar, characterId,
+    gold:gold || undefined,
     greetedAt:greeting==='hola' && last<=now-AGES.greeting ? now : last}, active.member_hash,active.expires_at,now);
   // A practice kick can move the shared ball, but carries no scorer.
   const scorer = teacher || active.group_id==='P' ? {memberHash:null,group:null,playerId:null} :
@@ -743,7 +754,7 @@ export default {
       if (report && (url.search || url.hash || request.headers.has('Upgrade'))) fail('invalid_request');
       if (!report && !['/', '/api/sala'].includes(path)) fail('not_found');
       if (request.method === 'OPTIONS') return response(request, null, 204);
-      if (request.method === 'GET' && path === '/') return response(request, { ok: true, servicio: 'Sala Los Insurgentes', scoring:2, league:1, goldOutfit:1, goldRegistry:1 }, 200);
+      if (request.method === 'GET' && path === '/') return response(request, { ok: true, servicio: 'Sala Los Insurgentes', scoring:2, league:1, goldOutfit:1, goldRegistry:1, staffGold:1 }, 200);
       if (request.method !== 'POST') fail('invalid_request');
       if (Number(request.headers.get('Content-Length')) > 2048) fail('invalid_request');
       const text = await request.text();

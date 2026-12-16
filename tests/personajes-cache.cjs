@@ -56,6 +56,22 @@ test('caminar reutiliza el mismo recorte para cuerpo y pies incluso con otros ti
   assert.equal(draw(actor,'right')[0][0],images[actor.assetKey]);
   assert.equal(jobs.length,1);
 });
+test('Emilio conserva la altura y el apoyo de los pies en las cuatro vistas con ropa normal y oro',()=>{
+  const {C,draw}=scene(),actor=C.find(G,'emilio');
+  for(const [row,dir] of ['down','left','right','up'].entries()){
+    const [,,w,h,ax,ay]=actor.frames[row];
+    const hair=[9,3,2,4][row];
+    for(const gold of [false,true])for(const walking of [false,true]){
+      const parts=draw(actor,dir,{gold,walking,time:.11});
+      assert.equal(parts.length,walking?3:1);
+      const [,,,,,x,y,dw,dh]=parts.at(-1);
+      assert.ok(Math.abs(dw/w-dh/h)<1e-6);
+      assert.ok(Math.abs(x+ax*dw/w-123)<1e-6);
+      assert.ok(Math.abs(y+ay*dh/h-456)<1e-6);
+      assert.ok(Math.abs((ay-hair)*dh/h-51)<.05);
+    }
+  }
+});
 test('el atlas sigue funcionando si no se puede crear el recorte',async()=>{
   const {C,images,draw,jobs}=scene({async createImageBitmap(){throw new Error('fallo');}});
   const actor=C.find(G,'angel');

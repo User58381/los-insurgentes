@@ -54,9 +54,16 @@
     state.player.group=student.groupLabel;
     state.player.groupCode=student.group;
   }
+  // Distancia en el atlas desde el cabello hasta la suela, sin márgenes
+  // transparentes. Mantener la escala de la vista frontal cuando Emilio gira.
+  const EMILIO_HEIGHT=[311,290,279,203];
   function frame(game,actor,day,facing='down',options={}){
     const row={down:0,left:1,right:2,up:3}[facing]??0;
-    if(actor.kind==='staff'&&actor.frames&&actor.assetKey)return {key:actor.assetKey,rect:actor.frames[row],baseHeight:actor.frames[row][3]};
+    if(actor.kind==='staff'&&actor.frames&&actor.assetKey){
+      const rect=actor.frames[row];
+      const baseHeight=actor.id==='emilio'?actor.frames[0][3]*EMILIO_HEIGHT[row]/EMILIO_HEIGHT[0]:rect[3];
+      return {key:actor.assetKey,rect,baseHeight};
+    }
     const weather=typeof globalThis!=='undefined'?globalThis.SchoolWeather:null;
     const winter=!options.ignoreWeather&&weather?.isWinter?.();
     const normal=game.studentUniformColumn(actor,day);
@@ -160,8 +167,9 @@
       cache.set(key,c);return c;
     }catch(_){cache.set(key,null);return null;}
   }
-  // Un recorte dorado por uniforme y dirección, compartido entre todos los
-  // jugadores. Las piernas usan el mismo ciclo que el uniforme original.
+  // Un recorte dorado por atlas y pose. El equipo conserva la misma
+  // silueta, altura y articulaciones que en sus sprites originales.
+  const GOLD_STAFF=new Set(['alex','angel','emilio']);
   const GOLD_CACHE=new WeakMap();
   const ingot=[[0,26,10,24],[14,64,26,10],[31,140,64,6],[56,214,127,9],
     [80,241,170,22],[110,255,202,44],[160,255,224,80],[210,255,241,149],[255,255,255,234]];
@@ -199,7 +207,7 @@
   function draw(ctx,game,images,actor,day,x,y,height,facing='down',motion=null){
     const spec=frame(game,actor,day,facing,motion||{}),atlas=images[spec.key];if(!atlas)return;
     let crop=spec.winter?winterSprite(atlas,spec,actor,facing):pose(atlas,spec.rect);
-    if(motion?.gold&&spec.key==='students')crop=goldPose(atlas,spec,crop);
+    if(motion?.gold&&(spec.key==='students'||(actor.kind==='staff'&&GOLD_STAFF.has(actor.id))))crop=goldPose(atlas,spec,crop);
     const image=crop||atlas,sx=crop?0:spec.rect[0],sy=crop?0:spec.rect[1];
     const [,,sw,sh,ax,ay]=spec.rect,scale=height/spec.baseHeight,dx=x-ax*scale,dy=y-ay*scale;
     ctx.imageSmoothingEnabled=false;

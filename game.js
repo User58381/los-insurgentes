@@ -546,7 +546,7 @@
     if(offerTeam('theater',openTheater))return;
     clearInput();state.phase='theater';enableWorldControls(false);
     window.TheaterRehearsal.open({recordStore:progressStore,player:state.player,group:studentProfile?.groupLabel||classroomLabel(),students:G.STUDENTS,teachers:G.TEACHERS,images,enabled:soundOn,
-      drawStudent:(context,student,row,x,y,height)=>C.draw(context,G,images,student,state.schoolDay,x,y,height,['down','left','right','up'][row]),
+      drawStudent:(context,student,row,x,y,height)=>C.draw(context,G,images,student,state.schoolDay,x,y,height,['down','left','right','up'][row],{gold:avatarGold(student)}),
       studentFrame:(student,row)=>G.STUDENT_FRAMES[row][G.studentUniformColumn(student,state.schoolDay)],sound:playTone,onSoundChange:setSound,
       onClose(report){music.stopVoices();state.phase='play';clearInput();enableWorldControls(true);resumeWorldMusic();syncUI();canvas.focus({preventScroll:true});
         finishTeam('theater');
@@ -667,7 +667,7 @@
     topCtx.drawImage(images.tops,sx,sy,sw,sh,x-ax*factor,y-ay*factor-lift,sw*factor,sh*factor);
   }
   function drawTrompoActors() {
-    C.draw(topCtx,G,images,state.player,state.schoolDay,184,246,64,'right');
+    C.draw(topCtx,G,images,state.player,state.schoolDay,184,246,64,'right',{gold:avatarGold(state.player)});
     const oliver=state.classmates.find(actor=>actor.id==='oliver');
     C.draw(topCtx,G,images,oliver,state.schoolDay,538,246,54,'left');
     topCtx.font='bold 18px Trebuchet MS';topCtx.textAlign='center';topCtx.textBaseline='middle';
@@ -852,8 +852,11 @@
     ctx.fillStyle='#fff4d4';ctx.font='bold 12px Trebuchet MS';ctx.textAlign='center';
     ctx.shadowColor='#092b27';ctx.shadowBlur=3;ctx.fillText(label,0,28);ctx.restore();
   }
+  function avatarGold(actor) {
+    return actor===state.player ? window.SchoolSala?.wearingGold?.()===true : actor.gold===true;
+  }
   function drawStudentSprite(context,student,unitHeight) {
-    const gold=student.kind!=='staff'&&(student.gold===true||student===state.player&&window.SchoolNavidad?.wearing());
+    const gold=avatarGold(student);
     C.draw(context,G,images,student,state.schoolDay,student.x,student.y,unitHeight,student.facing,
       {walking:student.walking,time:student.time,reducedMotion:media.matches,gold});
     if(gold){
@@ -871,8 +874,7 @@
   function drawPlayer() {
     const p=state.player;
     ctx.save();ctx.fillStyle='#142f2945';ctx.beginPath();ctx.ellipse(p.x,p.y-1,12,4.2,0,0,Math.PI*2);ctx.fill();
-    if(p.kind==='staff')C.draw(ctx,G,images,p,state.schoolDay,p.x,p.y,53,p.facing,{walking:p.walking,time:p.time,reducedMotion:media.matches});
-    else drawStudentSprite(ctx,p,45);
+    drawStudentSprite(ctx,p,p.kind==='staff'?53:45);
     ctx.restore();
   }
   function placeInvitation(id,actor,offset) {

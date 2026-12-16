@@ -89,6 +89,14 @@
 #sala-dialog li b { overflow-wrap: anywhere; }
 #sala-dialog li small { flex: 0 0 auto; }
 #sala-dialog [data-sala="leave"] { width: 100%; }
+#sala-dialog [data-sala="staffGold"] {
+  width: 100%; min-height: 42px; margin-top: 8px; padding: 7px 8px;
+  color: #4a2608; border-color: #784214;
+  background: linear-gradient(#fff5b6 0 12%,#ffe472 12% 54%,#ffcb44 54% 90%,#edaa34 90%);
+  font-size: 16px; font-weight: bold; text-shadow: 0 1px #fff0b1;
+}
+#sala-dialog [data-sala="staffGold"][hidden] { display: none; }
+#sala-dialog [data-sala="staffGold"]:focus-visible { outline: 3px solid #18687c; outline-offset: 2px; }
 #sala-sidebar { left: max(20px, var(--left)); }
 #sala-sidebar summary { min-height: 38px; display: list-item; padding-block: 10px; }
 #sala-sidebar [data-online-notice] { overflow-wrap: anywhere; }
@@ -112,6 +120,8 @@
   #sala-dialog [data-sala="connected"] h4 { grid-area: 1 / 2; }
   #sala-dialog [data-sala="connected"] ul { grid-area: 2 / 2 / 5; height: 42dvh; max-height: 170px; margin: 0; }
   #sala-dialog [data-sala="leave"] { grid-row: 4; min-height: 40px; }
+  #sala-dialog [data-sala="staffGold"] { margin-top: 0; }
+  #sala-dialog [data-sala="staffGold"]:not([hidden]) ~ [data-sala="leave"] { grid-row: auto; }
   #sala-dialog li { gap: 5px; }
 }
 @media (pointer: coarse) {

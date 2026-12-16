@@ -186,6 +186,14 @@
   function staffSprite(profile) {
     return teacherProfile(profile) || (profile?.role==='staff' && profile.group==='P' && profile.characterId==='alex');
   }
+  function wearingGold() {
+    return session?.role==='student' ? window.SchoolNavidad?.wearing?.()===true : session?.staffGold===true;
+  }
+  function showStaffOutfit() {
+    if (!ui?.staffGold) return;
+    ui.staffGold.hidden=typeof session?.staffGold!=='boolean';
+    if (!ui.staffGold.hidden) setText(ui.staffGold,session.staffGold?'★ Usar mi ropa normal':'★ Usar mi traje de oro');
+  }
   // In the shared cabinet the teacher role selects the correct sprite and
   // keeps teaching sessions out of the ranking. It never enables editing.
   function canEditSchool() { return !cabinet && isTeacher(); }
@@ -196,6 +204,7 @@
     const allowed=canEditSchool();
     if(tools)tools.hidden=!allowed;
     if(button)button.disabled=!allowed;
+    showStaffOutfit();
   }
   async function verifyEditor() {
     const owner=session;
@@ -702,6 +711,7 @@
         goldRegistry:data.goldRegistry===1,
         characterId:characterFor(data), live:data.transport==='ws', repeatScores:data.scoring===2, league:data.league===1,
         role:guest?'guest':teacher?'teacher':staff?'staff':'student'};
+      if (data.staffGold===1 && staffSprite(session)) session.staffGold=true;
       showEditorAccess();
       applyOnline(data.online, false);
       ui.id.value = '';
@@ -783,7 +793,7 @@
         from = positionAt(previous, time, period);
       }
       updated.set(p.playerId, {playerId: p.playerId, name: displayName(p), group: p.group, room: p.room,
-        gold:p.gold===true&&(p.group==='3A'||p.group==='6B')&&!staffSprite(p),
+        gold:p.gold===true&&(p.group==='3A'||p.group==='6B'||staffSprite(p)),
         x: p.x, y: p.y, dir: p.dir, avatar: typeof p.avatar === 'string' ? p.avatar : 'boy',
         fromX: from.x, fromY: from.y, start: time, moving: Math.hypot(p.x - from.x, p.y - from.y) > 2,
         greeting: p.greeting === 'hola' && Number.isFinite(p.greetedAt) ? p.greetedAt : 0});
@@ -801,8 +811,9 @@
       const worldRequest = window.SchoolWorld?.request?.() || {};
       const match = current.league ? window.SchoolPartidas?.request() : null;
       const sent = performance.now();
-      const gold=current.role==='student'&&window.SchoolNavidad?.wearing();
-      const data = await movement({action: 'sync', token: current.token, ...hooks.position(), ...(gold?{gold:true}:{}), ...worldRequest, ...(match?{match}:{}), ...(save?{save}:{}), ...(greeting ? {greeting: 'hola'} : {})});
+      // Para el equipo, la sala interpreta la ausencia de gold como el traje de cortesía.
+      const outfit=typeof current.staffGold==='boolean'?{gold:current.staffGold}:wearingGold()?{gold:true}:{};
+      const data = await movement({action: 'sync', token: current.token, ...hooks.position(), ...outfit, ...worldRequest, ...(match?{match}:{}), ...(save?{save}:{}), ...(greeting ? {greeting: 'hola'} : {})});
       if (session !== current) return;
       if(save)window.SchoolCloud.acknowledge(save,data.saved);
       if (!Array.isArray(data.players)) throw new Error();
@@ -891,7 +902,7 @@
       // Include the complete walking silhouette and ring. Offscreen players
       // still participate in interpolation, tile offsets and tag placement.
       if (view && (x + 32 < view.left || x - 32 > view.right ||
-                   y + 12 < view.viewportTop || y - 60 > view.bottom)) continue;
+                   y + 12 < view.viewportTop || y - 66 > view.bottom)) continue;
       const accent = colors[peer.group];
       context.lineWidth = 4;
       context.strokeStyle = '#183434';
@@ -902,7 +913,7 @@
       if (!self) {
         const person=online.get(peer.playerId);
         const staff=staffSprite(person) && window.SchoolGame?.TEACHERS?.find(t=>t.id===person.characterId);
-        if(staff)sprite(context, {...staff,kind:'staff',x,y,facing:peer.dir,time,walking},53);
+        if(staff)sprite(context, {...staff,kind:'staff',x,y,facing:peer.dir,time,walking,gold:peer.gold},53);
         else sprite(context, {kind: 'student', groupCode: peer.group, style: peer.avatar === 'girl' ? 'girl' : 'boy',
           x, y, facing: peer.dir, time, walking,gold:peer.gold}, 45);
       }
@@ -927,8 +938,8 @@
       let width = Math.min(natural, bounds ? view.right-view.left-8 : Infinity);
       // Keep the local name inside the viewport, even at the corners of the field.
       let center = bounds ? Math.max(view.left+width/2+4, Math.min(view.right-width/2-4, x)) : x;
-      const gold=self?window.SchoolNavidad?.wearing():peer.gold;
-      const above = y - (staffSprite(member)||gold ? 77 : 69);
+      const gold=self?wearingGold():peer.gold;
+      const above = y - 69 - (staffSprite(member)?8:0) - (gold?8:0);
       let labelTop = bounds && above < view.top+3 ? y+11 : above;
       const star=view?.holidayStar;
       if(star&&Math.abs(center-star.x)<width/2+star.r&&
@@ -993,6 +1004,7 @@
         <section data-sala="connected" hidden>
           <h3 data-sala="identity"></h3><p data-sala="location"></p>
           <button type="button" class="primary-button" data-sala="greet">👋 Saludar aquí</button>
+          <button type="button" class="uniform-button" data-sala="staffGold" hidden></button>
           <h4>Jugadores en línea</h4><ul data-sala="roster"></ul>
           <p data-sala="empty">Aún no hay compañeros en línea.</p>
           <button type="button" class="uniform-button" data-sala="leave">Salir de la sala</button>
@@ -1032,6 +1044,13 @@
     ui.form.addEventListener('submit', join);
     ui.close.addEventListener('click', () => dialog.close());
     ui.greet.addEventListener('click', greet);
+    ui.staffGold?.addEventListener('click',()=>{
+      if(typeof session?.staffGold!=='boolean')return;
+      session.staffGold=!session.staffGold;
+      showStaffOutfit();
+      schedule(0);
+      hooks.notify(session.staffGold?'¡Ya llevas tu traje de oro!':'Volviste a tu ropa normal.');
+    });
     window.SchoolPartidas?.init({
       menu: dialog, insertBefore: ui.greet, onModalChange: hooks.onModalChange,
       startGame: hooks.onTeamGame, endGame: hooks.onTeamEnd,
@@ -1045,10 +1064,11 @@
         if (!person) return {};
         const groupCode = person.group, label = person.label;
         const staff = staffSprite(person) && window.SchoolGame?.TEACHERS?.find(t=>t.id===person.characterId);
-        if (staff) return {...staff, kind:'staff', groupCode, label};
+        const gold=id===session?.playerId?wearingGold():peers.get(id)?.gold===true;
+        if (staff) return {...staff, kind:'staff', groupCode, label, gold};
         const style = (id===session?.playerId ? hooks.position().avatar : peers.get(id)?.avatar) ||
           (groupCode==='6B' ? classmates : window.SchoolGame?.STUDENTS)?.find(p=>p.id===person.characterId)?.style;
-        return {kind:'student', groupCode, label, style:style==='girl'?'girl':'boy'};
+        return {kind:'student', groupCode, label, gold, style:style==='girl'?'girl':'boy'};
       }
     });
     document.getElementById('cloud-save-now')?.addEventListener('click',()=>void flushCloud());
@@ -1135,7 +1155,7 @@
     return crypto.subtle.importKey('raw',Uint8Array.from(key.match(/../g),h=>parseInt(h,16)),'AES-GCM',false,['decrypt']);
   }
   window.SchoolSala = {
-    honorKey,registerGold,
+    honorKey,registerGold,wearingGold,
     league: () => session?.league===true,
     repeatScores: () => session?.repeatScores===true,
     ...(cabinet ? {enterCabinet,leaveCabinet} : {}),

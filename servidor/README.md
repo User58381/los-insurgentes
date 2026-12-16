@@ -8,7 +8,9 @@ Las hojas se consultan para comprobar la pertenencia al grupo. Se vuelve a consu
 
 ## Apariencia de la misión navideña
 
-La sala indica `goldOutfit: 1` en la portada de estado y en el inicio y la reanudación de sesión. El jugador que lleva el traje de oro añade `gold: true` a su actualización normal de presencia. Al volver al uniforme se omite el campo. El servidor admite el aspecto solo para estudiantes de los dos grupos y lo reenvía a los demás en la misma zona. El WebSocket compacto añade un séptimo valor opcional de 1 a la posición. Se conservan el avatar, los saludos, el intervalo de sincronización y la protección de los nombres frente a invitados.
+La sala indica `goldOutfit: 1` en la portada de estado y en el inicio y la reanudación de sesión. El estudiante que lleva el traje de oro añade `gold: true` a su actualización normal de presencia. Al volver al uniforme se omite el campo. La sala reenvía la elección a los demás en la misma zona. El WebSocket compacto añade un séptimo valor opcional de 1 a la posición. Se conservan el avatar, los saludos, el intervalo de sincronización y la protección de los nombres frente a invitados.
+
+La capacidad `staffGold: 1` habilita el oro de cortesía para las sesiones docentes verificadas de Ángel y Emilio y el pase de apoyo de Alex. Los tres entran con oro de forma predeterminada. El botón de Sala envía `gold: false` al elegir ropa normal y `gold: true` al volver al oro. Solo cambia la presencia de la sesión. Estos trajes quedan fuera del registro de premios de los alumnos.
 
 El aspecto es cosmético. No otorga puntos ni permisos. La elección la controla el cliente al reunir las doce estrellas y se guarda en su perfil local. La sala no recibe respuestas ni avances parciales.
 

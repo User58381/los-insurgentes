@@ -92,8 +92,70 @@ function goldSchool(t) {
   const login = studentId => play({action:'join',studentId,avatar:'girl'});
   const claim = (token,status=200) => play({action:'goldClaim',token,stars:4095},status);
   const report = (id=teacherId('A'),status=200) => send('/api/oro',gallery,{action:'goldReport',teacherId:id},status);
-  return {request,play,login,claim,report,wake,config,db:()=>room.env.DB};
+  return {request,play,login,claim,report,wake,config,db:()=>room.env.DB,room:()=>room};
 }
+
+// Simula un pase de apoyo ya validado sin usar la credencial del juego.
+async function staffSession({db,play}, characterId) {
+  const token='a'.repeat(64), now=Date.now();
+  db().prepare(`INSERT INTO sala_sessions
+    (member_hash, token_hash, player_id, alias, display_name, group_id, expires_at,
+     joined_at, seen_at, character_id, base_avatar) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .bind('staff-fixture',digestGold(token),'p-fixture','Apoyo','Alex','P',now+60000,now,now,characterId,'boy').run();
+  return play({action:'resume',token});
+}
+
+test('oro · la cortesía de ambos docentes y del pase de apoyo anterior es solo visual',async t=>{
+  const school=goldSchool(t);
+  const {login,play,claim,report}=school;
+  const staff=await staffSession(school,null);
+  assert.equal(staff.role,'staff');
+  assert.equal(staff.characterId,'alex');
+  assert.equal((await play({action:'editor',token:staff.token},403)).code,'teacher_only');
+  for (const actor of [staff,await login(teacherId('A')),await login(teacherId('B'))]) {
+    assert.equal(actor.staffGold,1);
+    await play({...move,token:actor.token});
+    await claim(actor.token,403);
+    const result=await play({action:'score',key:'trompo-win',eventId:crypto.randomUUID(),token:actor.token});
+    assert.equal(result.added,0);
+    assert.equal(result.personalPoints,0);
+    assert.deepEqual(result.totals,{'3A':0,'6B':0});
+  }
+  const guest=await login('INV-00000000');
+  const anonymous=await play({...move,token:guest.token,gold:true,role:'teacher',characterId:'angel'});
+  assert.equal(anonymous.players.length,3);
+  assert(anonymous.players.every(p=>p.gold && !p.role && p.characterId===null && p.displayName.startsWith('Jugador ')));
+  const watcher=await login('ID00000001');
+  const first=await play({...move,token:watcher.token});
+  assert.deepEqual(first.players.filter(p=>p.gold).map(p=>p.characterId).sort(),['alex','angel','emilio']);
+  assert.equal(first.players.find(p=>p.role==='guest').gold,undefined);
+  assert.deepEqual((await report()).rows,[]);
+});
+
+test('oro · WebSocket compacto y HTTP coinciden al cambiar de traje sin cambiar de sesión',async t=>{
+  const school=goldSchool(t);
+  const {login,play,room}=school;
+  const actors=[await staffSession(school,'alex'),await login(teacherId('A')),await login(teacherId('B'))];
+  const watcher=await login('ID00000001');
+  async function frame(actor,patch={}) {
+    actor.socket??=fakeSocket();
+    await room().webSocketMessage(actor.socket,JSON.stringify({...move,token:actor.token,compact:1,...patch}));
+    return actor.socket.messages.at(-1);
+  }
+  for (const patch of [{},{gold:false},{gold:true}]) {
+    for (const actor of actors) await frame(actor,patch);
+    const {moves,online}=await frame(watcher);
+    assert.equal(moves.length,3);
+    if (patch.gold===undefined) {
+      assert.deepEqual(moves.map(m=>online[m[0]].characterId).sort(),['alex','angel','emilio']);
+    } else assert.equal(online,undefined);
+    const expected=patch.gold!==false;
+    assert(moves.every(m=>expected ? m[6]===1 : m.length===6));
+    const {players}=await play({...move,token:watcher.token});
+    assert.equal(players.length,3);
+    assert(players.every(p=>p.gold===(expected ? true : undefined)));
+  }
+});
 
 test('oro · el primer registro no cambia al reintentar, ponerse el uniforme, salir o reiniciar la sala',async t=>{
   const {play,login,claim,report,wake,db,config}=goldSchool(t);
@@ -207,7 +269,9 @@ test('oro · origen exclusivo, preflight, rutas separadas y sin WebSocket ni cre
   const {request}=goldSchool(t);
   const body={action:'goldReport',teacherId:teacherId('A')};
   const get=await request('/',null,null,'GET');
-  assert.equal((await get.json()).goldRegistry,1);
+  const capabilities=await get.json();
+  assert.equal(capabilities.goldRegistry,1);
+  assert.equal(capabilities.staffGold,1);
   const opts=await request('/api/oro',gallery,null,'OPTIONS');
   assert.equal(opts.status,204);
   assert.equal(opts.headers.get('Access-Control-Allow-Origin'),gallery);

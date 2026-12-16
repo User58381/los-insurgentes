@@ -38,6 +38,8 @@ El reloj de la maquinita sigue corriendo. Al terminar los tres minutos, se cierr
 
 ## Para docentes y mantenimiento
 
+Al entrar con su pase habitual, Ángel, Emilio y Alex llevan automáticamente el traje de oro. Los jugadores de la misma zona pueden verlo. Desde **Sala** pueden elegir **Usar mi ropa normal** o **Usar mi traje de oro** durante la partida. Esta cortesía se activa al iniciar una sesión y queda fuera de los premios de los alumnos. Conserva los puntos, las estrellas y los permisos de cada persona.
+
 La Galería de oro permite consultar por separado los premios registrados y los trajes en uso. El juego informa a la sala al obtener las doce estrellas o al entrar con ese logro ya guardado. Para registrar un premio anterior hay que volver a entrar desde el navegador en el que se ganó. Los avisos no contienen respuestas ni otorgan puntos adicionales. Las estrellas y el traje elegido siguen guardándose en el dispositivo habitual.
 
 - Los maestros de los grupos participantes pueden abrir una vista de ejemplo desde el mapa. El pase de invitado sigue llevando al juego libre.
