@@ -341,7 +341,7 @@ function sessionResponse(env, identity, peers, groupsScore, personal, guestPoint
     ? readHoliday(env.DB, member, identity.playerId) : undefined;
   return {
     goldCloud:1, holiday,
-    ...identity, scoring:2, league:1, goldOutfit:1, goldRegistry:1, staffGold:1, recreo:1, cartasDiez:1, transport:'ws', classmates:guest ? [] : classmates(env),
+    ...identity, scoring:2, league:1, goldOutfit:1, goldRegistry:1, staffGold:1, recreo:1, cartasDiez:1, courtTree:1, ...courtView(env), transport:'ws', classmates:guest ? [] : classmates(env),
     personalPoints: guest ? guestPoints : personal.results[0].points, cloud:guest ? null : cloudFrom(personal.results[0]),
     ...onlineList(visiblePeers(peers.results, guest)),
     ...scoreboard(groupsScore.results)
@@ -549,6 +549,52 @@ async function classBoard(env,input) {
   }
   rows.sort((a,b)=>b.points-a.points||a.name.localeCompare(b.name,'es'));
   return {group,rows};
+}
+// Existe un solo pino en la cancha de la escuela. El pino de cada perfil sigue aparte.
+// Cada rama tiene su propia revisión. Un reintento nunca pisa el cambio de otro alumno.
+const initialCourtTree=[1,9,2,17,6,12,25,4,26,8,3,19,5,18,7,1,1,1];
+function courtState(env){
+  const local=cache(env);
+  if(!local.courtTree){
+    const row=env.DB.prepare('SELECT rev, pieces, stamps FROM sala_court_tree WHERE slot=1').first();
+    local.courtTree=row?{rev:row.rev,pieces:JSON.parse(row.pieces),stamps:JSON.parse(row.stamps)}:
+      {rev:0,pieces:initialCourtTree.slice(),stamps:initialCourtTree.map(()=>0)};
+  }
+  return local.courtTree;
+}
+function courtView(env,seen){
+  const {rev,pieces}=courtState(env);
+  return rev===seen?{}:{court:{rev,pieces}};
+}
+async function editCourtTree(env,input){
+  const hash=await sessionHash(input.token);
+  const {active}=authenticated(env,hash,Date.now());
+  if(!GROUPS.includes(active.group_id)&&active.group_id!=='P')fail('forbidden');
+  const list=input.changes;
+  if(!Array.isArray(list)||list.length<1||list.length>18)fail('invalid_request');
+  const before=courtState(env),used=new Set();
+  for(const change of list){
+    if(!Array.isArray(change)||change.length!==3||!change.every(Number.isSafeInteger))fail('invalid_request');
+    const [slot,piece,base]=change;
+    if(slot<0||slot>=18||used.has(slot)||base<0||base>before.rev||
+      (slot<15?(piece<0||piece>40):(piece<1||piece>6)))fail('invalid_request');
+    used.add(slot);
+  }
+  const pieces=before.pieces.slice(),stamps=before.stamps.slice(),conflicts=[];
+  let changed=false;
+  for(const [slot,piece,base] of list){
+    if(pieces[slot]===piece)continue;
+    if(stamps[slot]>base){conflicts.push(slot);continue;}
+    pieces[slot]=piece;stamps[slot]=before.rev+1;changed=true;
+  }
+  if(changed){
+    const rev=before.rev+1;
+    // Lectura, validación y escritura sin await sobre el único Durable Object escolar.
+    env.DB.prepare('INSERT INTO sala_court_tree(slot,rev,pieces,stamps) VALUES(1,?,?,?) ON CONFLICT(slot) DO UPDATE SET rev=excluded.rev,pieces=excluded.pieces,stamps=excluded.stamps')
+      .bind(rev,JSON.stringify(pieces),JSON.stringify(stamps)).run();
+    cache(env).courtTree={rev,pieces,stamps};
+  }
+  return {...courtView(env),conflicts};
 }
 async function pine(env,input){
   const hash=await sessionHash(input.token);
@@ -768,7 +814,7 @@ async function sync(env, input, ctx) {
   const competition = input.match?.v === 1 && peers.some(p => p.playerId === playerId)
     ? {match:matchSync(local, input.match, playerId, peers, Date.now())} : {};
   const table=input.table?.v===1 ? tableSync(local,input.table,playerId,peers,Date.now()) : null;
-  return {league:1, recreo:1, cartasDiez:1, ...(table?{table}:{}), ...(greeting?{spoken:speak}:{}), ...recovery, ...competition, world, players, saved, personalPoints:personalPoints || 0, ...onlineList(peers), ...board.group};
+  return {league:1, recreo:1, cartasDiez:1, courtTree:1, ...(Number.isSafeInteger(input.courtRev)?courtView(env,input.courtRev):{}), ...(table?{table}:{}), ...(greeting?{spoken:speak}:{}), ...recovery, ...competition, world, players, saved, personalPoints:personalPoints || 0, ...onlineList(peers), ...board.group};
 }
 
 // The cabinet and browser replay the same UUID after a timeout. A new
@@ -857,7 +903,7 @@ export default {
       if (report && (url.search || url.hash || request.headers.has('Upgrade'))) fail('invalid_request');
       if (!report && !['/', '/api/sala'].includes(path)) fail('not_found');
       if (request.method === 'OPTIONS') return response(request, null, 204);
-      if (request.method === 'GET' && path === '/') return response(request, { ok: true, servicio: 'Sala Los Insurgentes', scoring:2, league:1, goldOutfit:1, goldRegistry:1, goldCloud:1, staffGold:1, recreo:1, cartasDiez:1 }, 200);
+      if (request.method === 'GET' && path === '/') return response(request, { ok: true, servicio: 'Sala Los Insurgentes', scoring:2, league:1, goldOutfit:1, goldRegistry:1, goldCloud:1, staffGold:1, recreo:1, cartasDiez:1, courtTree:1 }, 200);
       if (request.method !== 'POST') fail('invalid_request');
       if (Number(request.headers.get('Content-Length')) > 2048) fail('invalid_request');
       const text = await request.text();
@@ -873,6 +919,10 @@ export default {
           input.action !== 'sync' || input.wantHoliday !== 1)) fail('forbidden');
       let result;
       switch (input.action) {
+        case 'courtTree':
+          if(path!=='/api/sala'||origin!==ORIGIN)fail('forbidden');
+          result=await editCourtTree(env,input);
+          break;
         case 'classBoard':
         case 'pine':
           if(path!=='/api/sala'||origin!==ORIGIN)fail('forbidden');

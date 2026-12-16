@@ -176,3 +176,69 @@ test('las cartas de la nueva mesa funcionan con movimientos compactos y las mano
   assert.equal(v.current,null);assert.equal(v.tables.length,0);
   assert.equal(JSON.stringify(sc.data).includes('"hand"'),false);
 });
+
+test('pino común · editar por rama, mezclar grupos, reconectar y conservar el árbol privado',async()=>{
+  const {send,env,login,a,b,c}=await setup();
+  assert.equal(a.courtTree,1);assert.equal(a.court.rev,0);
+  assert.equal(a.court.pieces.length,18);assert.deepEqual(a.court,b.court);
+  const change=(who,...changes)=>send({action:'courtTree',token:who.token,changes});
+  assert.equal((await send({action:'pine',token:a.token,design:'123451232'})).ok,true);
+  const [one,two]=await Promise.all([change(a,[0,32,0],[16,2,0]),change(b,[14,0,0],[15,6,0])]);
+  assert.equal(one.ok,true);assert.equal(two.ok,true);
+  const view=await send({...move,token:c.token,courtRev:0,room:'classroom'});
+  assert.equal(view.courtTree,1);assert.equal(view.court.rev,2);
+  assert.deepEqual(Object.keys(view.court).sort(),['pieces','rev']);
+  assert.deepEqual([0,14,15,16].map(k=>view.court.pieces[k]),[32,0,6,2]);
+  assert.equal((await send({...move,token:a.token,courtRev:2})).court,undefined);
+  assert.equal((await send({...move,token:a.token})).court,undefined);
+  const again=await login(2);
+  assert.deepEqual(again.court,view.court);
+  assert.equal((await change(b,[1,3,2])).code,'expired');
+  assert.deepEqual((await send({action:'resume',token:again.token})).court,view.court);
+  assert.equal((await send({action:'pine',token:a.token})).design,'123451232');
+  for(const table of ['sala_holiday_2026','sala_gold_2026','sala_awards'])assert.equal(env.DB.prepare('SELECT COUNT(*) n FROM '+table).first().n,0);
+  assert.equal(env.DB.prepare('SELECT COUNT(*) n FROM sala_court_tree').first().n,1);
+});
+test('pino común · el reintento es idempotente, la versión protege la rama y sobrevive al reposo',async()=>{
+  const {send,env,a,b}=await setup();
+  const write=(changes,who=a)=>send({action:'courtTree',token:who.token,changes});
+  assert.equal((await write([[0,40,0]])).court.rev,1);
+  assert.equal((await write([[0,40,0]])).court.rev,1);
+  const rival=await write([[0,9,0],[1,4,0]],b);
+  assert.deepEqual(rival.conflicts,[0]);assert.deepEqual(rival.court.pieces.slice(0,2),[40,4]);assert.equal(rival.court.rev,2);
+  assert.equal((await write([[0,9,2]],b)).court.rev,3);
+  const cold={...env,DB:{...env.DB}};
+  const req=async data=>(await server.fetch(new Request('https://sala.test/api/sala',{method:'POST',headers:{Origin:origin},body:JSON.stringify(data)}),cold)).json();
+  const stale=await req({action:'courtTree',token:a.token,changes:[[0,40,1]]});
+  assert.deepEqual(stale.conflicts,[0]);assert.equal(stale.court.rev,3);assert.equal(stale.court.pieces[0],9);
+  assert.deepEqual((await req({...move,token:b.token,courtRev:-1})).court,stale.court);
+});
+test('pino común · catálogo cerrado, permiso de escritura y lote atómico',async()=>{
+  const {send,env,a}=await setup();
+  const data={action:'courtTree',token:a.token,changes:[[1,17,0]]};
+  for(const bad of [null,{},[],'texto',[[0,40]],[[0,1,0,1]],[[0,'2',0]],[[18,1,0]],[[1,41,0]],[[1,-1,0]],[[2,1,0],[2,3,0]],
+    [[1,0,0],[15,0,0]],[[17,7,0]],[[15,1,1]],[[14,2.5,0]],[[8,1,-1]],[[0,{text:'flor'},0]],Array(19).fill([2,8,0])]){
+    assert.equal((await send({...data,changes:bad})).code,'invalid_request',JSON.stringify(bad));
+  }
+  assert.equal((await send(data,'https://otra.test')).code,'forbidden');
+  assert.equal((await send({...data,token:'0'.repeat(64)})).code,'expired');
+  const pass='INV-1234AAAA';
+  env.GUEST_ACCESS=createHash('sha256').update(pass).digest('hex');
+  const guest=await send({action:'join',studentId:pass,avatar:'boy'});
+  assert.deepEqual(guest.court,a.court);assert.equal((await send({...data,token:guest.token})).code,'forbidden');
+  assert.equal(env.DB.prepare('SELECT COUNT(*) n FROM sala_court_tree').first().n,0);
+  const rows=await send({...data,changes:[[0,0,0],[15,6,0],[16,1,0],[17,6,0]]});
+  assert.equal(rows.court.rev,1);
+  assert.deepEqual((await send({...move,token:guest.token,courtRev:0})).court,rows.court);
+});
+test('pino común · WebSocket compacto y HTTPS ven la misma versión desde cualquier salón',async()=>{
+  const {send,env,a,b}=await setup();
+  const room=Object.assign(Object.create(SalaEscolar.prototype),{env,connections:new WeakMap()});
+  const sock={send(t){this.data=JSON.parse(t)},deserializeAttachment(){},serializeAttachment(){},close(){}};
+  const sync=async rev=>{await room.webSocketMessage(sock,JSON.stringify({...move,room:'classroom6b',token:b.token,compact:1,courtRev:rev}));return sock.data;};
+  assert.equal((await sync(0)).court,undefined);
+  const changed=await send({action:'courtTree',token:a.token,changes:[[15,4,0],[12,22,0]]});
+  assert.deepEqual((await sync(0)).court,changed.court);
+  assert.equal((await sync(1)).court,undefined);
+  assert.deepEqual((await send({...move,token:a.token,courtRev:-1})).court,changed.court);
+});

@@ -27,6 +27,10 @@ const schema = [
   `CREATE TABLE IF NOT EXISTS sala_pine_2026 (
      member_hash TEXT PRIMARY KEY, design TEXT NOT NULL
    ) WITHOUT ROWID`,
+  `CREATE TABLE IF NOT EXISTS sala_court_tree (
+     slot INTEGER PRIMARY KEY CHECK (slot=1), rev INTEGER NOT NULL CHECK (rev>=0),
+     pieces TEXT NOT NULL, stamps TEXT NOT NULL
+   )`,
   `CREATE TABLE IF NOT EXISTS sala_holiday_2026 (
      member_hash TEXT PRIMARY KEY, stars INTEGER NOT NULL CHECK (stars BETWEEN 1 AND 4095),
      gold INTEGER NOT NULL CHECK (gold IN (0,1)), rev INTEGER NOT NULL,
