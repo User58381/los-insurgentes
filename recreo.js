@@ -3,7 +3,7 @@
   'use strict';
   const S=window.SchoolSala,A=window.RecreoArte,T=window.RecreoRetos;
   const $=id=>document.getElementById(id);
-  const titles={hub:'Recreo',chat:'Chat de frases',pino:'Decora tu pino',basket:'Básquet',tabla:'Mi grupo',
+  const titles={hub:'Recreo',chat:'Chat de frases',pino:'Mi pino del teatro',court:'Pino de la cancha',emilio:'Maestro Emilio',basket:'Básquet',tabla:'Mi grupo',
     diez:'Insurgentes · ¡Me queda una!',ajedrez:'Ajedrez',tomatodo:'Tomatodo'};
   const phrases={
   "hola": "¡Hola!",
@@ -160,11 +160,14 @@
     }
     fetchingPine=readPine();
     $('rec-links').hidden=false;$('map-ranking').hidden=!canRank();
+    if($('map-court-tree'))$('map-court-tree').hidden=false;
   }
   function reset(){
+    window.PinoCancha?.reset();
     if(isOpen())close();
     tables?.reset();stopVoice();media?.destroy();media=null;seen.clear();own=profile=fetchingPine=null;
     pineKey=pine='';pineVersion++;
+    if($('map-court-tree'))$('map-court-tree').hidden=true;
     $('rec-links').hidden=true;$('chat-quick').hidden=true;
     $('map-recreo').textContent='Recreo · Juegos y retos';
   }
@@ -202,6 +205,7 @@
   const drawings={
     chat:'<path fill="#dfeeda" d="M3 5h34v24H19l-9 7v-7H3Z"/><path d="M10 17h1m8 0h1m8 0h1" stroke-width="4"/>',
     basket:'<circle cx="20" cy="20" r="17" fill="#ff9147"/><path fill="none" d="M20 3v34M3 20h34M10 6q13 13 0 28M30 6Q17 19 30 34"/>',
+    court:'<path fill="#ffbb51" d="M15 33h10v5H15z"/><path fill="#159768" d="m20 4-11 14h4L6 26h5l-8 8h34l-8-8h5l-7-8h4Z"/><path fill="#ffe47a" d="m20 0 2 5 5 1-4 3 1 5-4-3-4 3 1-5-4-3 5-1Z"/><path d="m12 23q9 3 15-2" fill="none" stroke="#ffe596"/><circle cx="13" cy="27" r="3.3" fill="#ff5e66"/><circle cx="25" cy="19" r="3.1" fill="#ffed76"/><circle cx="27" cy="30" r="3.5" fill="#92e0ff"/>',
     pino:'<path d="M17 34h6v4h-6z" fill="#c98556"/><path fill="#50c08e" d="M20 3 9 17h4L6 26h5l-8 9h34l-8-9h5l-7-9h4Z"/><path fill="#ffd65b" d="m20 1 2 4 5 1-4 3 1 5-4-3-4 3 1-5-4-3 5-1Z"/><path d="M12 26q7 4 16-4" fill="none" stroke="#ffee93"/>',
     tabla:'<path fill="#ffc247" d="M13 5H4q0 13 12 13m11-13h9q0 13-12 13"/><path fill="#ffdb76" d="M10 3h20q0 17-8 20v6l7 5v2H11v-2l7-5v-6Q10 20 10 3Z"/><path d="m17 12 4-3v8m-3 0h5" fill="none"/>',
     diez:'<path fill="#64caba" d="M2 9 21 3l8 26-19 6Z"/><path fill="#ef766d" d="m17 4 20 4-5 28-20-4Z"/><path d="m21 12 10 2-9 13" fill="none" stroke="#fff6c2" stroke-width="3.5"/>',
@@ -210,11 +214,11 @@
   };
   const icon=id=>'<svg viewBox="0 0 40 40" class="rec-icon" aria-hidden="true" stroke="#153d40" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.2">'+drawings[id]+'</svg>';
   function hub(){
-    const hints={chat:'12 frases con voz',basket:'Cinco tiros',pino:pine?'¡Pino encendido!':'Misión navideña',tabla:'Puntos del juego',
+    const hints={chat:'12 frases con voz',basket:'Cinco tiros',court:'Cancha · Compartido',pino:pine?'Personal · Encendido':'Personal · Teatro',tabla:'Puntos del juego',
       diez:'Insurgentes · Cartas',ajedrez:'Mesa · 1 o 2',tomatodo:'Gira la pirinola'};
-    body.innerHTML='<div class="rec-grid">'+['basket','diez','ajedrez','tomatodo','pino','chat','tabla']
+    body.innerHTML='<div class="rec-grid">'+['basket','diez','ajedrez','tomatodo','court','chat','pino','tabla']
       .filter(id=>id!=='tabla'||canRank()).map(id=>'<button data-act="go" data-id="'+id+'">'+icon(id)+
-        '<span>'+(id==='diez'?'¡Me queda una!':titles[id])+'<small>'+hints[id]+'</small></span></button>').join('')+'</div>'+
+        '<span>'+(id==='diez'?'¡Me queda una!':id==='court'?'Pino de todos':id==='pino'?'Mi pino':titles[id])+'<small>'+hints[id]+'</small></span></button>').join('')+'</div>'+
       '<p class="rec-foot">'+(tables.count()?'Hay mesas abiertas. Entra a jugar con tus compañeros.':'Para jugar de dos, abran el mismo juego en ambos dispositivos.')+'</p>';
     focus();
   }
@@ -248,6 +252,18 @@
     if(kind==='chat')chat();
     if(kind==='tabla')void ranking();
     if(kind==='basket'){task=T.basketball(body,hooks);focus();}
+    if(kind==='court'){
+      task=window.PinoCancha.open(body,hooks);
+      S.wake();
+      focus(body.querySelector('[data-act=piece][aria-pressed=true]'));
+    }
+    if(kind==='emilio'){
+      body.innerHTML='<div class="rec-emilio"><canvas width="96" height="128" aria-hidden="true"></canvas>'+
+        '<div><strong>¿Qué jugamos?</strong><p>Practica dos sumas o encuentra las parejas en el memorama.</p></div></div>'+
+        '<button class="rec-main rec-lesson" data-act="sums"><b>+</b> Sumas con Emilio</button>'+
+        '<button class="rec-lesson" data-act="memo">Jugar memorama</button>';
+      hooks.emilioPortrait(body.querySelector('canvas'));focus();
+    }
     if(kind==='pino'){
       const owner=profile;
       const paint=()=>{
@@ -280,7 +296,10 @@
     if(act==='say')return sendPhrase(id);
     if(act==='refresh')return void ranking();
     if(act==='shoot')return task?.shoot();
-    if(screen==='pino')return task?.act(act,+n);
+    if(screen==='court'||screen==='pino')return task?.act(act,+n);
+    if(screen==='emilio'&&(act==='sums'||act==='memo')){
+      close();return act==='sums'?hooks.lesson():hooks.emilioMemory();
+    }
     if(activeTable())tables.act(act,+n,id);
   }
   const arrows={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]};
@@ -323,6 +342,7 @@
     dialog.addEventListener('cancel',event=>{event.preventDefault();back();});
     $('chat-quick').addEventListener('click',()=>open('chat'));
     $('map-recreo').addEventListener('click',()=>open());
+    $('map-court-tree')?.addEventListener('click',()=>open('court'));
     $('map-ranking').addEventListener('click',()=>open('tabla'));
     document.addEventListener('visibilitychange',()=>{if(document.hidden)stopVoice();});
     const sheet=new Image(),path='assets/ajedrez.webp';

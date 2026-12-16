@@ -402,3 +402,127 @@ html.tactil #world-ui #chat-quick{bottom:calc(119px + var(--bottom,0px));right:m
   #rec-dialog[data-activity=diez] .rec-list{margin-top:3px;gap:4px;padding-top:4px}
   #rec-dialog[data-activity=diez] .rec-list h3,#rec-dialog[data-activity=diez] .rec-list p{font-size:13px}
 }
+
+#world-ui #location-tag.cerca-del-pino{visibility:hidden}
+/* Pino de todos. Los cuadros del editor y la cancha se dibujan con el mismo atlas. */
+#map-dialog #map-court-tree:not([hidden]){
+  position:absolute;left:48.4%;top:10.6%;transform:translate(-50%,-50%);
+  width:52px;height:54px;z-index:2;background:transparent;box-shadow:none;padding:0;
+  border:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;
+}
+#map-court-tree canvas{width:38px;height:42px;image-rendering:pixelated;filter:drop-shadow(0 1px 2px #422516)}
+#map-court-tree b{background:#114338;color:#ffe9a4;border:1px solid #ffcf59;font:800 12px/1.1 Trebuchet MS,sans-serif;padding:1px 7px;border-radius:6px;margin-top:-4px;z-index:1}
+#rec-dialog .rec-grid [data-id=court]{background:#daefda;border-color:#68ae87}
+#rec-dialog .rec-emilio{display:flex;justify-content:center;gap:14px;align-items:center;text-align:left;color:#fff6d8;padding:11px 18px;background:#14564e;border-radius:14px}
+#rec-dialog .rec-emilio canvas{width:80px;height:auto;flex:none;image-rendering:pixelated}
+#rec-dialog .rec-emilio strong{color:#ffe08c;font:700 22px/1.2 Georgia,serif;display:block;margin:0 0 6px}
+#rec-dialog .rec-lesson{font-size:18px;min-height:54px}
+#rec-dialog .rec-lesson b{display:inline-block;vertical-align:middle;color:#fff1b9;background:#12463b;border-radius:7px;font:900 23px/25px Trebuchet MS,sans-serif;width:25px;margin-right:4px}
+#rec-dialog[data-rec=court]{width:min(784px,calc(100vw - 18px - var(--left,0px) - var(--right,0px)))}
+#rec-dialog[data-rec=court] #rec-body{padding:14px;gap:0}
+#rec-dialog .pt-layout{display:grid;align-items:center;grid-template-columns:minmax(0,1.12fr) minmax(278px,1fr);gap:16px}
+#rec-dialog .pt-stage{
+  display:grid;place-items:center;overflow:hidden;border-radius:14px;
+  background:linear-gradient(#162449 4%,#243e63 47%,#22636f 80%,#84bed0 100%);isolation:isolate
+}
+#rec-dialog .pt-scene{position:relative;width:100%;aspect-ratio:160/178;max-width:calc((var(--rec-height,100dvh) - 138px) * .895)}
+#rec-dialog .pt-scene canvas{position:absolute;left:0;top:0;width:100%;height:100%;image-rendering:pixelated}
+#rec-dialog[data-rec=court] .pt-spot{
+  display:block;position:absolute;transform:translate(-50%,-50%);background:transparent;color:transparent;
+  width:16.2%;height:12.85%;min-height:0;box-shadow:none;border:0;border-radius:50%;padding:0;opacity:1;
+}
+#rec-dialog[data-rec=court] .pt-spot:enabled:is(:focus-visible,.controller-choice){outline:2px dashed #fffcad;outline-offset:0}
+#rec-dialog[data-rec=court] .pt-spot:enabled:active{background:#ffffdf45}
+@media(hover:hover){
+  #rec-dialog[data-rec=court] .pt-spot:enabled:hover{background:#ffffac38;outline:2px dashed #fff4a1;outline-offset:-2px}
+}
+#rec-dialog .pt-controls{display:grid;align-items:center;gap:13px}
+#rec-dialog .pt-state{
+  color:#125040;background:#cdeedb;display:flex;align-items:center;justify-content:center;
+  min-height:42px;padding:6px 8px;gap:8px;font-size:15px;border-radius:10px;text-align:center;line-height:1.16
+}
+#rec-dialog .pt-state::before{content:'';display:block;flex:none;width:9px;height:9px;border-radius:50%;background:#0c8c58;box-shadow:0 0 0 3px #65bb864c}
+#rec-dialog .pt-state:is([data-status=saving],[data-status=loading]){background:#ffefbd;color:#7e430e}
+#rec-dialog .pt-state:is([data-status=saving],[data-status=loading])::before{background:#c57b1a;box-shadow:0 0 0 3px #e7b74445}
+#rec-dialog .pt-state:is([data-status=conflict],[data-status=error],[data-status=blocked]){background:#ffe1d3;color:#8a3320}
+#rec-dialog .pt-state:is([data-status=conflict],[data-status=error],[data-status=blocked])::before{background:#ce3420;box-shadow:none}
+#rec-dialog :is(.pt-tabs,.pt-pieces){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+#rec-dialog .pt-tabs button{font-size:clamp(13px,1.65vw,15px);border:1px solid #afc4a7;padding:5px 2px;border-radius:10px}
+#rec-dialog .pt-tabs button[aria-pressed=true]{background:#18564e;border-color:#11423a;color:#fff4ce;box-shadow:0 3px 0 #0d3832}
+#rec-dialog .pt-pieces[data-count="6"]{grid-template-columns:repeat(3,minmax(0,1fr))}
+#rec-dialog .pt-pieces button{display:grid;place-items:center;padding:1px;min-height:61px;background:#fffef5;border-width:2px}
+#rec-dialog .pt-pieces button[aria-pressed=true]{border-color:#d98418;box-shadow:0 3px 0 #b86b16;background:#ffe29a}
+#rec-dialog .pt-pieces canvas{width:56px;max-width:100%;height:auto;image-rendering:pixelated}
+#rec-dialog .pt-help{display:flex;min-height:52px;gap:5px;align-items:center;justify-content:space-between}
+#rec-dialog .pt-help p{font-size:14px;line-height:1.25}
+#rec-dialog .pt-help strong{display:block;font-size:17px;color:#155949;margin-bottom:3px}
+#rec-dialog .pt-help button{padding-inline:12px;font-size:14px;flex:none}
+#rec-dialog .pt-help button[aria-pressed=true]{color:white;background:#9f3533;border-color:#7b322a}
+@media(max-width:639px) and (min-height:481px){
+  #rec-dialog[data-rec=court]{width:min(421px,calc(100vw - 14px - var(--left,0px) - var(--right,0px)))}
+  #rec-dialog[data-rec=court] #rec-body{padding:10px 12px 12px}
+  #rec-dialog .pt-layout{grid-template-columns:minmax(0,1fr);gap:8px}
+  #rec-dialog .pt-scene{max-width:clamp(212px,calc((var(--rec-height,100dvh) - 440px - var(--top,0px) - var(--bottom,0px)) * .895),369px)}
+  #rec-dialog .pt-stage{justify-self:center;width:100%;max-width:clamp(212px,calc((var(--rec-height,100dvh) - 440px - var(--top,0px) - var(--bottom,0px)) * .895),369px)}
+  #rec-dialog .pt-controls{gap:10px}
+  #rec-dialog .pt-state{min-height:34px;font-size:14px}
+  #rec-dialog .pt-tabs button{font-size:clamp(12px,3.45vw,15px);min-height:41px}
+  #rec-dialog .pt-pieces button{min-height:55px}
+  #rec-dialog .pt-pieces canvas{width:50px}
+  #rec-dialog .pt-help{min-height:43px}
+  #rec-dialog .pt-help strong{font-size:16px;margin-bottom:2px}
+  #rec-dialog .pt-help p{font-size:13px}
+}
+@media(max-width:639px) and (max-height:709px) and (min-height:481px){
+  #rec-dialog[data-rec=court] #rec-body{padding:7px 9px 10px}
+  #rec-dialog .pt-scene,#rec-dialog .pt-stage{max-width:clamp(184px,calc((var(--rec-height,100dvh) - 383px - var(--top,0px) - var(--bottom,0px)) * .895),310px)}
+  #rec-dialog .pt-controls{gap:7px}
+  #rec-dialog .pt-state{min-height:29px;font-size:13px;padding-block:4px}
+  #rec-dialog :is(.pt-tabs,.pt-pieces){gap:6px}
+  #rec-dialog .pt-tabs button{min-height:34px}
+  #rec-dialog .pt-pieces canvas{width:40px}
+  #rec-dialog .pt-pieces button{min-height:46px}
+  #rec-dialog .pt-help button{min-height:37px;font-size:13px;padding:5px 9px}
+  #rec-dialog .pt-help p{font-size:12px}
+}
+@media(max-width:370px) {
+  #rec-dialog[data-rec=court] h2{font-size:clamp(16px,5.25vw,19px)}
+  #rec-dialog[data-rec=court] header{padding-inline:6px;gap:3px}
+}
+@media(max-width:639px) and (max-height:630px){
+  #rec-dialog .pt-scene,#rec-dialog .pt-stage{max-width:clamp(180px,calc((var(--rec-height,100dvh) - 340px) * .895),264px)}
+  #rec-dialog .pt-pieces button{min-height:41px}
+  #rec-dialog .pt-pieces canvas{width:35px}
+  #rec-dialog .pt-tabs button{min-height:33px;font-size:12px;padding-inline:1px}
+  #rec-dialog .pt-help{min-height:36px}
+  #rec-dialog .pt-help strong{font-size:14px;line-height:1.1}
+}
+@media(max-height:560px) and (min-width:466px){
+  #rec-dialog[data-rec=court]{width:min(784px,calc(100vw - 18px - var(--left,0px) - var(--right,0px)))}
+  #rec-dialog .pt-stage{width:100%;max-width:none}
+  #rec-dialog[data-rec=court] #rec-body{padding:8px}
+  #rec-dialog .pt-layout{grid-template-columns:minmax(0,1fr) minmax(259px,1.16fr);gap:10px}
+  #rec-dialog .pt-stage{background:transparent}
+  #rec-dialog .pt-scene{border-radius:12px;overflow:hidden;max-width:min(100%,calc((var(--rec-height,100dvh) - 105px) * .895))}
+  #rec-dialog .pt-controls{gap:7px}
+  #rec-dialog .pt-state{min-height:30px;padding:4px 6px;font-size:13px}
+  #rec-dialog :is(.pt-tabs,.pt-pieces){gap:6px}
+  #rec-dialog .pt-tabs button{min-height:34px;font-size:12px}
+  #rec-dialog .pt-pieces button{min-height:44px}
+  #rec-dialog .pt-pieces canvas{width:40px}
+  #rec-dialog .pt-help{min-height:35px}
+  #rec-dialog .pt-help p{font-size:12px}
+  #rec-dialog .pt-help button{min-height:35px;padding-block:4px}
+  #rec-dialog .pt-help strong{font-size:14px;line-height:1;margin-bottom:1px}
+}
+@media(max-height:354px) and (min-width:466px){
+  #rec-dialog .pt-tabs button{min-height:29px;font-size:12px;padding:3px 0}
+  #rec-dialog .pt-controls{gap:6px}
+  #rec-dialog .pt-state{font-size:12px;min-height:25px;padding-block:3px}
+  #rec-dialog .pt-pieces button{min-height:39px}
+  #rec-dialog .pt-pieces canvas{width:33px}
+  #rec-dialog .pt-help{min-height:30px}
+  #rec-dialog .pt-help button{min-height:30px;font-size:12px;padding-inline:8px}
+  #rec-dialog .pt-help p{font-size:11px}
+  #rec-dialog .pt-scene{max-width:min(100%,calc((var(--rec-height,100dvh) - 86px) * .895))}
+}

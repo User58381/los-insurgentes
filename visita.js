@@ -60,7 +60,7 @@
   // Las actividades de recreo solo cambian la explanada, no las aulas.
   const memos=game.PATIO_MEMOS={
     angel:{id:'memoangel',label:'Memorama con Ángel',x:811,y:793},
-    emilio:{id:'memoemilio',label:'Memorama con Emilio',x:611,y:799}
+    emilio:{id:'memoemilio',label:'Emilio · Sumas y memorama',x:611,y:799}
   };
   game.startTrompo = state => {
     if(state.phase!=='play'||state.quiz)return false;

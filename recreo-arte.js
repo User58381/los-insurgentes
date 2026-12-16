@@ -3,6 +3,7 @@
   'use strict';
   const spots={
     outside:{id:'basket',x:312,y:169,label:'Tirar a la canasta'},
+    pine:{id:'court',x:588,y:210,label:'Decorar el pino de todos'},
     classroom6b:{id:'diez',x:937,y:581,label:'¡Me queda una! · Cartas'},
     classroom:{id:'scoreboard',x:938,y:581,label:'Puntos de mi grupo'}
   };
@@ -38,9 +39,15 @@
   function nearby(state){
     const s=spots[state.scene];
     if(!s||state.phase!=='play'||state.quiz)return null;
+    if(state.scene==='outside'&&Math.hypot(spots.pine.x-state.player.x,spots.pine.y-state.player.y)<76)return spots.pine;
     return Math.hypot(s.x-state.player.x,s.y-state.player.y)<(s.id==='basket'?80:88)?s:null;
   }
   function collect(list,scene,view){
+    if(scene==='outside'){
+      const p=spots.pine;
+      if(p.x+98>=view.left&&p.x-98<=view.right&&p.y+26>=view.viewportTop&&p.y-206<=view.bottom)
+        list.push({rec:'court',x:p.x,y:p.y});
+    }
     const s=spots[scene];
     if(!s||s.x+81<view.left||s.x-81>view.right||s.y+86<view.viewportTop||s.y-90>view.bottom)return;
     list.push({rec:s.id,x:s.x,y:s.y});

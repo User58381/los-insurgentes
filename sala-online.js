@@ -68,7 +68,7 @@
     if (!session?.live) return peers.size ? pollMs : 2400;
     if (!channelReady()) return httpPeriod();
     if (leaguePeriod()) return leaguePeriod();
-    if(window.SchoolRecreo?.atTable())return Math.max(520,socketPeriod());
+    if(window.SchoolRecreo?.atTable()||window.PinoCancha?.editing())return Math.max(520,socketPeriod());
     if (!hooks.isPlaying() && !dialog.open) return 4500;
     return peers.size ? socketPeriod() : 1300;
   }
@@ -786,7 +786,7 @@
       }
       setClassmates(guest ? [] : data.classmates);
       session = {token:data.token, playerId:data.playerId, name:displayName(data), group:data.group,
-        recreo:data.recreo===1, cartasDiez:data.cartasDiez===1, goldRegistry:data.goldRegistry===1, goldCloud:data.goldCloud===1 && !!data.holiday,
+        recreo:data.recreo===1, cartasDiez:data.cartasDiez===1, courtTree:data.courtTree===1, goldRegistry:data.goldRegistry===1, goldCloud:data.goldCloud===1 && !!data.holiday,
         characterId:characterFor(data), live:data.transport==='ws', repeatScores:data.scoring===2, league:data.league===1,
         role:guest?'guest':teacher?'teacher':staff?'staff':'student'};
       if (data.staffGold===1 && staffSprite(session)) session.staffGold=true;
@@ -805,6 +805,7 @@
         ...(session.goldCloud && session.role==='student' ? {holiday:data.holiday} : {}),
         characterId: session.characterId, avatar: data.avatar, ...(guest?{role:'guest'}:teacher?{role:'teacher',temporary}:staff?{role:'staff'}:{})
       });
+      window.PinoCancha?.connect(data.court,session.role!=='guest');
       if (data.world) window.SchoolWorld?.receive?.(data.world, session.playerId, sent);
       if(!guest && !isTeacher() && (source==='remember' || source==='manual')) {
         void remembered?.accept(request.studentId,source==='remember').then(ok=>{
@@ -898,7 +899,9 @@
       const ask=current.role==='student' && current.goldRegistry && !current.goldCloud &&
         window.SchoolNavidad?.activateHoliday && Date.now()>=(current.holidayCheck||0);
       if(ask)current.holidayCheck=Date.now()+30000;
+      const courtRev=window.PinoCancha?.revision();
       const data = await movement({action: 'sync', token: current.token, ...hooks.position(), ...outfit, ...worldRequest,
+        ...(Number.isSafeInteger(courtRev)?{courtRev}:{}),
         ...(ask?{wantHoliday:1}:{}), ...(match?{match}:{}), ...(save?{save}:{}), ...(table?{table}:{}), ...(greeting ? {greeting} : {})});
       if (session !== current) return;
       if(save)window.SchoolCloud.acknowledge(save,data.saved);
@@ -915,6 +918,8 @@
       applyOnline(data.online, retryDelay === 0);
       if (data.recreo===1)current.recreo=true;
       if (data.cartasDiez===1)current.cartasDiez=true;
+      if (data.courtTree===1)current.courtTree=true;
+      if (data.court)window.PinoCancha?.receive(data.court);
       window.SchoolRecreo?.receive(data.table,table);
       if (data.league===1) current.league = true;
       if (current.league) window.SchoolPartidas?.receive(data.match, sent, match);
@@ -1039,6 +1044,9 @@
       const gold=self?wearingGold():peer.gold;
       const above = y - 69 - (staffSprite(member)?8:0) - (gold?8:0);
       let labelTop = bounds && above < view.top+3 ? y+11 : above;
+      const pine=scene==='outside'&&window.RecreoArte?.spots?.pine;
+      if(bounds&&pine&&Math.abs(center-pine.x)<width/2+81&&labelTop<pine.y+14&&
+        labelTop+16>pine.y-182&&y+30<view.bottom)labelTop=Math.max(y+10,pine.y+22);
       const star=view?.holidayStar;
       if(star&&Math.abs(center-star.x)<width/2+star.r&&
         labelTop<star.y+star.r&&labelTop+16>star.y-star.r)labelTop=star.y-star.r-18;
@@ -1262,6 +1270,13 @@
     greet,readyToSpeak:()=>Math.max(0,nextGreeting-Date.now()),recess:()=>!!session?.recreo,cardTable:()=>!!session?.cartasDiez,
     tableName:id=>online.get(id)?.label||'Compañero',
     closePanel(){if(dialog?.open)dialog.close();},
+    async editCourtTree(changes){
+      const owner=session;
+      if(!owner?.courtTree||owner.role==='guest')throw Error('Se necesita un perfil escolar');
+      const data=await post({action:'courtTree',token:owner.token,changes},true);
+      if(owner!==session)throw Error('Cambió la sesión');
+      return data;
+    },
     async recessData(action,design){
       const owner=session;
       if(!owner?.recreo||!['classBoard','pine'].includes(action))throw Error('Sin sala');
