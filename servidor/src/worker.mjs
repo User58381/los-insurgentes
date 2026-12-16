@@ -148,6 +148,10 @@ export class SalaEscolar {
         data.moves = data.players.map(p=>{
           const move=[index.get(p.playerId),p.x,p.y,p.dir,p.avatar,p.greetedAt];
           if(p.gold===true)move.push(1);
+          if(p.greeting&&p.greeting!=='hola'){
+            if(move.length===6)move.push(0);
+            move.push(p.greeting);
+          }
           return move;
         });
         delete data.players;

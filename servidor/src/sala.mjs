@@ -1,4 +1,5 @@
 import { CHALLENGE_IDS, STATIONS, profileQuery, cloudFrom, writeProgress } from './progress.mjs';
+import { tableSync } from './mesas.mjs';
 import { matchSync } from './partidas.mjs';
 import { readWorld, spinGroup } from './world.mjs';
 
@@ -8,6 +9,7 @@ export const REPORT_ORIGIN = 'https://insurgentes-galeria-de-oro.angel1232.chatg
 export const REPORT_PATH = '/api/oro';
 const GROUPS = ['3A', '6B'];
 const ROOMS = { outside: [1215, 1295], classroom: [1280, 800], classroom6b: [1280, 800], juntas: [1280, 800], direccion: [1280, 800] };
+const PHRASES = new Set(['hola','como','bien','jugar','cancha','pino','salon','vamos','luego','bravo','gracias','adios']);
 const DIRECTIONS = new Set(['down', 'up', 'left', 'right']);
 const AVATARS = new Set(['boy', 'girl']);
 const AGES = { session: 8 * 3600000, presence: 35000, sheets: 300000, retry: 30000, offlineLogin: 72 * 3600000, greeting: 4500, limits: 300000 };
@@ -339,7 +341,7 @@ function sessionResponse(env, identity, peers, groupsScore, personal, guestPoint
     ? readHoliday(env.DB, member, identity.playerId) : undefined;
   return {
     goldCloud:1, holiday,
-    ...identity, scoring:2, league:1, goldOutfit:1, goldRegistry:1, staffGold:1, transport:'ws', classmates:guest ? [] : classmates(env),
+    ...identity, scoring:2, league:1, goldOutfit:1, goldRegistry:1, staffGold:1, recreo:1, transport:'ws', classmates:guest ? [] : classmates(env),
     personalPoints: guest ? guestPoints : personal.results[0].points, cloud:guest ? null : cloudFrom(personal.results[0]),
     ...onlineList(visiblePeers(peers.results, guest)),
     ...scoreboard(groupsScore.results)
@@ -511,6 +513,56 @@ function authenticated(env, hash, now, save, close = false, holiday) {
   return save === undefined && holiday === undefined && !close ? run() : db.transaction(run);
 }
 
+// Solo para el grupo de la sesión. Los totales siguen siendo los de sala_game_scores.
+// La fila no incluye ni credenciales ni seudónimos persistentes.
+async function classBoard(env,input) {
+  const hash=await sessionHash(input.token);
+  const {active}=authenticated(env,hash,Date.now());
+  const group=active.group_id;
+  if(!GROUPS.includes(group))fail('forbidden');
+  const names=new Map();
+  const profileRows=env.PROFILES?.[group]||[];
+  for(const [ref,given] of profileRows){
+    const name=verifiedName({displayName:given});
+    if(name)names.set(ref,name);
+  }
+  if(!profileRows.length){
+    const list=setting(env.ROSTER_JSON,[]).find(g=>g.classId===group)?.rows||[];
+    await Promise.all(list.map(async row=>{
+      const name=verifiedName(row);
+      if(!name||!row.id)return;
+      const member=await keyed(env,'member:'+group+':'+cleanId(row.id));
+      names.set(member.slice(0,32),name);
+    }));
+  }
+  const {personal}=await scores(env,Date.now());
+  const {active:owner,teacher}=authenticated(env,hash,Date.now());
+  const me=teacher?null:owner.member_hash.slice(0,32);
+  if(me&&!names.has(me))names.set(me,verifiedName({displayName:owner.display_name})||'Tú');
+  const points=new Map();
+  for(const [member,n] of personal)if(names.has(member.slice(0,32)))points.set(member.slice(0,32),n);
+  const seen=new Map(),rows=[];
+  for(const [ref,base] of names){
+    const num=(seen.get(base)||0)+1;seen.set(base,num);
+    const score=points.get(ref)||0;
+    if(score>0||ref===me)rows.push({name:num===1?base:base+' · '+num,points:score,me:ref===me});
+  }
+  rows.sort((a,b)=>b.points-a.points||a.name.localeCompare(b.name,'es'));
+  return {group,rows};
+}
+async function pine(env,input){
+  const hash=await sessionHash(input.token);
+  const {active,teacher}=authenticated(env,hash,Date.now());
+  if(teacher||!GROUPS.includes(active.group_id))fail('forbidden');
+  if(input.design!==undefined){
+    // Ocho adornos y la estrella. Solo se comparten diseños completos con el propio perfil.
+    if(typeof input.design!=='string'||!/^[1-5]{8}[1-3]$/.test(input.design))fail('invalid_request');
+    env.DB.prepare('INSERT INTO sala_pine_2026(member_hash, design) VALUES(?,?) ON CONFLICT(member_hash) DO UPDATE SET design=excluded.design')
+      .bind(active.member_hash,input.design).run();
+    return {design:input.design};
+  }
+  return {design:env.DB.prepare('SELECT design FROM sala_pine_2026 WHERE member_hash=?').bind(active.member_hash).first()?.design??null};
+}
 async function editor(env, token) {
   const hash = await sessionHash(token);
   const {active, teacher} = authenticated(env, hash, Date.now());
@@ -670,7 +722,7 @@ async function sync(env, input, ctx) {
   const { x, y, dir, room, greeting, avatar } = input;
   const bounds = Object.hasOwn(ROOMS, room) && ROOMS[room];
   if (!bounds || !Number.isInteger(x) || x < 0 || x > bounds[0] || !Number.isInteger(y) || y < 0 || y > bounds[1] ||
-      !DIRECTIONS.has(dir) || (avatar != null && !AVATARS.has(avatar)) || (greeting != null && greeting !== 'hola')) fail('invalid_request');
+      !DIRECTIONS.has(dir) || (avatar != null && !AVATARS.has(avatar)) || (greeting != null && !PHRASES.has(greeting))) fail('invalid_request');
   const now = Date.now();
   const {active, teacher, saved} = authenticated(env, hash, now, input.save);
   // A student who was already playing at rollout can attach the cloud copy
@@ -680,6 +732,8 @@ async function sync(env, input, ctx) {
   const playerId = active.player_id;
   const old = presence(env).get(active.member_hash)?.player;
   const last = old?.playerId===playerId ? old.greetedAt : 0;
+  const speak = PHRASES.has(greeting) && last<=now-AGES.greeting;
+  const said = speak ? greeting : old?.playerId===playerId && old.room===room ? old.greeting : null;
   const guest = active.group_id === 'G';
   const characterId = sessionCharacter(active);
   // La cortesía solo depende de la sesión verificada. Los clientes anteriores
@@ -691,7 +745,7 @@ async function sync(env, input, ctx) {
   remember(env,{...(teacher ? {role:'teacher'} : guest ? {role:'guest'} : active.group_id==='P' ? {role:'staff'} : {}), playerId, alias:active.alias, displayName:active.display_name, group:active.group_id,
     joinedAt:active.joined_at, room, x, y, dir, avatar:active.base_avatar, characterId,
     gold:gold || undefined,
-    greetedAt:greeting==='hola' && last<=now-AGES.greeting ? now : last}, active.member_hash,active.expires_at,now);
+    greeting:said, greetedAt:speak ? now : last}, active.member_hash,active.expires_at,now);
   // A practice kick can move the shared ball, but carries no scorer.
   const scorer = teacher || active.group_id==='P' ? {memberHash:null,group:null,playerId:null} :
     {memberHash:active.member_hash, group:active.group_id, playerId};
@@ -705,15 +759,16 @@ async function sync(env, input, ctx) {
   const peers = visiblePeers(live(env, now).results, guest);
   const players = peers.filter(p => p.room === room && p.playerId !== playerId).map(p => ({
     ...p,
-    greeting: p.greetedAt > now - AGES.greeting ? 'hola' : null,
-    greetedAt: p.greetedAt > now - AGES.greeting ? p.greetedAt : 0
+    greeting: p.greeting && p.greetedAt > now - AGES.greeting ? p.greeting : null,
+    greetedAt: p.greeting && p.greetedAt > now - AGES.greeting ? p.greetedAt : 0
   }));
   const personalPoints = guest ? (world.lastGoal?.spin
     ? env.DB.prepare('SELECT guest_points FROM sala_sessions WHERE member_hash=?').bind(active.member_hash).first()?.guest_points
     : active.guest_points) : board.personal.get(active.member_hash);
   const competition = input.match?.v === 1 && peers.some(p => p.playerId === playerId)
     ? {match:matchSync(local, input.match, playerId, peers, Date.now())} : {};
-  return {league:1, ...recovery, ...competition, world, players, saved, personalPoints:personalPoints || 0, ...onlineList(peers), ...board.group};
+  const table=input.table?.v===1 ? tableSync(local,input.table,playerId,peers,Date.now()) : null;
+  return {league:1, recreo:1, ...(table?{table}:{}), ...(greeting?{spoken:speak}:{}), ...recovery, ...competition, world, players, saved, personalPoints:personalPoints || 0, ...onlineList(peers), ...board.group};
 }
 
 // The cabinet and browser replay the same UUID after a timeout. A new
@@ -802,7 +857,7 @@ export default {
       if (report && (url.search || url.hash || request.headers.has('Upgrade'))) fail('invalid_request');
       if (!report && !['/', '/api/sala'].includes(path)) fail('not_found');
       if (request.method === 'OPTIONS') return response(request, null, 204);
-      if (request.method === 'GET' && path === '/') return response(request, { ok: true, servicio: 'Sala Los Insurgentes', scoring:2, league:1, goldOutfit:1, goldRegistry:1, goldCloud:1, staffGold:1 }, 200);
+      if (request.method === 'GET' && path === '/') return response(request, { ok: true, servicio: 'Sala Los Insurgentes', scoring:2, league:1, goldOutfit:1, goldRegistry:1, goldCloud:1, staffGold:1, recreo:1 }, 200);
       if (request.method !== 'POST') fail('invalid_request');
       if (Number(request.headers.get('Content-Length')) > 2048) fail('invalid_request');
       const text = await request.text();
@@ -818,6 +873,11 @@ export default {
           input.action !== 'sync' || input.wantHoliday !== 1)) fail('forbidden');
       let result;
       switch (input.action) {
+        case 'classBoard':
+        case 'pine':
+          if(path!=='/api/sala'||origin!==ORIGIN)fail('forbidden');
+          result=input.action==='classBoard'?await classBoard(env,input):await pine(env,input);
+          break;
         case 'goldClaim':
           if (path !== '/api/sala' || origin !== ORIGIN) fail('forbidden');
           result = await goldClaim(env, input);

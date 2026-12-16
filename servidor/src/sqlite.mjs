@@ -24,6 +24,9 @@ const schema = [
      member_hash TEXT PRIMARY KEY, group_id TEXT NOT NULL CHECK (group_id IN ('3A','6B')),
      reported_at INTEGER NOT NULL, avatar TEXT NOT NULL CHECK (avatar IN ('boy','girl'))
    ) WITHOUT ROWID`,
+  `CREATE TABLE IF NOT EXISTS sala_pine_2026 (
+     member_hash TEXT PRIMARY KEY, design TEXT NOT NULL
+   ) WITHOUT ROWID`,
   `CREATE TABLE IF NOT EXISTS sala_holiday_2026 (
      member_hash TEXT PRIMARY KEY, stars INTEGER NOT NULL CHECK (stars BETWEEN 1 AND 4095),
      gold INTEGER NOT NULL CHECK (gold IN (0,1)), rev INTEGER NOT NULL,
