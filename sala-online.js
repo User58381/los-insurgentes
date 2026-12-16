@@ -276,6 +276,28 @@
     } finally { clearTimeout(timeout); }
   }
 
+  // Un aviso idempotente al completar la misión o al recuperar un premio
+  // anterior. Nunca se envían respuestas, nombres ni guardados navideños.
+  async function registerGold() {
+    const owner=session;
+    if (!owner?.goldRegistry || owner.role!=='student' || !['3A','6B'].includes(owner.group) ||
+        owner.goldDone || owner.goldPending || owner.goldTimer || !window.SchoolNavidad?.earnedGold?.()) return;
+    owner.goldPending=true;
+    try {
+      const r=await post({action:'goldClaim',token:owner.token,stars:4095},true);
+      if (r.registered===true) owner.goldDone=true;
+    } catch (error) {
+      // No interferir con el movimiento ni con la partida si falla la red.
+      if (session!==owner || [400,401,403,404].includes(error.status)) return;
+      const delay=Math.min(120000,5000*3**Math.min(owner.goldRetries||0,3));
+      owner.goldRetries=(owner.goldRetries||0)+1;
+      owner.goldTimer=setTimeout(()=>{
+        owner.goldTimer=null;
+        if (session===owner) void registerGold();
+      },delay);
+    } finally { owner.goldPending=false; }
+  }
+
   function updateTotals(value, dates) {
     if (!value) return;
     let changed = false;
@@ -509,6 +531,7 @@
   function resetSession(message, pagehide = false, leaving = false) {
     if (!pagehide) cancelUpdate();
     const signedIn = session;
+    if(signedIn?.goldTimer)clearTimeout(signedIn.goldTimer);
     session = null;
     window.SchoolPartidas?.reset();
     showEditorAccess();
@@ -676,6 +699,7 @@
       }
       setClassmates(guest ? [] : data.classmates);
       session = {token:data.token, playerId:data.playerId, name:displayName(data), group:data.group,
+        goldRegistry:data.goldRegistry===1,
         characterId:characterFor(data), live:data.transport==='ws', repeatScores:data.scoring===2, league:data.league===1,
         role:guest?'guest':teacher?'teacher':staff?'staff':'student'};
       showEditorAccess();
@@ -1111,7 +1135,7 @@
     return crypto.subtle.importKey('raw',Uint8Array.from(key.match(/../g),h=>parseInt(h,16)),'AES-GCM',false,['decrypt']);
   }
   window.SchoolSala = {
-    honorKey,
+    honorKey,registerGold,
     league: () => session?.league===true,
     repeatScores: () => session?.repeatScores===true,
     ...(cabinet ? {enterCabinet,leaveCabinet} : {}),

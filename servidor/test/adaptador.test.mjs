@@ -55,6 +55,180 @@ function fakeSocket() {
   };
 }
 
+// Datos sintéticos y una base SQLite nueva por prueba. Nunca se abre una hoja real.
+const gallery = 'https://insurgentes-galeria-de-oro.angel1232.chatgpt.site';
+const teacherId = letter => 'DOC' + letter.repeat(24);
+const digestGold = value => createHash('sha256').update(value).digest('hex');
+function goldSchool(t) {
+  const storage = storageFor(t);
+  const config = {
+    ROSTER_AS_OF:Date.now(),
+    ROSTER_JSON:[
+      {classId:'3A', rows:[{id:'ID00000001',displayName:'Sol',avatar:'girl'}, {id:'ID00000003',displayName:'Luz'}]},
+      {classId:'6B', rows:[{id:'ID00000002',displayName:'Río',avatar:'boy'}]}
+    ],
+    TEACHER_ACCESS:{'3A':digestGold(teacherId('A')), '6B':digestGold(teacherId('B'))},
+    GUEST_ACCESS:digestGold('INV-00000000')
+  };
+  let room;
+  const wake = () => { room = new SalaEscolar({storage}, config); };
+  wake();
+  const env = {SALA:{idFromName:name=>name, get:()=>({
+    fetch:(url,opts)=>room.fetch(new Request(url,opts))
+  })}};
+  const request = (path, from, body, method = 'POST', extra = {}) => worker.fetch(new Request('https://sala.test'+path,{
+    method, headers:{...(from ? {Origin:from} : {}), ...extra}, body:body && JSON.stringify(body)
+  }),env);
+  async function send(path,from,body,status) {
+    const res = await request(path,from,body);
+    assert.equal(res.status,status);
+    assert.equal(res.headers.get('Access-Control-Allow-Origin'),from);
+    assert.equal(res.headers.get('Cache-Control'),'no-store');
+    const data = await res.json();
+    assert.equal(data.ok,status===200);
+    return data;
+  }
+  const play = (body,status=200) => send('/api/sala',origin,body,status);
+  const login = studentId => play({action:'join',studentId,avatar:'girl'});
+  const claim = (token,status=200) => play({action:'goldClaim',token,stars:4095},status);
+  const report = (id=teacherId('A'),status=200) => send('/api/oro',gallery,{action:'goldReport',teacherId:id},status);
+  return {request,play,login,claim,report,wake,config,db:()=>room.env.DB};
+}
+
+test('oro · el primer registro no cambia al reintentar, ponerse el uniforme, salir o reiniciar la sala',async t=>{
+  const {play,login,claim,report,wake,db,config}=goldSchool(t);
+  const a=await login('ID00000001'), b=await login('ID00000002');
+  await login('ID00000003');
+  const teacher=await login(teacherId('A'));
+  // Una sala anterior ya tiene sesiones y puntos, pero carece de la tabla del evento.
+  db().prepare('DROP TABLE sala_gold_2026').run();
+  wake();
+  const before=db().prepare('SELECT * FROM sala_sessions ORDER BY member_hash').all().results;
+  assert.deepEqual((await report()).rows,[]);
+  const receipt={ok:true,registered:true};
+  const [c1,c2]=await Promise.all([claim(a.token),claim(a.token)]);
+  assert.deepEqual(c1,receipt);
+  assert.deepEqual(c2,receipt);
+  assert.deepEqual(db().prepare('SELECT * FROM sala_sessions ORDER BY member_hash').all().results,before);
+  const stored=db().prepare('SELECT * FROM sala_gold_2026').all().results;
+  assert.equal(stored.length,1);
+  assert.deepEqual(Object.keys(stored[0]).sort(),['avatar','group_id','member_hash','reported_at']);
+  assert.match(stored[0].member_hash,/^[a-f0-9]{64}$/);
+  const first=stored[0].reported_at;
+  await play({...move,token:a.token,gold:true});
+  await play({...move,token:b.token,gold:true,room:'classroom6b'});
+  const current=await report();
+  assert.deepEqual(Object.keys(current).sort(),['asOf','ok','rows','scope']);
+  assert.ok(first<=current.asOf);
+  assert.deepEqual(current.scope,['3A','6B']);
+  const third={name:'Sol',group:'3A',avatar:'girl',reportedAt:first,wearing:true,online:true};
+  const sixth={name:'Río',group:'6B',avatar:'boy',reportedAt:null,wearing:true,online:true};
+  assert.deepEqual(current.rows,[third,sixth]);
+  const restricted=await report(teacherId('B'));
+  assert.deepEqual(restricted.scope,['6B']);
+  assert.deepEqual(restricted.rows,[sixth]);
+  assert.equal(JSON.stringify(restricted).includes('Sol'),false);
+  assert.ok(!/Luz|token|hash|alias|studentId|member|playerId|profileKey|[a-f0-9]{12}/.test(JSON.stringify(current.rows).replace(/\d{13}/g,'')));
+  assert.deepEqual((await play({action:'editor',token:teacher.token})).group,'3A');
+  await play({...move,token:a.token});
+  await play({...move,token:b.token});
+  assert.deepEqual((await report()).rows,[{...third,wearing:false}]);
+  await claim(a.token);
+  await play({action:'leave',token:a.token});
+  await claim(a.token,401);
+  wake();
+  assert.deepEqual((await report()).rows,[{...third,online:false,wearing:false}]);
+  assert.deepEqual((await report(teacherId('B'))).rows,[]);
+  assert.deepEqual((await play({action:'totals'})).totals,{'3A':0,'6B':0});
+  assert.equal(db().prepare('SELECT * FROM sala_awards').first(),null);
+  config.ROSTER_JSON=[];
+  wake();
+  assert.equal((await report()).rows[0].name,a.alias);
+});
+
+test('oro · solo se aceptan las doce estrellas de una sesión de alumno vigente',async t=>{
+  const {play,login,claim,report,db}=goldSchool(t);
+  const teacher=await login(teacherId('A')), guest=await login('INV-00000000');
+  for (const person of [teacher,guest]) {
+    await claim(person.token,403);
+    await play({...move,token:person.token,gold:true});
+  }
+  const old=await login('ID00000002'), student=await login('ID00000002');
+  await claim(old.token,401);
+  for(const stars of [0,12,4094,'4095',4096,null]) {
+    await play({action:'goldClaim',token:student.token,stars},400);
+  }
+  await play({action:'goldClaim',token:student.token,stars:4095,group:'3A'},400);
+  assert.deepEqual((await report()).rows,[]);
+  await claim(student.token);
+  assert.equal((await report(teacherId('B'))).rows[0].name,'Río');
+  const tomorrow=Date.now()+24*3600000;
+  t.mock.method(Date,'now',()=>tomorrow);
+  await claim(student.token,401);
+  assert.equal((await report()).rows[0].online,false);
+});
+
+test('oro · distingue nombres repetidos solo dentro del grupo y conserva alias si no hay listas',async t=>{
+  const {login,claim,report,config,wake}=goldSchool(t);
+  const watch=t.mock.method(globalThis,'fetch',async()=>{throw Error('offline');});
+  config.ROSTER_JSON[0].rows[1].displayName='Sol';
+  config.ROSTER_JSON[1].rows[0].displayName='Sol';
+  const a=await login('ID00000001'), b=await login('ID00000003'), c=await login('ID00000002');
+  for(const person of [a,b,c]) await claim(person.token);
+  const result=await report();
+  assert.deepEqual(result.rows.filter(x=>x.group==='3A').map(x=>x.name).sort(),
+    [a,b].map(p=>'Sol · '+p.alias).sort());
+  assert.equal(result.rows.find(x=>x.group==='6B').name,'Sol');
+  config.ROSTER_JSON='no disponible';
+  config.SHEETS_JSON={'3A':'offline','6B':'offline'};
+  wake();
+  assert.deepEqual((await report()).rows.map(x=>x.name).sort(), [a,b,c].map(p=>p.alias).sort());
+  assert.equal(watch.mock.callCount(),0);
+});
+
+test('oro · la consulta exige autorización docente cada vez, respeta la rotación y limita errores sin bloquear el juego',async t=>{
+  const {config,report,login}=goldSchool(t);
+  const watch = t.mock.method(globalThis,'fetch',async()=>{throw Error('offline');});
+  const now=Date.now();
+  t.mock.method(Date,'now',()=>now);
+  for (const key of ['ID00000001','INV-00000000',teacherId('C')]) {
+    assert.equal((await report(key,401)).code,'invalid_id');
+  }
+  config.TEACHER_ACCESS['3A']=digestGold(teacherId('D'));
+  await report(teacherId('A'),401);
+  await report(teacherId('D'));
+  for(let i=4;i<15;i++)await report(teacherId('F'),401);
+  assert.equal((await report(teacherId('D'),429)).code,'rate_limited');
+  assert.equal((await login('ID00000001')).ok,true);
+  assert.equal(watch.mock.callCount(),0);
+});
+
+test('oro · origen exclusivo, preflight, rutas separadas y sin WebSocket ni credenciales en la URL',async t=>{
+  const {request}=goldSchool(t);
+  const body={action:'goldReport',teacherId:teacherId('A')};
+  const get=await request('/',null,null,'GET');
+  assert.equal((await get.json()).goldRegistry,1);
+  const opts=await request('/api/oro',gallery,null,'OPTIONS');
+  assert.equal(opts.status,204);
+  assert.equal(opts.headers.get('Access-Control-Allow-Origin'),gallery);
+  assert.equal(opts.headers.get('Access-Control-Allow-Headers'),'Content-Type');
+  assert.equal(opts.headers.get('Access-Control-Allow-Methods'),'POST, OPTIONS');
+  for(const from of [null,origin,'https://example.test',gallery+'.example.test']) {
+    for(const method of ['OPTIONS','POST']) {
+      const denied=await request('/api/oro',from,method==='POST'?body:null,method);
+      assert.equal(denied.status,403);
+      assert.equal(denied.headers.has('Access-Control-Allow-Origin'),false);
+    }
+  }
+  assert.equal((await request('/api/oro',gallery,null,'GET',{Upgrade:'websocket'})).status,405);
+  assert.equal((await request('/api/oro',gallery,null,'GET')).status,405);
+  assert.equal((await request('/api/oro?key=unused',gallery,body)).status,400);
+  assert.equal((await request('/api/oro',gallery,{action:'join',studentId:teacherId('A')})).status,400);
+  assert.equal((await request('/api/oro',gallery,{...body,scope:['3A']})).status,400);
+  assert.equal((await request('/api/sala',gallery,body)).status,403);
+  assert.equal((await request('/api/sala',origin,body)).status,400);
+});
+
 test('el esquema se puede reabrir y cada lote confirma o deshace juntos el premio y su saldo', t => {
   const storage = storageFor(t);
   const db = openDatabase(storage);

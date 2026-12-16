@@ -10,7 +10,15 @@ Las hojas se consultan para comprobar la pertenencia al grupo. Se vuelve a consu
 
 La sala indica `goldOutfit: 1` en la portada de estado y en el inicio y la reanudación de sesión. El jugador que lleva el traje de oro añade `gold: true` a su actualización normal de presencia. Al volver al uniforme se omite el campo. El servidor admite el aspecto solo para estudiantes de los dos grupos y lo reenvía a los demás en la misma zona. El WebSocket compacto añade un séptimo valor opcional de 1 a la posición. Se conservan el avatar, los saludos, el intervalo de sincronización y la protección de los nombres frente a invitados.
 
-El aspecto es cosmético. No otorga puntos ni permisos. La elección la controla el cliente al reunir las doce estrellas y se guarda en su perfil local. La sala no recibe respuestas ni el progreso de los retos navideños. Esta actualización no cambia tablas, claves o formato de partida. Después de desplegar el Worker, se puede verificar el soporte de la apariencia con una consulta GET a la raíz pública del servicio.
+El aspecto es cosmético. No otorga puntos ni permisos. La elección la controla el cliente al reunir las doce estrellas y se guarda en su perfil local. La sala no recibe respuestas ni avances parciales.
+
+## Registro navideño de oro
+
+La capacidad `goldRegistry: 1` anuncia que la sala acepta el aviso `goldClaim` de un estudiante con sesión válida. Se envía al completar las doce estrellas y al entrar con ese logro desde un navegador anterior, incluso si el personaje lleva el uniforme. La primera fecha registrada es la del aviso del cliente. Esta información orienta al docente y no valida respuestas ni sirve para asignar calificaciones.
+
+La tabla independiente `sala_gold_2026` guarda la referencia privada del perfil, el grupo, el modelo del personaje y la fecha del primer aviso. Se crea al abrir la base sin alterar las partidas ni los puntos. El registro sobrevive a la desconexión. Los perfiles que no vuelvan a conectarse con su avance local no se pueden recuperar retrospectivamente.
+
+La consulta de solo lectura `POST /api/oro` requiere el origen exacto del visor y la credencial docente vigente. La vista de Ángel abarca ambos grupos y la de Emilio, 6.º B. No inicia partidas. La lista incluye solo los premios registrados y los trajes que se ven en la sala en ese momento. Si el cliente aún no reportó el premio, la fecha queda vacía. Se excluyen IDs de entrada, claves, identificadores internos y ubicaciones. La señal de presencia caduca a los 35 segundos.
 
 ## Recuperación de la aventura
 

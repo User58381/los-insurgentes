@@ -320,6 +320,8 @@
     function sync(){
       button.hidden=!eligible;
       canWear=!!(eligible&&!preview&&record?.data.gold&&record.data.stars===ALL);
+      // El premio se registra también al volver con el uniforme normal.
+      if(earnedGold())window.SchoolSala?.registerGold?.();
       if(eligible)button.textContent='★ Misión navideña · '+count(record.data.stars)+'/12';
       if(pine&&eligible){
         const n=count(record.data.stars);
@@ -327,6 +329,9 @@
         pine.classList.toggle('nv-complete',n===12);
         pine.setAttribute('aria-label','Abrir misiones navideñas en el pino. '+n+' de 12 estrellas');
       }
+    }
+    function earnedGold(){
+      return !!(eligible&&!preview&&record?.data.stars===ALL);
     }
     function treeTarget(player){
       if(!eligible||!record||!nearTree(player))return null;
@@ -610,7 +615,7 @@
       menu(dialog,x,y,a,t);
     }
     return {init,join,leave,isOpen,key,pad,close,treeTarget,visitTree,placeWorld,starTarget,visitStar,onSoundChange,guidedIndex,objective,
-      wantsIntro:()=>!!pending,offer:()=>{if(pending)open(pending==='movie');},wearing:()=>canWear};
+      wantsIntro:()=>!!pending,offer:()=>{if(pending)open(pending==='movie');},wearing:()=>canWear,earnedGold};
   }
   return {create,normalize,openRecord,arrival,count,nearTree};
 });

@@ -1,4 +1,4 @@
-import api from './sala.mjs';
+import api, { REPORT_ORIGIN, REPORT_PATH } from './sala.mjs';
 import { openDatabase } from './sqlite.mjs';
 
 const origin = 'https://user58381.github.io';
@@ -6,9 +6,9 @@ const path = '/api/sala';
 const maxBytes = 2048;
 const isSocket = request => request.headers.get('Upgrade')?.toLowerCase() === 'websocket';
 
-function failure(status, code) {
-  const headers = {'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'};
-  if (status !== 403) headers['Access-Control-Allow-Origin'] = origin;
+function failure(status, code, allowed = origin) {
+  const headers = {'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', Vary:'Origin'};
+  if (status !== 403) headers['Access-Control-Allow-Origin'] = allowed;
   return Response.json({ok: false, code}, {status, headers});
 }
 
@@ -36,21 +36,24 @@ export default {
     if (url.pathname === '/' && request.method === 'GET' && !isSocket(request)) {
       return api.fetch(request, env, ctx);
     }
-    if (url.pathname !== path) return failure(404, 'not_found');
-    if (request.headers.get('Origin') !== origin) return failure(403, 'forbidden');
+    const report = url.pathname === REPORT_PATH;
+    if (!report && url.pathname !== path) return failure(404, 'not_found');
+    const allowed = report ? REPORT_ORIGIN : origin;
+    if (request.headers.get('Origin') !== allowed) return failure(403, 'forbidden');
+    if (report && request.headers.has('Upgrade')) return failure(405, 'invalid_request', allowed);
     if (request.method === 'OPTIONS') return api.fetch(request, env, ctx);
     const websocket = isSocket(request) && request.method === 'GET';
-    if (!websocket && request.method !== 'POST') return failure(405, 'invalid_request');
+    if (!websocket && request.method !== 'POST') return failure(405, 'invalid_request', allowed);
     try {
       const body = websocket ? null : await boundedBody(request);
-      if (!websocket && !body) return failure(400, 'invalid_request');
+      if (!websocket && !body) return failure(400, 'invalid_request', allowed);
       const sala = env.SALA.get(env.SALA.idFromName('los-insurgentes'));
       if (websocket) return await sala.fetch(request);
       // Copy only the edge-provided IP, never a caller-supplied forwarding chain.
       const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
-      return await sala.fetch(url.href, {method: 'POST', body, headers: {Origin: origin, 'X-Sala-IP': ip}});
+      return await sala.fetch(url.href, {method: 'POST', body, headers: {Origin: allowed, 'X-Sala-IP': ip}});
     } catch {
-      return failure(503, 'unavailable');
+      return failure(503, 'unavailable', allowed);
     }
   }
 };
@@ -75,10 +78,13 @@ export class SalaEscolar {
   }
 
   fetch(request) {
-    if (request.headers.get('Origin') !== origin) return failure(403, 'forbidden');
+    const report = new URL(request.url).pathname === REPORT_PATH;
+    const allowed = report ? REPORT_ORIGIN : origin;
+    if (request.headers.get('Origin') !== allowed) return failure(403, 'forbidden');
+    if (report && request.headers.has('Upgrade')) return failure(405, 'invalid_request', allowed);
     if (!isSocket(request)) {
       const ip = request.headers.get('X-Sala-IP') || 'unknown';
-      const input = new Request(request, {headers: {Origin: origin, 'CF-Connecting-IP': ip}});
+      const input = new Request(request, {headers: {Origin: allowed, 'CF-Connecting-IP': ip}});
       return api.fetch(input, this.env, this.ctx);
     }
 

@@ -4,6 +4,8 @@ import { readWorld, spinGroup } from './world.mjs';
 
 // Entry point for the shared school rooms. All sheet access is server-side.
 const ORIGIN = 'https://user58381.github.io';
+export const REPORT_ORIGIN = 'https://insurgentes-galeria-de-oro.angel1232.chatgpt.site';
+export const REPORT_PATH = '/api/oro';
 const GROUPS = ['3A', '6B'];
 const ROOMS = { outside: [1215, 1295], classroom: [1280, 800], classroom6b: [1280, 800], juntas: [1280, 800], direccion: [1280, 800] };
 const DIRECTIONS = new Set(['down', 'up', 'left', 'right']);
@@ -329,7 +331,7 @@ function onlineList(rows) {
 function sessionResponse(env, identity, peers, groupsScore, personal, guestPoints = 0) {
   const guest = identity.group === 'G';
   return {
-    ...identity, scoring:2, league:1, goldOutfit:1, transport:'ws', classmates:guest ? [] : classmates(env),
+    ...identity, scoring:2, league:1, goldOutfit:1, goldRegistry:1, transport:'ws', classmates:guest ? [] : classmates(env),
     personalPoints: guest ? guestPoints : personal.results[0].points, cloud:guest ? null : cloudFrom(personal.results[0]),
     ...onlineList(visiblePeers(peers.results, guest)),
     ...scoreboard(groupsScore.results)
@@ -369,6 +371,11 @@ async function findMember(env, id, requestedGroup, now) {
   const matches = ranked.filter(Boolean);
   return matches.length === 1 ? matches[0] : null;
 }
+async function playerAlias(env, member) {
+  const animals = ['Colibrí', 'Jaguar', 'Mapache', 'Zorro', 'Conejo', 'Águila', 'Venado', 'Tortuga'];
+  const pseudonym = await keyed(env, 'alias:' + member);
+  return animals[parseInt(pseudonym.slice(0, 2), 16) % animals.length] + ' ' + pseudonym.slice(2, 6).toUpperCase();
+}
 async function join(request, env, input) {
   const now = Date.now(), id = cleanId(input.studentId);
   const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
@@ -396,11 +403,9 @@ async function join(request, env, input) {
   const avatar = reviewed?.avatar==='girl'?'girl':'boy';
   const displayName = teacher?.displayName || verifiedName(reviewed) || match.displayName || (group === '3A' ? 'Jugador de 3.º A' : 'Jugador de 6.º B');
   const token = randomHex(32), playerId = randomHex(12), expiresAt = now + AGES.session;
-  const animals = ['Colibrí', 'Jaguar', 'Mapache', 'Zorro', 'Conejo', 'Águila', 'Venado', 'Tortuga'];
-  const pseudonym = await keyed(env, 'alias:' + member);
+  const alias = await playerAlias(env, member);
   const profileKey = await keyed(env, 'profile:' + member);
   const hash = await tokenHash(token);
-  const alias = animals[parseInt(pseudonym.slice(0, 2), 16) % animals.length] + ' ' + pseudonym.slice(2, 6).toUpperCase();
   // The primary key gives one presence per student, including simultaneous joins.
   const [, , groupsScore, personal] = await joinStage('J07', () => env.DB.batch([
     env.DB.prepare('DELETE FROM sala_sessions WHERE expires_at <= ?').bind(now),
@@ -501,6 +506,101 @@ async function editor(env, token) {
   const {active, teacher} = authenticated(env, hash, Date.now());
   if (!teacher) fail('teacher_only');
   return {role:'teacher', group:active.group_id, characterId:active.character_id};
+}
+
+// A report from the player's local save is separate from both the score
+// ledger and the cosmetic bit in sync. It never grants an award or a session.
+async function goldClaim(env, input) {
+  if (input.stars !== 4095 || Object.keys(input).length !== 3) fail('invalid_request');
+  const hash = await sessionHash(input.token);
+  const now = Date.now();
+  const {active, teacher} = authenticated(env, hash, now);
+  if (teacher || !GROUPS.includes(active.group_id)) fail('forbidden');
+  env.DB.prepare(`INSERT INTO sala_gold_2026 (member_hash, group_id, reported_at, avatar)
+    VALUES (?, ?, ?, ?) ON CONFLICT(member_hash) DO NOTHING`)
+    .bind(active.member_hash, active.group_id, now, active.base_avatar === 'girl' ? 'girl' : 'boy').run();
+  return {registered:true};
+}
+
+async function reportScope(request, env, input) {
+  if (input.action !== 'goldReport' || Object.keys(input).length !== 2 ||
+      typeof input.teacherId !== 'string') fail('invalid_request');
+  // Use a separate failure bucket so opening the gallery cannot block the
+  // game's login on the school's shared network. No teacher session is created.
+  const period = Math.floor(Date.now() / AGES.limits);
+  const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+  const bucket = await keyed(env, 'gold-report:' + period + ':' + ip);
+  const id = cleanId(input.teacherId);
+  const teacher = TEACHER_ID.test(id) && await findTeacher(env, id);
+  const now = Date.now();
+  const limit = env.DB.prepare('SELECT failures FROM sala_login_limits WHERE bucket = ?').bind(bucket).first();
+  if (limit?.failures >= MAX_FAILURES) fail('rate_limited');
+  if (!teacher) {
+    env.DB.batch([
+      env.DB.prepare('DELETE FROM sala_login_limits WHERE resets_at <= ?').bind(now),
+      env.DB.prepare(`INSERT INTO sala_login_limits(bucket, failures, resets_at) VALUES (?, 1, ?)
+        ON CONFLICT(bucket) DO UPDATE SET failures = failures + 1`).bind(bucket, (period+1)*AGES.limits)
+    ]);
+    fail('invalid_id');
+  }
+  return teacher.group === '3A' ? GROUPS : [teacher.group];
+}
+
+async function localRoster(env, group) {
+  const cached = cache(env).rosters?.[group];
+  if (cached) return cached;
+  // Reuse the last authorized roster. A gallery refresh never requests
+  // a spreadsheet, and a missing snapshot must not hide a student's report.
+  const row = env.DB.prepare('SELECT * FROM sala_groups WHERE group_id=?').bind(group).first();
+  const snapshot = setting(env.ROSTER_JSON, []).find(item => item.classId === group);
+  return loadGroup(env, group, null, snapshot, env.ROSTER_AS_OF, row, Date.now());
+}
+
+async function goldReport(request, env, input) {
+  const scope = await reportScope(request, env, input);
+  const asOf = Date.now();
+  // Take a consistent snapshot before awaiting any roster lookup. No need
+  // to change zones, impersonate a player or query a movement endpoint.
+  live(env, asOf);
+  const records = new Map();
+  for (const group of scope) {
+    const rows = env.DB.prepare('SELECT member_hash, avatar, reported_at FROM sala_gold_2026 WHERE group_id=?')
+      .bind(group).all().results;
+    for (const row of rows) records.set(row.member_hash, {
+      group, avatar:row.avatar, reportedAt:row.reported_at, online:false, wearing:false
+    });
+  }
+  for (const [member, {player}] of presence(env)) {
+    if (!scope.includes(player.group) || player.role) continue;
+    const record = records.get(member);
+    if (record) {
+      record.online = true;
+      record.wearing = player.gold === true;
+    } else if (player.gold === true) {
+      // An older client can show a costume without a 12-star report.
+      records.set(member, {group:player.group, avatar:player.avatar === 'girl' ? 'girl' : 'boy',
+        reportedAt:null, online:true, wearing:true});
+    }
+  }
+  const lists = new Map(), counts = new Map();
+  const names = await Promise.all([...records].map(async ([member, record]) => {
+    const reviewed = profile(env, record.group, member);
+    let name = verifiedName(reviewed);
+    if (!name) {
+      if (!lists.has(record.group)) lists.set(record.group, localRoster(env, record.group).catch(() => null));
+      const list = await lists.get(record.group);
+      name = verifiedName({displayName:list?.members.get(list.short ? member.slice(0,32) : member)});
+    }
+    const label = record.group + ':' + name.toLocaleLowerCase('es');
+    counts.set(label, 1 + (counts.get(label) || 0));
+    return {member, record, name, label};
+  }));
+  const rows = await Promise.all(names.map(async ({member, record, name, label}) => {
+    if (!name) name = await playerAlias(env, member);
+    else if (counts.get(label) > 1) name += ' · ' + await playerAlias(env, member);
+    return {name, ...record};
+  }));
+  return {asOf, scope, rows};
 }
 
 async function leave(env, input) {
@@ -624,8 +724,9 @@ async function score(env, input) {
 
 function response(request, data, status) {
   const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', Vary: 'Origin', 'X-Content-Type-Options': 'nosniff' };
-  if (request.headers.get('Origin') === ORIGIN) {
-    headers['Access-Control-Allow-Origin'] = ORIGIN;
+  const allowed = new URL(request.url).pathname === REPORT_PATH ? REPORT_ORIGIN : ORIGIN;
+  if (request.headers.get('Origin') === allowed) {
+    headers['Access-Control-Allow-Origin'] = allowed;
     headers['Access-Control-Allow-Methods'] = 'POST, OPTIONS';
     headers['Access-Control-Allow-Headers'] = 'Content-Type';
     headers['Access-Control-Max-Age'] = '600';
@@ -636,11 +737,13 @@ export default {
   async fetch(request, env, ctx) {
     try {
       const origin = request.headers.get('Origin');
-      if (origin && origin !== ORIGIN) fail('forbidden');
-      const path = new URL(request.url).pathname;
-      if (!['/', '/api/sala'].includes(path)) fail('not_found');
+      const url = new URL(request.url), path = url.pathname;
+      const report = path === REPORT_PATH;
+      if (report ? origin !== REPORT_ORIGIN : origin && origin !== ORIGIN) fail('forbidden');
+      if (report && (url.search || url.hash || request.headers.has('Upgrade'))) fail('invalid_request');
+      if (!report && !['/', '/api/sala'].includes(path)) fail('not_found');
       if (request.method === 'OPTIONS') return response(request, null, 204);
-      if (request.method === 'GET' && path === '/') return response(request, { ok: true, servicio: 'Sala Los Insurgentes', scoring:2, league:1, goldOutfit:1 }, 200);
+      if (request.method === 'GET' && path === '/') return response(request, { ok: true, servicio: 'Sala Los Insurgentes', scoring:2, league:1, goldOutfit:1, goldRegistry:1 }, 200);
       if (request.method !== 'POST') fail('invalid_request');
       if (Number(request.headers.get('Content-Length')) > 2048) fail('invalid_request');
       const text = await request.text();
@@ -649,8 +752,13 @@ export default {
       try { input = JSON.parse(text); } catch { fail('invalid_request'); }
       if (!input || typeof input !== 'object') fail('invalid_request');
       env = configured(env);
+      if (report) return response(request, {ok:true, ...await goldReport(request, env, input)}, 200);
       let result;
       switch (input.action) {
+        case 'goldClaim':
+          if (path !== '/api/sala' || origin !== ORIGIN) fail('forbidden');
+          result = await goldClaim(env, input);
+          break;
         case 'join': result = await join(request, env, input); break;
         case 'resume': result = await resume(env, input.token); break;
         case 'sync': result = await sync(env, input, ctx); break;

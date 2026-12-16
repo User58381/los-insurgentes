@@ -20,6 +20,10 @@ const schema = [
      member_hash TEXT PRIMARY KEY, player_id TEXT NOT NULL, seq INTEGER NOT NULL,
      rev INTEGER NOT NULL, payload TEXT NOT NULL
    ) WITHOUT ROWID`,
+  `CREATE TABLE IF NOT EXISTS sala_gold_2026 (
+     member_hash TEXT PRIMARY KEY, group_id TEXT NOT NULL CHECK (group_id IN ('3A','6B')),
+     reported_at INTEGER NOT NULL, avatar TEXT NOT NULL CHECK (avatar IN ('boy','girl'))
+   ) WITHOUT ROWID`,
   `CREATE TABLE IF NOT EXISTS sala_login_limits (
      bucket TEXT PRIMARY KEY, failures INTEGER NOT NULL, resets_at INTEGER NOT NULL
    )`,
