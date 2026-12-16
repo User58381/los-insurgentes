@@ -329,7 +329,7 @@ function onlineList(rows) {
 function sessionResponse(env, identity, peers, groupsScore, personal, guestPoints = 0) {
   const guest = identity.group === 'G';
   return {
-    ...identity, scoring:2, league:1, transport:'ws', classmates:guest ? [] : classmates(env),
+    ...identity, scoring:2, league:1, goldOutfit:1, transport:'ws', classmates:guest ? [] : classmates(env),
     personalPoints: guest ? guestPoints : personal.results[0].points, cloud:guest ? null : cloudFrom(personal.results[0]),
     ...onlineList(visiblePeers(peers.results, guest)),
     ...scoreboard(groupsScore.results)
@@ -529,6 +529,9 @@ async function sync(env, input, ctx) {
   const guest = active.group_id === 'G';
   remember(env,{...(teacher ? {role:'teacher'} : guest ? {role:'guest'} : active.group_id==='P' ? {role:'staff'} : {}), playerId, alias:active.alias, displayName:active.display_name, group:active.group_id,
     joinedAt:active.joined_at, room, x, y, dir, avatar:active.base_avatar, characterId:active.character_id,
+    // Only a cosmetic choice, like a greeting. Absence resets it on legacy
+    // clients. Never use this bit to grant progress, points or permissions.
+    gold:!teacher&&GROUPS.includes(active.group_id)&&input.gold===true?true:undefined,
     greetedAt:greeting==='hola' && last<=now-AGES.greeting ? now : last}, active.member_hash,active.expires_at,now);
   // A practice kick can move the shared ball, but carries no scorer.
   const scorer = teacher || active.group_id==='P' ? {memberHash:null,group:null,playerId:null} :
@@ -637,7 +640,7 @@ export default {
       const path = new URL(request.url).pathname;
       if (!['/', '/api/sala'].includes(path)) fail('not_found');
       if (request.method === 'OPTIONS') return response(request, null, 204);
-      if (request.method === 'GET' && path === '/') return response(request, { ok: true, servicio: 'Sala Los Insurgentes', scoring:2, league:1 }, 200);
+      if (request.method === 'GET' && path === '/') return response(request, { ok: true, servicio: 'Sala Los Insurgentes', scoring:2, league:1, goldOutfit:1 }, 200);
       if (request.method !== 'POST') fail('invalid_request');
       if (Number(request.headers.get('Content-Length')) > 2048) fail('invalid_request');
       const text = await request.text();

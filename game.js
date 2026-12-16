@@ -131,6 +131,7 @@
   }
   function setSound(enabled) {
     soundOn=enabled;music.setEnabled(enabled);
+    window.SchoolNavidad?.onSoundChange(enabled);
     window.TheaterRehearsal.setEnabled(enabled);
     try{localStorage.setItem('insurgentes-sound',enabled?'yes':'no');}catch(_){}
     updateSoundButton();if(enabled)void activateSound();
@@ -630,6 +631,16 @@
       }
     }
   }
+  function treeAvailable(){
+    return state.phase==='play'&&!state.quiz&&!mapOpen&&!schoolEditorOpen&&
+      !settingsOpen()&&!window.CharacterSelect.isOpen()&&!document.querySelector('dialog[open]');
+  }
+  function nearbyAction(){
+    // Keep the existing hosts, the theater and other actions reachable.
+    const regular=G.nearby(state);
+    if(state.scene!=='outside'||!window.SchoolNavidad)return regular;
+    return window.SchoolNavidad.starTarget(state.player,regular)||regular||window.SchoolNavidad.treeTarget(state.player);
+  }
   function interact() {
     if(window.RominaHideSeek.isOpen()){window.RominaHideSeek.action();return;}
     if(trompoPaused){toggleTrompoPause();return null;}
@@ -638,7 +649,9 @@
     if(state.phase==='uniform')return closeUniformGuide();
     if(mapOpen)return null;
     if(state.quiz){if(state.quiz.correct)nextQuestion();return null;}
-    const target=G.nearby(state)?.id;
+    const target=nearbyAction()?.id;
+    if(target==='estrella'){window.SchoolNavidad.visitStar();return target;}
+    if(target==='navidad'){window.SchoolNavidad.visitTree();return target;}
     if(target==='honor'){window.SchoolHonor.open();return;}
     if(target==='oliver'&&state.phase==='play'&&offerTeam('trompo',()=>{
       if(G.startTrompo(state)){drainEvents();syncMusic();syncUI();}
@@ -798,7 +811,8 @@
     setText('player-name',identity||p.name+' · '+(p.kind==='staff'?(C.find(G,p.id)?.group||'Personal'):classroomLabel()));
     const title=identity||'Juegas como '+p.name;
     if($('player-name').title!==title)$('player-name').title=title;
-    setText('objective',window.RominaHideSeek.isOpen()?'Encuentra a los cinco compañeros escondidos en la explanada.':G.objective(state));
+    setText('objective',window.RominaHideSeek.isOpen()?'Encuentra a los cinco compañeros escondidos en la explanada.':
+      (state.phase==='play'&&window.SchoolNavidad?.objective())||G.objective(state));
     const stars=Object.values(state.completed).filter(Boolean).length;
     setText('stars','★'.repeat(stars)+'☆'.repeat(3-stars));
     const livePoints=window.SchoolSala?.personalPoints?.();
@@ -807,7 +821,7 @@
     if(points.dataset.compact!==score+' pts')points.dataset.compact=score+' pts';
     setText('location-tag',Dir.has(state.scene)?Dir.names[state.scene]:state.scene==='classroom6b'?'Salón 6.º B · Maestro '+guides.sixth:state.scene==='classroom'?G.STATIONS.classroom.name:p.y>1150?'Entrada · Los Insurgentes':p.y<520?'Cancha de fútbol':Math.hypot(p.x-G.SCOREBOARD.x,p.y-G.SCOREBOARD.y)<65?'Marcador · Explanada':p.y>960?'Fuente y mural':'Patio de la escuela');
     const playing=state.phase==='play'&&!state.quiz&&!mapOpen&&!schoolEditorOpen;
-    const target=playing?G.nearby(state):null;
+    const target=playing?nearbyAction():null;
     setHidden($('interaction'),!target);
     const actionLabel=target?.id==='arcade'?'Maquinita · Mario 1 y Pac-Man':target?.label;
     setText('interaction-label',actionLabel||'');
@@ -839,14 +853,25 @@
     ctx.shadowColor='#092b27';ctx.shadowBlur=3;ctx.fillText(label,0,28);ctx.restore();
   }
   function drawStudentSprite(context,student,unitHeight) {
+    const gold=student.kind!=='staff'&&(student.gold===true||student===state.player&&window.SchoolNavidad?.wearing());
     C.draw(context,G,images,student,state.schoolDay,student.x,student.y,unitHeight,student.facing,
-      {walking:student.walking,time:student.time,reducedMotion:media.matches});
+      {walking:student.walking,time:student.time,reducedMotion:media.matches,gold});
+    if(gold){
+      context.save();
+      for(let i=-1;i<=1;i++){
+        const phase=media.matches?0:Math.round(Math.sin((student.time||0)*3+i));
+        const x=student.x+i*8,y=student.y-unitHeight-7+3*Math.abs(i)+phase;
+        context.fillStyle='#70370b';context.fillRect(x-4,y-1,8,3);context.fillRect(x-1,y-4,3,9);
+        context.fillStyle='#ffd331';context.fillRect(x-3,y,7,1);context.fillRect(x,y-3,1,7);
+        context.fillStyle='#fffde0';context.fillRect(x-1,y-1,3,3);
+      }
+      context.restore();
+    }
   }
   function drawPlayer() {
     const p=state.player;
     ctx.save();ctx.fillStyle='#142f2945';ctx.beginPath();ctx.ellipse(p.x,p.y-1,12,4.2,0,0,Math.PI*2);ctx.fill();
     if(p.kind==='staff')C.draw(ctx,G,images,p,state.schoolDay,p.x,p.y,53,p.facing,{walking:p.walking,time:p.time,reducedMotion:media.matches});
-    else if(window.SchoolNavidad?.wearing())window.SchoolNavidad.drawGold(ctx,p.x,p.y,45,k=>drawStudentSprite(k,p,45));
     else drawStudentSprite(ctx,p,45);
     ctx.restore();
   }
@@ -1066,6 +1091,8 @@
     ctx.fillStyle='#13382e';ctx.fillRect(0,0,width,height);
     const oliver=G.classmateAnchor(state,'oliver');
     placeInvitation('oliver-invitation',oliver,48);
+    view.holidayStar=window.SchoolNavidad?.placeWorld(state.phase==='play'&&!state.quiz&&!mapOpen&&!schoolEditorOpen&&
+      !settingsOpen(),camera,scale,width,height,headerHeight,time);
     placeInvitation('criss-invitation',G.TEACHERS.find(t=>t.id==='criss').positions.outside,61);
     ctx.save();ctx.translate(width/2,height/2);ctx.scale(scale,scale);ctx.translate(-camera.x,-camera.y);
     ctx.imageSmoothingEnabled=false;
@@ -1091,14 +1118,15 @@
         if(romina?.station)drawActivitySign(romina,'🔎');
         else if(romina){ctx.save();ctx.font='bold 13px Trebuchet MS';ctx.textAlign='center';ctx.strokeStyle='#173f3c';ctx.lineWidth=4;ctx.fillStyle='#ffe295';ctx.strokeText('🔎 '+guides.search+' · Escondidas',romina.x,romina.y-47);ctx.fillText('🔎 '+guides.search+' · Escondidas',romina.x,romina.y-47);ctx.restore();}
       }
-      marker(view,998,1016,'Sumas',state.completed.fountain,time);
-      marker(view,G.CLASSROOM_DOOR.x,G.CLASSROOM_DOOR.y-2,classroomLabel(),state.completed.classroom,time);
+      const looking=window.SchoolNavidad?.guidedIndex();
+      if(looking!==0)marker(view,998,1016,'Sumas',state.completed.fountain,time);
+      if(looking!==3)marker(view,G.CLASSROOM_DOOR.x,G.CLASSROOM_DOOR.y-2,classroomLabel(),state.completed.classroom,time);
       if(onScreen(view,G.EMILIO_DOOR.x,G.EMILIO_DOOR.y,33,68,0)){
         ctx.save();ctx.translate(G.EMILIO_DOOR.x,G.EMILIO_DOOR.y-49);
         ctx.fillStyle='#173e42';ctx.fillRect(-28,-12,56,22);ctx.strokeStyle='#9ce0ca';ctx.lineWidth=2;ctx.strokeRect(-28,-12,56,22);
         ctx.font='bold 12px Trebuchet MS';ctx.textAlign='center';ctx.fillStyle='#ffedce';ctx.fillText(guides.sixth,0,3);ctx.restore();
       }
-      marker(view,643,413,'Números',state.completed.field,time);
+      if(looking!==5)marker(view,643,413,'Números',state.completed.field,time);
       const theater=G.THEATER,bob=media.matches?0:Math.sin(time*2.5)*3;
       if(onScreen(view,theater.x,theater.y,48,84,10)){
         ctx.save();ctx.translate(theater.x,theater.y-46+bob);ctx.fillStyle='#173f3ce8';ctx.strokeStyle='#ffe09a';ctx.lineWidth=1.5;
@@ -1696,7 +1724,9 @@
         window.SchoolNavidad.init({
           avatar:()=>({game:G,characters:C,images,actor:state.player,day:state.schoolDay}),
           changed:settingsVisibility,closeMap,focus:()=>canvas.focus({preventScroll:true}),
-          sound:()=>soundOn,tone:playTone
+          sound:()=>soundOn,tone:playTone,canVisit:treeAvailable,voiceContext:()=>music.context,
+          onReading:active=>{if(!window.SchoolMemory?.isOpen())music.setDucked?.(active);},
+          scene:()=>state.scene,direction:Dir,notify:showToast
         });
         return window.SchoolNavidad;
       }).catch(()=>{navidadLoading=null;return null;});

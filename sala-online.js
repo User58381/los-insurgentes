@@ -118,8 +118,8 @@
             if (Array.isArray(data.online)) socket.roster = data.online;
             if (!socket.roster) throw Error('Falta la lista de la sala.');
             data.online = socket.roster;
-            data.players = data.moves.map(([i,x,y,dir,avatar,greetedAt]) => ({
-              ...socket.roster[i],x,y,dir,avatar,greetedAt,greeting:greetedAt?'hola':null
+            data.players = data.moves.map(([i,x,y,dir,avatar,greetedAt,gold]) => ({
+              ...socket.roster[i],x,y,dir,avatar,greetedAt,greeting:greetedAt?'hola':null,gold:gold===1
             }));
           }
           if (data?.ok) finish(null,data);
@@ -759,6 +759,7 @@
         from = positionAt(previous, time, period);
       }
       updated.set(p.playerId, {playerId: p.playerId, name: displayName(p), group: p.group, room: p.room,
+        gold:p.gold===true&&(p.group==='3A'||p.group==='6B')&&!staffSprite(p),
         x: p.x, y: p.y, dir: p.dir, avatar: typeof p.avatar === 'string' ? p.avatar : 'boy',
         fromX: from.x, fromY: from.y, start: time, moving: Math.hypot(p.x - from.x, p.y - from.y) > 2,
         greeting: p.greeting === 'hola' && Number.isFinite(p.greetedAt) ? p.greetedAt : 0});
@@ -776,7 +777,8 @@
       const worldRequest = window.SchoolWorld?.request?.() || {};
       const match = current.league ? window.SchoolPartidas?.request() : null;
       const sent = performance.now();
-      const data = await movement({action: 'sync', token: current.token, ...hooks.position(), ...worldRequest, ...(match?{match}:{}), ...(save?{save}:{}), ...(greeting ? {greeting: 'hola'} : {})});
+      const gold=current.role==='student'&&window.SchoolNavidad?.wearing();
+      const data = await movement({action: 'sync', token: current.token, ...hooks.position(), ...(gold?{gold:true}:{}), ...worldRequest, ...(match?{match}:{}), ...(save?{save}:{}), ...(greeting ? {greeting: 'hola'} : {})});
       if (session !== current) return;
       if(save)window.SchoolCloud.acknowledge(save,data.saved);
       if (!Array.isArray(data.players)) throw new Error();
@@ -878,7 +880,7 @@
         const staff=staffSprite(person) && window.SchoolGame?.TEACHERS?.find(t=>t.id===person.characterId);
         if(staff)sprite(context, {...staff,kind:'staff',x,y,facing:peer.dir,time,walking},53);
         else sprite(context, {kind: 'student', groupCode: peer.group, style: peer.avatar === 'girl' ? 'girl' : 'boy',
-          x, y, facing: peer.dir, time, walking}, 45);
+          x, y, facing: peer.dir, time, walking,gold:peer.gold}, 45);
       }
     }
 
@@ -901,8 +903,12 @@
       let width = Math.min(natural, bounds ? view.right-view.left-8 : Infinity);
       // Keep the local name inside the viewport, even at the corners of the field.
       let center = bounds ? Math.max(view.left+width/2+4, Math.min(view.right-width/2-4, x)) : x;
-      const above = y - (staffSprite(member) ? 77 : 69);
+      const gold=self?window.SchoolNavidad?.wearing():peer.gold;
+      const above = y - (staffSprite(member)||gold ? 77 : 69);
       let labelTop = bounds && above < view.top+3 ? y+11 : above;
+      const star=view?.holidayStar;
+      if(star&&Math.abs(center-star.x)<width/2+star.r&&
+        labelTop<star.y+star.r&&labelTop+16>star.y-star.r)labelTop=star.y-star.r-18;
       // Al saludar desde el frente, colocar el nombre bajo los pies para
       // que se vean el rostro y la gorra de la persona que está saludando.
       if(bounds && view.greeters?.some(a=>Math.abs(center-a.x)<width/2+16 &&
@@ -928,9 +934,9 @@
         context.beginPath(); context.moveTo(x, top + 16); context.lineTo(x, y - 46); context.stroke();
       }
       if (view && (top + 20 < view.viewportTop || top - 4 > view.bottom)) continue;
-      context.fillStyle = '#18343e'; context.strokeStyle = accent; context.lineWidth = 1.5;
+      context.fillStyle = gold?'#452344':'#18343e'; context.strokeStyle = gold?'#ffda62':accent; context.lineWidth = 1.5;
       context.beginPath(); context.roundRect(center - width / 2, top, width, 16, 5); context.fill(); context.stroke();
-      context.fillStyle = greeting ? '#ffe68f' : '#fff'; context.fillText(label, center, top + 8, width - 13);
+      context.fillStyle = greeting||gold ? '#ffe68f' : '#fff'; context.fillText(label, center, top + 8, width - 13);
     }
     context.restore();
     return placed;

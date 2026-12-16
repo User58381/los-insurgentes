@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { inSeason, normalize, openRecord, count, arrival } = require('../navidad');
+const { nearTree, normalize, openRecord, count, arrival } = require('../navidad');
 const { timing } = require('../navidad-actor');
 const { places, track, questions } = require('../navidad-retos');
 const repo = file => path.resolve(__dirname, '..', file);
@@ -13,11 +13,14 @@ const mem = () => {
   return { data, getItem: key => data.get(key), setItem: (key, val) => data.set(key, val) };
 };
 
-test('La invitación respeta los dos límites del horario local de Matamoros', () => {
-  for (const [utc, expected] of [
-    ['2026-12-15T05:59:59Z',false], ['2026-12-15T06:00:00Z',true],
-    ['2027-01-11T05:59:59Z',true], ['2027-01-11T06:00:00Z',false]
-  ]) assert.equal(inSeason(new Date(utc)),expected);
+test('El evento es permanente y conserva el estreno único de cada perfil', () => {
+  const active={group:'3A',role:'student'};
+  for(const day of ['2026-09-13','2026-12-24','2027-02-01','2028-06-10']){
+    assert.equal(arrival(active,normalize(),false,new Date(day)),'movie');
+    assert.equal(arrival(active,normalize({filmStarted:true}),false,new Date(day)),'menu');
+  }
+  assert.ok(nearTree({x:150,y:845})&&nearTree({x:187,y:904}));
+  assert.ok(!nearTree({x:340,y:845}));
 });
 
 test('El primer ingreso reproduce una vez y los siguientes abren el menú incluso al saltar', () => {
@@ -55,12 +58,12 @@ test('Una invitación antigua no impide el estreno y nunca se repite una histori
   assert.ok(b.data.gold);
 });
 
-test('El estreno respeta grupos, invitados, fin de temporada y vista docente temporal', () => {
+test('El estreno respeta grupos, invitados y vista docente temporal', () => {
   const now=new Date('2026-12-25T12:00:00Z');
   for(const profile of [null,{group:'G',role:'guest'},{group:'3A',role:'guest'},{group:'P',role:'staff'},{group:'4B'}])
     assert.equal(arrival(profile,normalize(),false,now),'');
   assert.equal(arrival({group:'6B',role:'teacher',temporary:true},normalize(),false,now),'menu');
-  assert.equal(arrival({group:'3A'},normalize(),false,new Date('2027-01-11T12:00:00Z')),'');
+  assert.equal(arrival({group:'3A'},normalize(),false,new Date('2027-01-11T12:00:00Z')),'movie');
 });
 
 test('Los registros solo aceptan claves de perfil y no pisan el progreso escolar', () => {

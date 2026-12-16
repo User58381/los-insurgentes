@@ -6,6 +6,12 @@ Al entrar o reanudar una sesión válida, cada personaje de 6.º B incluye su c�
 
 Las hojas se consultan para comprobar la pertenencia al grupo. Se vuelve a consultar como máximo cada cinco minutos por grupo al iniciar sesión. Si una consulta falla, se admite una copia verificada durante un máximo de 72 horas. Una sesión dura hasta ocho horas. La presencia caduca tras 35 segundos de inactividad. Al volver a entrar con el mismo ID se reemplaza la sesión anterior.
 
+## Apariencia de la misión navideña
+
+La sala indica `goldOutfit: 1` en la portada de estado y en el inicio y la reanudación de sesión. El jugador que lleva el traje de oro añade `gold: true` a su actualización normal de presencia. Al volver al uniforme se omite el campo. El servidor admite el aspecto solo para estudiantes de los dos grupos y lo reenvía a los demás en la misma zona. El WebSocket compacto añade un séptimo valor opcional de 1 a la posición. Se conservan el avatar, los saludos, el intervalo de sincronización y la protección de los nombres frente a invitados.
+
+El aspecto es cosmético. No otorga puntos ni permisos. La elección la controla el cliente al reunir las doce estrellas y se guarda en su perfil local. La sala no recibe respuestas ni el progreso de los retos navideños. Esta actualización no cambia tablas, claves o formato de partida. Después de desplegar el Worker, se puede verificar el soporte de la apariencia con una consulta GET a la raíz pública del servicio.
+
 ## Recuperación de la aventura
 
 Al entrar o reanudar una sesión, el servidor devuelve la última copia del perfil con su revisión y secuencia. La tabla `sala_progress` mantiene una fila por alumno, identificada con una clave HMAC. Las credenciales, los nombres y los puntos se mantienen fuera de la copia. Solo la sesión vigente puede modificarla. El registro de premios determina el saldo personal y los totales por grupo.

@@ -30,12 +30,13 @@ function school(options) {
 test('un pase, avatares y perfiles simultáneos e independientes, sin padrón ni permisos de edición',async () => {
   const {env,send}=school();
   const sibling=await send(student);
-  await send({...move,token:sibling.token});
+  await send({...move,token:sibling.token,gold:true});
   const [a,b]=await Promise.all([send({...login,studentId:pass.toLowerCase(),role:'teacher',characterId:'angel'}),send({...login,avatar:'boy'})]);
   for (const attr of ['token','profileKey','playerId','displayName']) assert.notEqual(a[attr],b[attr]);
   assert.match(a.displayName,/^Invitada ⭐ \d{4}$/);assert.match(b.displayName,/^Invitado ⭐ \d{4}$/);
   assert.equal(a.avatar,'girl');assert.equal(b.avatar,'boy');
-  const first=await send({...move,token:a.token,avatar:'boy'});
+  const first=await send({...move,token:a.token,avatar:'boy',gold:true});
+  assert.equal(first.players[0].gold,true);
   const other=await send({...move,token:b.token,greeting:'hola'});
   const resumed=await send({action:'resume',token:a.token});
   for(const session of [a,b,resumed]){
@@ -44,6 +45,7 @@ test('un pase, avatares y perfiles simultáneos e independientes, sin padrón ni
     assert.equal(session.cloud,null);
   }
   assert.equal(other.players.find(p=>p.playerId===a.playerId).avatar,'girl');
+  assert.equal(other.players.find(p=>p.playerId===a.playerId).gold,undefined);
   assert.equal(resumed.onlineCount,3);
   // Use the Worker adapter's actual WebSocket compaction and hibernation logic.
   const room=Object.assign(Object.create(SalaEscolar.prototype),{env,connections:new WeakMap()});

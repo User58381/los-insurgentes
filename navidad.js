@@ -6,23 +6,20 @@
   root.SchoolNavidad=api.create();
 })(globalThis, function(){
   'use strict';
-  const ALL=4095, suffix=':navidad-2026', season=[20261215,20270110];
+  const ALL=4095, suffix=':navidad-2026';
   const count=mask=>{let n=0;for(let i=0;i<12;i++)n+=(mask>>i)&1;return n;};
-  function inSeason(now=new Date()){
-    const zone='America/Matamoros';
-    let stamp;
-    try{
-      const p={};
-      for(const part of new Intl.DateTimeFormat('en',{timeZone:zone,year:'numeric',month:'numeric',day:'numeric'}).formatToParts(now))p[part.type]=+part.value;
-      stamp=p.year*10000+p.month*100+p.day;
-    }catch{stamp=now.getFullYear()*10000+100*(now.getMonth()+1)+now.getDate();}
-    return stamp>=season[0]&&stamp<=season[1];
+  // Match the painted pine in patio-detalles.js. Its left side and the
+  // pavement at its base are both walkable. The theater stays independent.
+  // The first 50 rows in that layer are transparency over the tree's star.
+  const tree={x:191,y:875,top:772,width:56};
+  function nearTree(p){
+    return !!p&&Math.hypot(p.x-tree.x,p.y-Math.max(816,Math.min(tree.y,p.y)))<=61;
   }
   function normalize(v={}){
     v=v||{};
     const stars=Number.isInteger(v.stars)&&v.stars>=0&&v.stars<=ALL?v.stars:0;
     return {stars,offered:v.offered===true,watched:v.watched===true,
-      filmStarted:v.filmStarted===true||v.watched===true,
+      filmStarted:v.filmStarted===true||v.watched===true,guide:v.guide!==false,
       gold:stars===ALL&&v.gold===true,cc:v.cc!==false,
       volume:Number.isFinite(v.volume)?Math.min(1,Math.max(0,v.volume)):1,
       quality:['480','720','1080'].includes(v.quality)?v.quality:'auto'};
@@ -54,8 +51,8 @@
     }
     return {key,data,set,claimPremiere,persistent:()=>ok};
   }
-  function arrival(profile,record,restored=false,now=new Date()){
-    if(!['3A','6B'].includes(profile?.group)||!record||!inSeason(now))return '';
+  function arrival(profile,record,restored=false){
+    if(!['3A','6B'].includes(profile?.group)||!record)return '';
     if(profile.role && !['student','teacher'].includes(profile.role))return '';
     // A technical session restore is not another sign-in.
     if(restored&&record.filmStarted)return '';
@@ -64,8 +61,8 @@
   }
   function create(){
     let hooks,record,grade=3,preview=false,eligible=false,pending=false,isCabinet=false;
-    let dialog,button,page='',body,player,actions,token=0;
-    let goldCanvas,goldCtx,canWear=false;
+    let dialog,button,pine,page='',body,player,actions,token=0;
+    let canWear=false;
     const pendingScripts=new Map();
     const asset=f=>window.SchoolAssets.url('assets/navidad/'+f);
     function script(name,flag){
@@ -77,8 +74,218 @@
       }
       return pendingScripts.get(name);
     }
+    let voice=null,override=false,voiceStamp=0,lesson=[],progressRead=false,reading=false;
+    function enabled(){return !!(record?.data.guide&&(hooks.sound()||override));}
+    function speaker(){
+      return `<div class="nv-voice">
+        <button data-nv="guide" type="button" title="Activar o silenciar la voz">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3ZM16 8q4 4 0 8M19 5q7 7 0 14"/><path class="nv-cancel" d="M2 2l20 20"/></svg>
+          <span>Voz</span>
+        </button>
+        <button data-nv="listen" type="button" title="Escuchar la explicación de nuevo">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2 7M3 4v7h7"/></svg><span>Repetir</span>
+        </button>
+        <small aria-live="polite"></small>
+      </div>`;
+    }
+    function status(value='off'){
+      const talking=value==='playing';
+      if(talking!==reading){reading=talking;hooks?.onReading?.(reading);}
+      if(!body)return;
+      const panel=body.querySelector('.nv-voice');
+      if(!panel)return;
+      const on=enabled(),guide=panel.querySelector('[data-nv="guide"]');
+      guide.setAttribute('aria-pressed',String(on));
+      guide.setAttribute('aria-label',on?'Silenciar voz':'Activar voz');
+      guide.querySelector('span').textContent=on?'Voz':'Sin voz';
+      panel.dataset.state=value;
+      const play=panel.querySelector('[data-nv="listen"]');
+      const label=value==='blocked'?'Escuchar':'Repetir';
+      play.setAttribute('aria-label',label+' la explicación');
+      play.querySelector('span').textContent=label;
+      panel.querySelector('small').textContent=value==='blocked'?'Toca para reintentar el audio.':'';
+    }
+    function quiet(){
+      voiceStamp++;voice?.stop();status();
+    }
+    function onSoundChange(on){
+      override=false;
+      if(!on)quiet();
+      else status();
+    }
+    function readyVoice(){
+      return Promise.all([script('navidad-voz.js','VozNavidad'),script('navidad-clips.js','ClipsNavidad')]);
+    }
+    async function say(keys){
+      if(!Array.isArray(keys))keys=[keys];
+      const stamp=++voiceStamp;
+      voice?.stop();
+      if(!keys.length||!eligible||!enabled()||document.hidden)return false;
+      try{
+        if(!window.VozNavidad||!window.ClipsNavidad){
+          status('loading');await readyVoice();
+        }
+        if(stamp!==voiceStamp||!eligible||!enabled()||document.hidden)return false;
+        if(!voice)voice=window.VozNavidad.create({asset,getContext:hooks.voiceContext,notify:status});
+        return await voice.play(keys);
+      }catch{if(stamp===voiceStamp)status('blocked');return false;}
+    }
+    function explain(parts,autoplay=true){
+      lesson=Array.isArray(parts)?parts:[parts];status();
+      if(autoplay)return say(lesson);
+      return Promise.resolve(false);
+    }
+    function toggleVoice(repeat){
+      if(enabled()&&!repeat){set({guide:false});override=false;quiet();return;}
+      if(!hooks.sound())override=true;
+      if(!record.data.guide)set({guide:true});
+      status();if(actions?.repeat){actions.repeat();return;}
+      void say(lesson);
+    }
+    function nextIndex(){
+      const mask=record?.data.stars||0;
+      for(let i=0;i<12;i++)if(!(mask&(1<<i)))return i;
+      return -1;
+    }
+    function progress(){
+      const n=count(record.data.stars);
+      return n?'s'+n:'pendiente';
+    }
+    let compass,star,nav,arrow,title,caption,guided=false;
+    let lastPoint='',lastAim=0,display='',lastHint='',lastWorld=false;
+    function worldInit(){
+      compass=document.getElementById('nv-brujula');star=document.getElementById('nv-estrella');
+      arrow=compass.querySelector('i');title=compass.querySelector('b');caption=compass.querySelector('small');
+      compass.addEventListener('click',visitTree);
+      star.addEventListener('click',visitStar);
+    }
+    function hideWorld(){
+      if(compass&&!compass.hidden)compass.hidden=true;
+      if(star&&!star.hidden)star.hidden=true;
+      if(pine&&!pine.hidden)pine.hidden=true;
+    }
+    function here(){
+      const route=window.RutaNavidad;
+      if(!route||!eligible||!record)return null;
+      const {actor,game}=hooks.avatar();
+      return route.goal(hooks.scene(),actor,nextIndex(),game);
+    }
+    function guidedIndex(){
+      return eligible&&guided&&record?nextIndex():-1;
+    }
+    function objective(){
+      const id=guidedIndex();
+      if(id<0)return '';
+      const target=here();
+      if(!target)return '';
+      if(target.kind==='gate')return 'Entra por el portón azul';
+      if(target.kind==='exit')return 'Sal al patio para seguir la brújula';
+      return '★ '+(id+1)+' de 12 · '+target.title;
+    }
+    function starTarget(p,regular){
+      if(!eligible||!record||!window.RutaNavidad||(regular&&!guided))return null;
+      const i=nextIndex();if(i<0)return null;
+      const [x,y]=window.RutaNavidad.anchor(i,hooks.avatar().game);
+      if(Math.hypot(p.x-x,p.y-y)>40)return null;
+      return {id:'estrella',label:'★ '+(i+1)+' · '+window.RutaNavidad.names[i],x,y};
+    }
+    function visitStar(){
+      if(!eligible||!record||!hooks.canVisit()||isOpen())return;
+      const current=here(),id=nextIndex();
+      if(id<0||current?.kind!=='star')return;
+      if(!current.near){follow();return;}
+      ensure();dialog.showModal();hooks.changed();hideWorld();
+      const begin=()=>challenge(id);
+      if(window.RetosNavidad)begin();
+      else wait([script('navidad-retos.js','RetosNavidad')],begin);
+    }
+    function follow(){
+      if(!eligible||!record)return;
+      const id=nextIndex();
+      if(id<0){if(isOpen())prize();else visitTree();return;}
+      if(!window.RutaNavidad){
+        const ref=token;
+        script('navidad-ruta.js','RutaNavidad').then(()=>{if(token===ref&&isOpen())follow();}).catch(()=>{
+          if(token===ref&&isOpen()){
+            const text=body.querySelector('.nv-list p,.nv-notice p');
+            if(text)text.textContent='La brújula no se pudo cargar. Inténtalo de nuevo o toca un reto del mapa.';
+          }
+        });
+        return;
+      }
+      guided=true;
+      if(isOpen())close();
+      const current=here();
+      lastHint='';
+      if(!current)return;
+      if(current.kind==='star'&&current.near){visitStar();return;}
+      const key=current.kind==='gate'?'entrada':current.kind==='exit'?'salida':'ruta'+(id+1);
+      const hint=key==='entrada'?'Entra por el portón azul con A.':key==='salida'?'Sal al patio para seguir la brújula.':
+        '★ '+(id+1)+' · '+current.title+' · Sigue la brújula';
+      hooks.notify(hint);
+      void say(key==='ruta'+(id+1)?[key]:[key,'ruta'+(id+1)]);
+    }
+    function placeWorld(active,camera,scale,w,h,header,time){
+      if(!eligible||!record||!active){
+        hideWorld();
+        if(lastWorld&&!page)quiet();
+        lastWorld=false;return;
+      }
+      lastWorld=true;
+      const scene=hooks.scene();
+      placeTree(scene==='outside',camera,scale,w,h,header);
+      const route=window.RutaNavidad;
+      if(!route||!compass)return;
+      const {actor:p,game}=hooks.avatar(),id=nextIndex(),target=route.goal(scene,p,id,game);
+      if(!nav)nav=route.create(game,hooks.direction);
+      if(compass.hidden)compass.hidden=false;
+      const gold=id<0;
+      const state=gold?'gold':target.near?'here':'seek';
+      const label=gold?'Recompensa':target.near?(target.kind==='gate'?'A · Entrar':target.kind==='exit'?'A · Salir':'★ '+target.title):target.title;
+      const key=[id,label,scene,state,record.data.stars].join('|');
+      if(key!==display){
+        display=key;compass.dataset.state=state;
+        title.textContent=label;
+        caption.textContent=gold?'12 / 12':target.kind!=='star'?(id+1)+' · '+route.names[id]:
+          target.near?(guided?'A · Reto '+(id+1):'Toca la ★'):'★ '+count(record.data.stars)+' / 12';
+        compass.setAttribute('aria-label','Abrir mapa de estrellas. '+(gold?'Ver mi recompensa':(id+1)+'. '+route.names[id]+'. '+label));
+        star.querySelector('b').textContent=id+1;
+        star.setAttribute('aria-label',(target.near?'Abrir reto':'Buscar estrella')+' '+(id+1)+' · '+route.names[id]);
+        star.classList.toggle('nv-arrived',target.near);
+        if(guided&&target.near&&target.kind==='star'&&lastHint!==id){
+          lastHint=id;void say('cerca');
+        }
+      }
+      if(!gold&&!target.near&&time-lastAim>.038){
+        lastAim=time;
+        const point=Math.round(p.x)+','+Math.round(p.y)+'|'+key;
+        if(lastPoint!==point){
+          lastPoint=point;
+          const d=nav.aim(scene,p,target);
+          const deg=Math.round(Math.atan2(d.y-p.y,d.x-p.x)*180/Math.PI)+90;
+          arrow.style.transform='rotate('+deg+'deg)';
+        }
+      }
+      const starHere=target.kind==='star';
+      // Despeja el rostro del jugador incluso si pisa la estrella.
+      let sx=target.x,sy=target.y-(id===0?40:24);
+      if(starHere&&Math.abs(sx-p.x)<15+24/scale&&sy>p.y-44-22/scale&&sy<p.y+18/scale){
+        sx=p.x+(sx<p.x?-1:1)*(16+24/scale);
+      }
+      const x=starHere?Math.round(w*.5+(sx-camera.x)*scale):0;
+      const y=starHere?Math.round(h*.5+(sy-camera.y)*scale):0;
+      const hide=!starHere||x<0||x>w||y<header+8||y>h+10;
+      if(star.hidden!==hide)star.hidden=hide;
+      if(!hide){
+        const stamp=x+'|'+y;
+        if(stamp!==star._stamp){star._stamp=stamp;star.style.transform='translate3d('+(x-25)+'px,'+(y-25)+'px,0)';}
+        return {x:sx,y:sy,r:25/scale};
+      }
+    }
     function init(opts){
-      hooks=opts;
+      hooks=opts;worldInit();
+      pine=document.getElementById('nv-pino');
+      pine?.addEventListener('click',visitTree);
       button=document.getElementById('map-navidad');
       button.addEventListener('click',()=>{
         if(!eligible)return;
@@ -95,7 +302,7 @@
           if(page==='map')map();
         }catch{}
       });
-      document.addEventListener('visibilitychange',()=>{if(document.hidden)player?.pause();});
+      document.addEventListener('visibilitychange',()=>{if(document.hidden){player?.pause();quiet();}});
     }
     function join(profileKey,profile,storage,restored=false){
       leave();
@@ -106,21 +313,58 @@
       record=openRecord(storage,profileKey);
       if(!record){eligible=false;return;}
       pending=arrival(profile,record.data,restored);
+      script('navidad-ruta.js','RutaNavidad').catch(()=>{});
+      if(record.data.guide&&hooks.sound())readyVoice().catch(()=>{});
       sync();
     }
     function sync(){
       button.hidden=!eligible;
       canWear=!!(eligible&&!preview&&record?.data.gold&&record.data.stars===ALL);
       if(eligible)button.textContent='★ Misión navideña · '+count(record.data.stars)+'/12';
+      if(pine&&eligible){
+        const n=count(record.data.stars);
+        pine.querySelector('b').textContent=n+'/12';
+        pine.classList.toggle('nv-complete',n===12);
+        pine.setAttribute('aria-label','Abrir misiones navideñas en el pino. '+n+' de 12 estrellas');
+      }
+    }
+    function treeTarget(player){
+      if(!eligible||!record||!nearTree(player))return null;
+      return {id:'navidad',label:'Pino · Misiones navideñas',x:tree.x,y:tree.y};
+    }
+    function visitTree(){
+      if(!eligible||!record||!hooks.canVisit()||isOpen())return;
+      pending=false;ensure();dialog.showModal();hooks.changed();progressRead=false;
+      if(pine)pine.hidden=true;
+      map();
+    }
+    function placeTree(visible,camera,scale,width,height,header){
+      if(!pine)return;
+      const x=Math.round(width/2+(tree.x-camera.x)*scale);
+      const y=Math.round(height/2+(tree.y-camera.y)*scale);
+      const top=Math.max(Math.ceil(header)+4,y-Math.round((tree.y-tree.top)*scale)-34);
+      const hide=!visible||!eligible||!record||x<5||x>width-5||top>height-38||y-top<40;
+      if(pine.hidden!==hide)pine.hidden=hide;
+      if(hide)return;
+      const w=Math.max(46,Math.round(tree.width*scale));
+      const transform='translate3d('+(x-Math.round(w/2))+'px,'+top+'px,0)';
+      if(pine._stamp!==transform+'|'+w+'|'+y+'|'+width){
+        pine._stamp=transform+'|'+w+'|'+y+'|'+width;
+        pine.style.transform=transform;pine.style.width=w+'px';pine.style.height=y-top+'px';
+        pine.style.setProperty('--nv-shift',Math.max(74-x,Math.min(width-74-x,0))+'px');
+      }
     }
     function set(patch){
       if(!record)return;
       record.set(patch);sync();
     }
     function leave(){
-      pending=false;eligible=false;
+      pending=false;eligible=false;override=false;guided=false;
+      display='';lastPoint='';lastHint='';lastWorld=false;progressRead=false;nav=null;
+      hideWorld();quiet();voice?.destroy();voice=null;lesson=[];
       if(dialog?.open)close(false);
       record=null;canWear=false;
+      if(pine)pine.hidden=true;
       if(button)button.hidden=true;
     }
     function ensure(){
@@ -136,9 +380,11 @@
         const b=e.target.closest('button[data-nv]');
         if(!b||b.disabled||!body.contains(b))return;
         const a=b.dataset.nv;
-        if(a==='play')watch();
+        if(a==='guide'||a==='listen')toggleVoice(a==='listen');
+        else if(a==='walk')follow();
+        else if(a==='play')watch();
         else if(a==='skip'&&!player)map(true);
-        else if(a==='free'||a==='exit')close();
+        else if(a==='free'||a==='exit'){if(a==='free')guided=false;close();}
         else if(a==='map')map();
         else if(a==='home')intro();
         else if(a==='back')back();
@@ -154,11 +400,11 @@
     }
     function isOpen(){return !!dialog?.open;}
     function clear(){
-      ++token;player?.destroy();player=null;actions?.destroy?.();actions=null;
+      ++token;quiet();lesson=[];player?.destroy();player=null;actions?.destroy?.();actions=null;
       dialog.classList.remove('nv-flash');body.replaceChildren();
     }
     function panel(name,html,focus){
-      clear();page=name;dialog.dataset.page=name;body.innerHTML=html;
+      clear();hideWorld();page=name;dialog.dataset.page=name;body.innerHTML=html;status();
       body.scrollTop=0;dialog.scrollTop=0;
       const b=body.querySelector(focus||'button');
       if(b) b.focus({preventScroll:true});
@@ -173,7 +419,7 @@
     }
     function open(automatic=false){
       if(!eligible||!record)return;
-      pending=false;
+      pending=false;progressRead=false;
       ensure();
       if(!dialog.open)dialog.showModal();
       hooks.changed();
@@ -199,14 +445,16 @@
           <div class="nv-choices">
             <p class="nv-label">🎄 ${heading}</p>
             <h2><span>⭐ MISIÓN NAVIDEÑA ⭐</span> EL MISTERIO DE LAS 12 ESTRELLAS</h2>
-            <p class="nv-hint">Tú decides si quieres jugar. Puedes volver desde <b>Mapa</b> cuando quieras.</p>
+            <p class="nv-hint">Juega a tu ritmo. Toca el <b>pino</b> o la <b>brújula</b> para volver cuando quieras.</p>
             <div class="nv-menu">
               <button data-nv="play" class="nv-primary">▶ ${seen?'VOLVER A VER':'VER HISTORIA'} <small>1:30</small></button>
               <button data-nv="map" class="nv-mint">⭐ ${state}</button>
               <button data-nv="free" class="nv-plain">🎮 SEGUIR JUGANDO LIBREMENTE</button>
             </div>
+            ${speaker()}
           </div>
         </section>`,record.data.filmStarted?'[data-nv="map"]':'[data-nv="play"]');
+      explain(n===12?['lleno']:n?['regreso',progress()]:['menu']);
       // On later visits the invitation needs only artwork and controls.
       const openToken=token;
       script('navidad-actor.js','EstrellaActor').then(()=>{
@@ -252,25 +500,28 @@
       });
     }
     function header(title,home='home',label='Menú'){
-      return `<header class="nv-head"><button class="nv-subtle" data-nv="${home}">‹ ${label}</button><h2>${title}</h2><button class="nv-subtle" data-nv="exit" aria-label="Cerrar el evento y volver al juego">Salir ×</button></header>`;
+      return `<header class="nv-head"><button class="nv-subtle" data-nv="${home}">‹ ${label}</button><h2>${title}</h2>${speaker()}<button class="nv-subtle" data-nv="exit" aria-label="Cerrar el evento y volver al juego">Salir ×</button></header>`;
     }
     function badge(i){
       return '<i class="nv-icon" aria-hidden="true" style="background-position:'+(i*100/11)+'% 50%"></i>';
     }
     function map(flash=false){
       if(!eligible||!record)return;
+      if(!window.RutaNavidad)script('navidad-ruta.js','RutaNavidad').catch(()=>{});
       if(!record.data.offered)set({offered:true});
       if(!window.RetosNavidad){wait([script('navidad-retos.js','RetosNavidad')],()=>map(flash));return;}
       const {places,track}=window.RetosNavidad;
+      const returning=page==='task'||page==='won'||page==='prize'||page==='map';
       const mask=record.data.stars,n=count(mask),done=n===12;
       const line=(x,y,xx,yy)=>'<line x1="'+x+'" y1="'+y+'" x2="'+xx+'" y2="'+yy+'"/>';
       const lines=places.map(([,x,y,u,v])=>line(x*1000/1214,y*1000/1295,u,v)).join('');
-      const trail=track.concat(track[0]).map(i=>places[i].slice(3,5).join(',')).join(' ');
-      const opt=(i)=>'data-nv="task" data-i="'+i+'" class="'+((mask>>i)&1?'nv-won':'')+'"';
+      const trail=track.map(i=>places[i].slice(3,5).join(',')).join(' ');
+      const pin=nextIndex();
+      const opt=(i)=>'data-nv="task" data-i="'+i+'" class="'+((mask>>i)&1?'nv-won':i===pin?'nv-next':'')+'"';
       const pins=places.map(([place,,,u,v],i)=>`<button ${opt(i)} style="left:${u/10}%;top:${v/10}%" aria-label="${i+1}. ${place}${mask&(1<<i)?', completado':''}" title="${place}"><span>${i+1}</span></button>`).join('');
       const list=places.map(([place,,,,,title],i)=>`<button ${opt(i)}>${badge(i)}<span><b>${i+1}. ${title}</b><small>${place}</small></span><em>${mask&(1<<i)?'★':'☆'}</em></button>`).join('');
       const prize=done?'<button class="nv-primary" data-nv="prize">★ Ver mi recompensa</button>':'';
-      const pin=places.findIndex((_,i)=>!(mask&(1<<i)));
+      const walk=done?'':`<button data-nv="walk" class="nv-mint nv-walk">➤ Ir a buscarla · ${pin+1}. ${places[pin][0]}</button>`;
       panel('map',header('Las 12 estrellas')+`
         <div class="nv-atlas"><div class="nv-plane">
           <div class="nv-map"><img src="${asset('plano.webp')}" alt="Plano de la escuela Los Insurgentes">
@@ -279,11 +530,14 @@
         </div>
         <div class="nv-list">
           <div class="nv-score"><strong>${grade===6?'6.º B':'3.º A'}</strong><span class="nv-leds">${Array.from({length:12},(_,i)=>'<i class="'+(mask&(1<<i)?'lit':'')+'">★</i>').join('')}</span><b>${n} / 12</b></div>
-          <p>${done?'¡Lo lograste! La escuela vuelve a brillar.':'Elige cualquier estrella. Juega a tu ritmo.'}</p>
+          ${walk}<p>${done?'¡Lo lograste! La escuela vuelve a brillar.':'Sigue la brújula para salvar la Navidad y ganar tu personaje de oro. También puedes tocar un reto para jugar aquí.'}</p>
           <div class="nv-options">${list}</div>
           <div class="nv-group">${prize}<button data-nv="play">▶ ${record.data.watched?'Volver a ver':'Ver historia'}</button><button data-nv="free">Juego libre</button></div>
           <small class="nv-local">${record.persistent()?'Tu avance navideño se guarda en este navegador.':'El navegador solo permite guardar el avance durante esta sesión.'}</small>
-        </div></div>`,pin<0?'[data-nv="prize"]':'.nv-options [data-i="'+pin+'"]');
+        </div></div>`,pin<0?'[data-nv="prize"]':'[data-nv="walk"]');
+      const steps=done?['lleno']:!n?['salvar','brujula','ruta1']:[progress(),'ruta'+(pin+1),'destino'];
+      explain(steps,!returning&&!progressRead);
+      if(!returning)progressRead=true;
       if(flash)dialog.classList.add('nv-flash');
       if(!window.CineNavidad)script('navidad-cine.js','CineNavidad').catch(()=>{});
       if(!window.EstrellaActor)script('navidad-actor.js','EstrellaActor').catch(()=>{});
@@ -295,7 +549,7 @@
         <section class="nv-task"><div class="nv-kicker">${badge(id)} ESTRELLA ${id+1} · ${task.title}</div>
         <h3>${task.prompt}</h3><div class="nv-play"></div><p class="nv-answer" aria-live="polite"></p></section>`,'[data-nv="map"]');
       const ref=token;
-      actions=window.RetosNavidad.mount(task,body,{asset,tone:hooks.tone,win:()=>{if(ref===token)won(id);}});
+      actions=window.RetosNavidad.mount(task,body,{asset,tone:hooks.tone,say,explain,quiet,enabled,grade,win:()=>{if(ref===token)won(id);}});
     }
     function won(id){
       const old=record.data.stars;
@@ -306,16 +560,19 @@
       panel('won',`<section class="nv-notice"><span class="nv-prizestar">★</span>
         <h2>${old===mask?'¡Muy bien!':'¡Una estrella más!'}</h2>
         <p>${window.RetosNavidad.places[id][0]} vuelve a brillar.</p><strong>${count(mask)} de 12 estrellas</strong>
-        <button class="nv-primary" data-nv="map">Ver mapa</button><button data-nv="free">Seguir jugando libremente</button></section>`);
+        ${speaker()}${all?'<button data-nv="prize" class="nv-primary">Ver mi recompensa</button>':'<button data-nv="walk" class="nv-mint">Buscar la siguiente estrella</button>'}
+        <button class="nv-primary" data-nv="map">Ver mapa</button><button data-nv="free">Seguir jugando libremente</button></section>`,all?'[data-nv="prize"]':'[data-nv="walk"]');
+      explain(old===mask?['repite',progress()]:[progress(),'ruta'+(nextIndex()+1)]);
     }
     function prize(){
       if(!record||record.data.stars!==ALL)return;
       if(!window.EstrellaActor){wait([script('navidad-actor.js','EstrellaActor')],prize);return;}
       panel('prize',`<section class="nv-notice"><div class="nv-kicker">★ 12 DE 12 ★</div>
         <canvas width="360" height="315" aria-label="Tu personaje de oro"></canvas>
-        <h2>¡Tu personaje de oro!</h2><p>Tu curiosidad le devolvió la luz a Los Insurgentes.</p>
+        <h2>¡Tu personaje de oro!</h2>${speaker()}<p>Tu curiosidad le devolvió la luz a Los Insurgentes.</p>
         <button class="nv-primary" data-nv="outfit">${record.data.gold?'Usar mi uniforme normal':'Usar mi traje de oro'}</button>
         <button data-nv="map">Volver al mapa</button><button data-nv="free">Seguir jugando</button></section>`,'[data-nv="free"]');
+      explain(['s12','premio']);
       const c=body.querySelector('canvas').getContext('2d'),pose=playerRig(),fx=window.EstrellaActor;
       let raf,last=-100;
       function paint(t){
@@ -352,34 +609,8 @@
       if(player){player.reveal();if(start){player.click('toggle');return;}}
       menu(dialog,x,y,a,t);
     }
-    function drawGold(c,x,y,height,paint){
-      if(!canWear)return false;
-      if(!goldCanvas){
-        goldCanvas=document.createElement('canvas');goldCanvas.width=104;goldCanvas.height=120;
-        goldCtx=goldCanvas.getContext('2d',{willReadFrequently:true});
-      }
-      const k=goldCtx;
-      k.setTransform(1,0,0,1,0,0);k.clearRect(0,0,104,120);
-      k.setTransform(2,0,0,2,52-2*x,108-2*y);
-      paint(k);k.setTransform(1,0,0,1,0,0);
-      // Preserve the original silhouette, hairstyle, facial features and shading.
-      const im=k.getImageData(0,0,104,120),data=im.data;
-      for(let j=0;j<data.length;j+=4){
-        if(data[j+3]===0)continue;
-        const lum=(data[j]*3+data[j+1]*6+data[j+2])/10;
-        data[j]=Math.min(255,lum*1.54+15);data[j+1]=Math.max(6,lum*1.16-8);data[j+2]=Math.max(8,(lum-133)*1.28);
-      }
-      k.putImageData(im,0,0);
-      c.save();c.imageSmoothingEnabled=false;c.drawImage(goldCanvas,x-26,y-54,52,60);
-      c.fillStyle='#ffdf57';
-      for(let j=-1;j<=1;j++){
-        const cx=x+j*8,cy=y-height-4+2*Math.abs(j);
-        c.fillRect(cx-2,cy,4,1);c.fillRect(cx-.5,cy-1.5,1,4);
-      }
-      c.restore();return true;
-    }
-    return {init,join,leave,isOpen,key,pad,close,drawGold,
+    return {init,join,leave,isOpen,key,pad,close,treeTarget,visitTree,placeWorld,starTarget,visitStar,onSoundChange,guidedIndex,objective,
       wantsIntro:()=>!!pending,offer:()=>{if(pending)open(pending==='movie');},wearing:()=>canWear};
   }
-  return {create,normalize,openRecord,inSeason,arrival,count};
+  return {create,normalize,openRecord,arrival,count,nearTree};
 });

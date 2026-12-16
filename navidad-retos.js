@@ -1,6 +1,6 @@
 /* Los Insurgentes · El misterio de las 12 estrellas.
    Actividades opcionales. Sin límite de intentos, tiempo, premios académicos
-   ni llamadas de red. El cliente guarda únicamente las estrellas recuperadas. */
+   ni llamadas a generadores. Las locuciones son archivos del juego. El cliente guarda únicamente las estrellas recuperadas. */
 (function(root, build) {
   const api=build();
   if(typeof module==='object'&&module.exports)module.exports=api;
@@ -23,7 +23,7 @@
     ['Pino',181,822,92,679,'Búsqueda'],
     ['Explanada',665,802,509,621,'Eco de luces']
   ];
-  const track=[0,2,8,1,10,11,4,6,5,7,3,9];
+  const track=Array.from({length:12},(_,i)=>i);
   function questions(grade) {
     const six=Number(grade)===6;
     const answer=(prompt,right,others,hint)=>({prompt,right,others,hint});
@@ -98,10 +98,18 @@
     if(a.length>1&&a.every((s,i)=>s===values[i]))a.push(a.shift());
     return a;
   }
-  function mount(task,body,{asset,tone,win}){
+  function mount(task,body,{asset,tone,win,say,explain,quiet,enabled,grade}){
     const play=body.querySelector('.nv-play'),notice=body.querySelector('.nv-answer');
     let action=()=>{},blocked=false,active=true;
     const timers=new Set();
+    const key=grade+'_'+task.id;
+    const phrase={match:'mem',tiles:'rompe',echo:'eco'}[task.type]||'t'+key;
+    let replay=null,turn=0;
+    const speak=(...parts)=>say(parts);
+    const word=(w,element)=>({word:String(w),element});
+    function currentLesson(parts){
+      replay=()=>explain(parts);return replay();
+    }
     function later(fn,ms){
       const id=setTimeout(()=>{timers.delete(id);if(active)fn();},ms);
       timers.add(id);return id;
@@ -109,11 +117,16 @@
     function message(text,kind=''){
       notice.textContent=text;notice.dataset.result=kind;
     }
-    function fail(hint){tone('try');message('Inténtalo de nuevo. '+hint,'try');}
-    function good(label='¡Bien hecho!'){tone('start');message(label,'ok');}
-    function finish(){
+    function fail(hint,clip='y'+key){
+      tone('try');message('Inténtalo de nuevo. '+hint,'try');
+      void speak(clip);
+    }
+    function good(label='¡Bien hecho!',clip='acierto'){
+      tone('start');message(label,'ok');if(clip)void speak(clip);
+    }
+    function finish(ms=520){
       if(blocked)return;
-      blocked=true;message('¡Correcto!','ok');later(win,520);
+      blocked=true;message('¡Correcto!','ok');later(win,ms);
     }
     function choose(i,text,aria=''){
       return '<button class="nv-choice" data-nv="option" data-i="'+i+'"'+(aria?' aria-label="'+aria+'"':'')+'>'+text+'</button>';
@@ -137,11 +150,15 @@
         play.innerHTML=(task.reading?div('reading',task.reading):'')+
           div('prompt',(pos+1)+' / '+task.items.length+' · '+item.prompt)+buttons(opts);
         initial();
+        const question='q'+key+'_'+pos,heading=play.querySelector('.nv-prompt');
+        const options=opts.map((v,j)=>word(v,button(j)));
+        const read=task.reading&&pos===0?[{key:'cuento'+grade,element:play.querySelector('.nv-reading')}]:[];
+        currentLesson([...read,{key:question,element:heading},...options]);
         action=(i,b)=>{
-          if(opts[i]!==item.right){b.classList.add('nv-try');fail(item.hint);return;}
+          if(opts[i]!==item.right){b.classList.add('nv-try');fail(item.hint,'h'+key+'_'+pos);return;}
           b.classList.add('nv-good');
           if(++pos===task.items.length){finish();return;}
-          good();blocked=true;later(()=>{blocked=false;message('');round();},650);
+          good('¡Bien hecho!','acierto');blocked=true;later(()=>{blocked=false;message('');round();},1050);
         };
       }
       round();
@@ -150,22 +167,27 @@
       play.innerHTML=div('cards',cards.map((_,i)=>choose(i,'★','Tarjeta '+(i+1))).join(''));
       play.firstElementChild.style.setProperty('--nv-cols',cards.length===6?3:4);
       let first=-1,n=0;
+      currentLesson([phrase]);
       action=(i,b)=>{
         if(first===i)return;
         b.textContent=cards[i].v;b.classList.add('nv-up');b.setAttribute('aria-label',b.textContent);
-        if(first<0){first=i;message('Busca su pareja.');return;}
+        if(first<0){first=i;message('Busca su pareja.');void speak(word(cards[i].v,b));return;}
         const old=button(first),same=cards[i].k===cards[first].k;
         first=-1;
         if(same){
           mark(b);mark(old);
-          if(++n===task.pairs.length){finish();return;}
-          good('¡Pareja! '+n+' de '+task.pairs.length);initial();
+          if(++n===task.pairs.length){
+            void speak(word(cards[i].v,b));finish(enabled()?2150:520);return;
+          }
+          good('¡Pareja! '+n+' de '+task.pairs.length,null);
+          void speak(word(cards[i].v,b),'par');initial();
         }else{
           blocked=true;message('Recuerda dónde están. Puedes volver a intentarlo.');
+          void speak(word(cards[i].v,b),'noPar');
           later(()=>{
             for(const el of [old,b]){el.textContent='★';el.classList.remove('nv-up');el.setAttribute('aria-label','Tarjeta '+(+el.dataset.i+1));}
             blocked=false;
-          },1150);
+          },enabled()?2150:1150);
         }
       };
     }else if(task.type==='word'){
@@ -177,14 +199,15 @@
         button(-1).disabled=!chosen.length;
       };
       render();
+      currentLesson([phrase,...choices.map((t,i)=>word(t,button(i)))]);
       action=(i,b)=>{
         if(i===-1){
           const old=button(chosen.pop());old.disabled=false;old.classList.remove('nv-good');
-          old.focus({preventScroll:true});render();message('');return;
+          old.focus({preventScroll:true});render();message('');void speak('deshacer');return;
         }
-        chosen.push(i);mark(b);render();
+        chosen.push(i);mark(b);render();void speak(word(choices[i],b));
         if(chosen.length!==choices.length)return;
-        if(chosen.every((id,k)=>choices[id]===task.tokens[k]))finish();
+        if(chosen.every((id,k)=>choices[id]===task.tokens[k]))finish(enabled()?900:520);
         else{
           fail(task.hint);blocked=true;
           later(()=>{
@@ -200,6 +223,9 @@
       function render(){
         play.firstElementChild.textContent=seq[index].n;
         message((index+1)+' de '+seq.length+' · Elige su equipo.');
+        const n=word(seq[index].n,play.firstElementChild);
+        replay=()=>explain([phrase,n]);
+        void explain(index?[n]:[phrase,n]);
       }
       render();
       action=i=>{
@@ -210,6 +236,7 @@
         tone('start');render();
       };
     }else if(task.type==='tiles'){
+      currentLesson([phrase]);
       const {cols,rows}=task;
       const order=shuffle(Array.from({length:cols*rows},(_,i)=>i));
       let first=-1;
@@ -229,12 +256,13 @@
       }
       render();
       action=i=>{
-        if(first<0){first=i;render();message('¿Con qué pieza la cambiamos?');return;}
+        if(first<0){first=i;render();message('¿Con qué pieza la cambiamos?');void speak('cambia');return;}
         [order[first],order[i]]=[order[i],order[first]];first=-1;render();
         const n=order.filter((v,j)=>v===j).length;
-        if(n===order.length)finish();else message(n+' piezas en su lugar. Las marca un borde verde.');
+        if(n===order.length)finish();else{message(n+' piezas en su lugar. Las marca un borde verde.');if(order[i]===i)void speak('paso');else quiet();}
       };
     }else if(task.type==='observe'||task.type==='find'){
+      currentLesson([phrase]);
       const find=task.type==='find',correct=find?task.coords.map((_,i)=>i):task.valid;
       let hits=0;
       if(find){
@@ -245,38 +273,50 @@
         if(!correct.includes(i)){fail(task.hint);return;}
         mark(b);if(find)b.textContent='★';
         if(++hits===correct.length){finish();return;}
-        good('¡Encontraste '+hits+' de '+correct.length+'!');
+        good('¡Encontraste '+hits+' de '+correct.length+'!',hits%2?'objeto':'siguiente');
       };
     }else if(task.type==='echo'){
       const colors=['Rojo','Azul','Verde','Ámbar'];
+      const hues=['rojo','azul','verde','ambar'];
       const seq=[...shuffle([0,1,2,3]),...shuffle([0,1,2,3])].slice(0,task.length);
       let at=0;
       play.innerHTML=div('echo',colors.map((color,i)=>choose(i,(i+1)+' · '+color)).join(''))+choose(-1,'▶ Repetir pista');
       const lights=[0,1,2,3].map(i=>button(i));
       function demo(){
-        if(blocked)return;
-        at=0;blocked=true;message('Mira el orden de los faroles.');
+        if(blocked||!active)return;
+        ++turn;quiet();at=0;blocked=true;message('Mira el orden de los faroles.');
+        const beat=1090;
         seq.forEach((k,i)=>{
           later(()=>{
-            lights[k].classList.add('nv-on');tone('start');
+            lights[k].classList.add('nv-on');tone('start');void speak(hues[k]);
             message('Luz '+(i+1)+' · '+colors[k]);
-          },300+i*820);
-          later(()=>lights[k].classList.remove('nv-on'),880+i*820);
+          },300+i*beat);
+          later(()=>lights[k].classList.remove('nv-on'),980+i*beat);
         });
-        later(()=>{blocked=false;message('¡Tu turno! Enciende '+seq.length+' luces.');initial();},300+seq.length*820);
+        later(()=>{blocked=false;message('¡Tu turno! Enciende '+seq.length+' luces.');void speak('luz');initial();},300+seq.length*beat);
       }
       action=(i,b)=>{
         if(i<0){demo();return;}
         b.classList.add('nv-on');later(()=>b.classList.remove('nv-on'),230);
-        if(i!==seq[at]){at=0;fail('Empieza por la primera luz o repite la pista.');return;}
+        if(i!==seq[at]){at=0;fail('Empieza por la primera luz o repite la pista.','ecoayuda');return;}
         if(++at===seq.length){finish();return;}
-        good(at+' de '+seq.length);
+        good(at+' de '+seq.length,hues[i]);
       };
-      demo();
+      // Let the pupil start immediately. Audio delays never lock the puzzle.
+      replay=()=>{
+        if(blocked)return;
+        const ref=++turn;message('Escucha la explicación o toca Repetir pista para empezar.');
+        explain([phrase]).finally(()=>{if(ref===turn&&active)demo();});
+      };
+      replay();
     }
     initial();
     return {
-      click:(a,b)=>{if(!blocked&&a==='option'&&b&&!b.disabled)action(+b.dataset.i,b);},
+      click:(a,b)=>{if(!blocked&&a==='option'&&b&&!b.disabled){
+        if(task.type==='echo'&&notice.textContent.startsWith('Escucha')){demo();return;}
+        action(+b.dataset.i,b);
+      }},
+      repeat:()=>{if(replay)replay();},
       destroy(){active=false;for(const id of timers)clearTimeout(id);timers.clear();}
     };
   }

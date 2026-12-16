@@ -160,9 +160,46 @@
       cache.set(key,c);return c;
     }catch(_){cache.set(key,null);return null;}
   }
+  // Un recorte dorado por uniforme y dirección, compartido entre todos los
+  // jugadores. Las piernas usan el mismo ciclo que el uniforme original.
+  const GOLD_CACHE=new WeakMap();
+  const ingot=[[0,26,10,24],[14,64,26,10],[31,140,64,6],[56,214,127,9],
+    [80,241,170,22],[110,255,202,44],[160,255,224,80],[210,255,241,149],[255,255,255,234]];
+  const goldPalette=Array.from({length:256},(_,v)=>{
+    let i=1;while(ingot[i][0]<v)i++;
+    const a=ingot[i-1],b=ingot[i],t=(v-a[0])/(b[0]-a[0]);
+    return [1,2,3].map(c=>Math.round(a[c]+t*(b[c]-a[c])));
+  });
+  function goldPose(atlas,spec,crop){
+    if(typeof document==='undefined')return crop;
+    let cache=GOLD_CACHE.get(atlas);
+    if(!cache){cache=new Map();GOLD_CACHE.set(atlas,cache);}
+    const [sx,sy,w,h]=spec.rect,key=(spec.winter?'w':'d')+sx+','+sy;
+    if(cache.has(key))return cache.get(key)||crop;
+    try{
+      const surface=document.createElement('canvas');
+      surface.width=w;surface.height=h;
+      const k=surface.getContext('2d',{willReadFrequently:true});
+      if(crop)k.drawImage(crop,0,0);
+      else k.drawImage(atlas,sx,sy,w,h,0,0,w,h);
+      const image=k.getImageData(0,0,w,h),data=image.data;
+      for(let j=0;j<data.length;j+=4){
+        if(!data[j+3])continue;
+        const n=j/4,beam=(Math.floor(n/w)/h+.38*(n%w)/w)% .39;
+        const lum=(data[j]*3+data[j+1]*6+data[j+2])/10;
+        const gloss=lum>24?Math.max(0,1-Math.abs(beam-.118)/.061)*Math.min(66,lum*.77):0;
+        const color=goldPalette[Math.min(255,Math.round(lum+gloss))];
+        data[j]=color[0];data[j+1]=color[1];data[j+2]=color[2];
+      }
+      k.putImageData(image,0,0);
+      if(cache.size>=16)cache.delete(cache.keys().next().value);
+      cache.set(key,surface);return surface;
+    }catch{cache.set(key,null);return crop;}
+  }
   function draw(ctx,game,images,actor,day,x,y,height,facing='down',motion=null){
     const spec=frame(game,actor,day,facing,motion||{}),atlas=images[spec.key];if(!atlas)return;
-    const crop=spec.winter?winterSprite(atlas,spec,actor,facing):pose(atlas,spec.rect);
+    let crop=spec.winter?winterSprite(atlas,spec,actor,facing):pose(atlas,spec.rect);
+    if(motion?.gold&&spec.key==='students')crop=goldPose(atlas,spec,crop);
     const image=crop||atlas,sx=crop?0:spec.rect[0],sy=crop?0:spec.rect[1];
     const [,,sw,sh,ax,ay]=spec.rect,scale=height/spec.baseHeight,dx=x-ax*scale,dy=y-ay*scale;
     ctx.imageSmoothingEnabled=false;

@@ -64,11 +64,12 @@ test('la presencia identifica al maestro sin exponer sus credenciales ni admitir
   assert.equal(student.role, undefined);
   assert.equal(student.characterId, 'sol');
   assert.equal((await send({action:'editor', token:student.token, ...fake},403)).code, 'teacher_only');
-  await send({...move,token:teacher.token});
+  await send({...move,token:teacher.token,gold:true});
   const peer = await send({...move,token:student.token, ...fake});
   assert.equal(peer.onlineCount, 2);
   assert.equal(peer.players[0].role, 'teacher');
   assert.equal(peer.players[0].characterId, 'angel');
+  assert.equal(peer.players[0].gold,undefined);
   assert.equal(peer.online.find(p=>p.playerId === student.playerId).role, undefined);
   for (const secret of [teacher.token, teacher.profileKey, dummy('A'), fake.teacher_revision])
     assert(!JSON.stringify(peer).includes(secret));

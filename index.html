@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es" data-version="v26-a6fbe6efaab83fa1">
+<html lang="es" data-version="v26-d6c9c0c27859b3fb">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
@@ -25,8 +25,8 @@
   <link id="saltos-style" rel="stylesheet" href="saltos.css?v=f3cb07a835c79f72457b">
   <link id="memoramas-style" rel="stylesheet" href="memoramas.css?v=a61c8d4cc726854c2f23">
   <link id="partidas-style" rel="stylesheet" href="partidas.css?v=aabf0b698e3ba7bcb613">
-  <link id="navidad-style" rel="stylesheet" href="navidad.css?v=6bb629151ffe36a0abc6">
-  <script defer src="bootstrap.js?v=v26-a6fbe6efaab83fa1"></script>
+  <link id="navidad-style" rel="stylesheet" href="navidad.css?v=97f060f563d36ab3a058">
+  <script defer src="bootstrap.js?v=v26-d6c9c0c27859b3fb"></script>
 </head>
 <body>
   <dialog id="memo-dialog" data-juego="" aria-labelledby="memo-title" aria-describedby="memo-tip">
@@ -52,6 +52,16 @@
   </dialog>
   <main id="game-shell" aria-label="Aventura en la escuela Los Insurgentes">
     <canvas id="world" data-juego="" tabindex="0" aria-label="Terreno de la escuela. Flechas para moverte, Enter para A, espacio para B y correr, E para pausa y mapa."></canvas>
+    <button id="nv-pino" type="button" hidden aria-label="Abrir las misiones navideñas del pino">
+      <span><i aria-hidden="true">★</i> Misiones <b>0/12</b></span>
+    </button>
+    <button id="nv-estrella" type="button" hidden aria-label="Estrella de Navidad">
+      <span class="nv-sparkle" aria-hidden="true">★</span><b></b>
+    </button>
+    <button id="nv-brujula" type="button" hidden aria-label="Brújula de las estrellas">
+      <span class="nv-dial" aria-hidden="true"><i></i></span>
+      <span class="nv-place"><b></b><small></small></span>
+    </button>
     <div id="oliver-invitation" class="speech-bubble" hidden><strong>Trompo</strong><span>¿Quieres jugar trompo conmigo?</span></div>
     <div id="criss-invitation" class="speech-bubble" hidden><strong>Limpieza</strong><span>¿Me ayudas a limpiar la explanada?</span></div>
     <div id="world-ui" data-juego="">

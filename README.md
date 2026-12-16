@@ -2,7 +2,9 @@
 
 ## Misión navideña · El misterio de las 12 estrellas
 
-Entra con tu personaje de 3.º A o 6.º B. Durante el evento, la película se reproduce sola la primera vez. Al terminar o tocar **Saltar historia**, aparece el mapa de las doce estrellas. En los siguientes ingresos se abre el menú de la aventura. Desde el patio también puedes volver con **Mapa → ★ Misión navideña**. Los retos son voluntarios. Tus estrellas de Navidad y el traje de oro se quedan en el navegador en el que juegues. Consulta la [guía del evento](NAVIDAD.md) para conocer los controles y la duración de cada versión.
+Entra con tu personaje de 3.º A o 6.º B. La aventura está disponible todo el año y es voluntaria. La primera vez, la película comienza sola. Al terminar o tocar **Saltar historia** verás el mapa de las doce estrellas. Toca **Ir a buscarla** y sigue la brújula. Cerca de la estrella, toca su dibujo o pulsa **A**. La voz te explica los retos y te dice cómo vas. Puedes regresar al mapa desde el pino, la brújula o **Mapa → ★ Misión navideña**.
+
+Recupera las doce estrellas para desbloquear tu personaje de oro. La historia, el traje y el avance navideño se guardan por perfil en ese navegador. En los siguientes ingresos verás el menú de la aventura. Consulta la [guía del evento](NAVIDAD.md) para conocer las opciones de juego y los controles.
 
 ## Sala en línea de 3.º A y 6.º B
 

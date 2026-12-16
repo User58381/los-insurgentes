@@ -40,12 +40,11 @@
   // Una descarga bajo demanda. Los cortes se hacen en las pausas entre palabras.
   // 0 es la bienvenida, 1–16 las ilustraciones, 17–24 las reacciones.
   const cuts=[
-    [0,3.28],[3.68,4.95],[5.35,6.36],[6.79,7.61],[8.01,9.17],
-    [9.56,10.40],[10.74,12.00],[12.40,13.20],[13.59,14.55],
-    [14.94,15.85],[16.22,17.19],[17.57,18.37],[18.78,19.56],
-    [19.96,20.62],[21.00,21.90],[22.26,23.24],[23.58,24.44],
-    [24.74,26.07],[26.16,27.55],[27.80,28.88],[29.16,30.37],
-    [30.63,31.56],[31.66,32.88],[33.06,34.34],[34.56,38.00]
+    [0,3.28],[3.68,4.95],[5.323,6.387],[6.79,7.61],[8.01,9.17],
+    [9.56,10.4],[10.74,12.0],[12.333,13.267],[13.59,14.55],[14.912,15.878],
+    [16.2,17.21],[17.556,18.384],[18.78,19.56],[19.929,20.651],[20.991,21.909],
+    [22.235,23.265],[23.563,24.457],[24.74,26.07],[26.16,27.55],[27.696,28.984],
+    [29.16,30.37],[30.63,31.56],[31.654,32.886],[33.06,34.34],[34.56,38.0]
   ];
   const praise=['¡Muy bien!','¡Son iguales!','¡Otra pareja!','¡Lo tienes!'];
   const cheer=['¡Casi!','¡Sigue buscando!','¡Intenta otra vez!'];
@@ -199,8 +198,8 @@
     if(found){
       const i=(s.found-1)%praise.length;
       status.textContent=praise[i]+' '+target.note;
-      if(s.done)speak(won,[24],.23);
-      else speak(praise[i],[17+i],.18);
+      if(s.done)speak(message+'. '+won,[target.icon+1,24],.08);
+      else speak(message+'. '+praise[i],[target.icon+1,17+i],.08);
       options.onPair(s.found-1,s.turns);
     }else{
       const i=(s.turns-s.found-1)%cheer.length;

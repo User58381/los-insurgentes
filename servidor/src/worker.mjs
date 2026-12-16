@@ -139,7 +139,11 @@ export class SalaEscolar {
         // Always send a full roster after hibernation or a reconnect.
         const roster = JSON.stringify(data.online);
         const index = new Map(data.online.map((p,i)=>[p.playerId,i]));
-        data.moves = data.players.map(p=>[index.get(p.playerId),p.x,p.y,p.dir,p.avatar,p.greetedAt]);
+        data.moves = data.players.map(p=>{
+          const move=[index.get(p.playerId),p.x,p.y,p.dir,p.avatar,p.greetedAt];
+          if(p.gold===true)move.push(1);
+          return move;
+        });
         delete data.players;
         if (state.roster===roster) delete data.online;
         else state.roster=roster;

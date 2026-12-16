@@ -176,6 +176,38 @@ test('paquetes móviles conservan el avatar y solo envían la lista cuando cambi
   assert.equal(third.online.length,1); assert.equal(third.moves.length,0);
 });
 
+test('el oro se ve entre grupos en HTTP y WebSocket sin cambiar el avatar, la lista ni los puntos',async t=>{
+  const {room,http}=school(t);
+  const [a,b]=await Promise.all(['ID00000001','ID00000002'].map(studentId=>http({action:'join',studentId})));
+  const ws=fakeSocket();
+  const frame=async()=>{
+    await room.webSocketMessage(ws,JSON.stringify({...move,token:b.token,compact:1}));
+    return ws.messages.at(-1);
+  };
+  assert.equal(a.goldOutfit,1);
+  await http({...move,token:a.token,gold:true});
+  const first=await frame();
+  assert.equal(first.moves[0][6],1);
+  assert.equal(first.moves[0][4],'girl');
+  assert.ok(first.online.every(row=>!('gold' in row)));
+  const httpPeer=await http({...move,token:b.token});
+  assert.equal(httpPeer.players[0].gold,true);
+  assert.deepEqual(httpPeer.totals,{'3A':0,'6B':0});
+  assert.equal((await http({...move,room:'classroom6b',token:b.token})).players.length,0);
+  await http({...move,token:a.token,gold:false});
+  const normal=await frame();
+  assert.equal(normal.moves[0].length,6);
+  assert.equal(normal.online,undefined);
+  await http({...move,token:a.token,gold:'true'});
+  assert.equal((await frame()).moves[0].length,6);
+  await http({...move,token:a.token,gold:true});
+  await http({...move,token:a.token});
+  assert.ok(!('gold' in (await http({...move,token:b.token})).players[0]));
+  await http({...move,token:a.token,gold:true});
+  await http({action:'leave',token:a.token});
+  assert.equal((await frame()).moves.length,0);
+});
+
 test('el canal compacto confirma el avance y el mismo perfil lo recupera después de hibernar', async t => {
   const {room,wake,http}=school(t);
   const a = await http({action:'join',studentId:'ID00000001'});
