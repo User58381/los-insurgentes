@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es" data-version="v26-b387c66203151eba">
+<html lang="es" data-version="v26-2f304250c796d7ae">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
@@ -26,7 +26,8 @@
   <link id="memoramas-style" rel="stylesheet" href="memoramas.css?v=a61c8d4cc726854c2f23">
   <link id="partidas-style" rel="stylesheet" href="partidas.css?v=aabf0b698e3ba7bcb613">
   <link id="navidad-style" rel="stylesheet" href="navidad.css?v=8dd3bdae05251b1a1e3a">
-  <script defer src="bootstrap.js?v=v26-b387c66203151eba"></script>
+  <link id="recreo-style" rel="stylesheet" href="recreo.css?v=fee5e5d94c93d5c6d1b1">
+  <script defer src="bootstrap.js?v=v26-2f304250c796d7ae"></script>
 </head>
 <body>
   <dialog id="memo-dialog" data-juego="" aria-labelledby="memo-title" aria-describedby="memo-tip">
@@ -81,6 +82,7 @@
           <button id="sound-button" class="square-button" type="button" aria-label="Activar sonido" aria-pressed="false" title="Activar sonido">♪</button>
         </div>
       </header>
+      <button id="chat-quick" type="button" hidden aria-label="Chat de frases" title="Chat de frases (C)" aria-haspopup="dialog"><svg width="24" height="21" viewBox="0 0 24 21" aria-hidden="true" shape-rendering="crispEdges"><path fill="#ffdb70" d="M3 1h18v2h2v12h-2v2H10l-5 4v-4H3v-2H1V3h2Z"/><path fill="#fff7ce" d="M3 3h18v10H3z"/><path fill="#14584d" d="M5 7h3v3H5zm6 0h3v3h-3zm6 0h3v3h-3z"/></svg>Chat</button>
       <div id="location-tag">Entrada · Los Insurgentes</div>
       <div id="interaction" hidden><span class="keycap"><span class="desktop-keys">Enter / </span>A</span> <span id="interaction-label"></span></div>
       <div id="toast" role="status" aria-live="polite"></div>
@@ -218,10 +220,14 @@
         <button class="uniform-button" type="button" id="map-navidad" hidden>★ Misión navideña</button>
       </div>
       <small id="map-gold-status" class="gold-status" role="status"></small>
+      <div id="rec-links" hidden>
+        <button type="button" id="map-recreo">Recreo · Juegos y retos</button>
+        <button type="button" id="map-ranking">Mi grupo</button>
+      </div>
       <button class="uniform-button" type="button" id="map-arcade">★ Maquinita · Mario 1 y Pac-Man</button>
       <div class="map-layout">
         <div class="map-image-wrap"><img id="overview-image" alt="Mapa del juego con tu posición, los tres retos y las entradas a los salones."><span id="map-player" aria-label="Tu posición"></span><span class="map-pin pin-fountain">1</span><span class="map-pin pin-room">2</span><span class="map-pin pin-field">3</span><span id="map-emilio-pin" class="map-pin" title="Salón de sexto">6B</span></div>
-        <div class="map-guide"><p>Consigue una estrella en cada lugar. Puedes hacerlo en el orden que prefieras.</p><ol><li><b>La fuente</b><span>Resuelve dos sumas.</span></li><li><b id="map-classroom-name">Salón 3.º A</b><span>Entra por la puerta azul y lee en el pizarrón.</span></li><li><b>La cancha</b><span>Descubre números y patea el balón con Enter o A.</span></li></ol><p><b>Salón de sexto.</b> Busca la puerta de 6.º B. Su pizarrón y el cartel de la explanada muestran los puntos ganados en el juego. Los puntos de alumnos van a su grupo. Con pase de invitado, cada premio se sortea entre 3.º A y 6.º B a partes iguales.</p><p id="map-group-scores" aria-live="polite"></p>
+        <div class="map-guide"><p>Consigue una estrella en cada lugar. Puedes hacerlo en el orden que prefieras.</p><ol><li><b>La fuente</b><span>Resuelve dos sumas. Al volver encontrarás otros retos.</span></li><li><b id="map-classroom-name">Salón 3.º A</b><span>Entra por la puerta azul y lee en el pizarrón. La mesa de la derecha muestra los puntos de tu grupo.</span></li><li><b>La cancha</b><span>Descubre números y patea el balón con Enter o A. Busca la canasta en la parte superior izquierda de la cancha.</span></li></ol><p><b>Salón de sexto.</b> Busca la puerta de 6.º B. Abajo encontrarás el ajedrez en el centro y las cartas de Dos faroles a la derecha. Su pizarrón y el cartel de la explanada muestran los puntos ganados en el juego. Los puntos de alumnos van a su grupo. Con pase de invitado, cada premio se sortea entre 3.º A y 6.º B a partes iguales.</p><p id="map-group-scores" aria-live="polite"></p>
           <details class="score-help"><summary>¿Cómo sumo puntos?</summary>
           <div id="score-help-repeat" hidden>
             <p><b>¡Cada partida cuenta!</b> Puedes repetir y seguir sumando. Si eres invitado, la ruleta reparte tus premios entre 3.º A y 6.º B.</p>

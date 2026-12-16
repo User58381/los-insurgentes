@@ -68,6 +68,7 @@
     if (!session?.live) return peers.size ? pollMs : 2400;
     if (!channelReady()) return httpPeriod();
     if (leaguePeriod()) return leaguePeriod();
+    if(window.SchoolRecreo?.atTable())return Math.max(520,socketPeriod());
     if (!hooks.isPlaying() && !dialog.open) return 4500;
     return peers.size ? socketPeriod() : 1300;
   }
@@ -118,8 +119,8 @@
             if (Array.isArray(data.online)) socket.roster = data.online;
             if (!socket.roster) throw Error('Falta la lista de la sala.');
             data.online = socket.roster;
-            data.players = data.moves.map(([i,x,y,dir,avatar,greetedAt,gold]) => ({
-              ...socket.roster[i],x,y,dir,avatar,greetedAt,greeting:greetedAt?'hola':null,gold:gold===1
+            data.players = data.moves.map(([i,x,y,dir,avatar,greetedAt,gold,phrase]) => ({
+              ...socket.roster[i],x,y,dir,avatar,greetedAt,greeting:greetedAt?(phrase||'hola'):null,gold:gold===1
             }));
           }
           if (data?.ok) finish(null,data);
@@ -699,7 +700,7 @@
       ' · Conexión lenta · cada ' + Math.ceil(httpPeriod() / 1000) + ' s';
     setText(ui.identity, groupLabel(online.get(session.playerId)?.label || session.name,session.group) + mode);
     setText(sidebarLabel, fresh ? 'En línea · ' + online.size : 'Reconectando…');
-    const disableGreet = !fresh || nextGreeting > Date.now();
+    const disableGreet = !fresh || (!window.SchoolRecreo && nextGreeting > Date.now());
     if (ui.greet.disabled !== disableGreet) ui.greet.disabled = disableGreet;
     if (lastPanel?.members === online && lastPanel.here === here && lastPanel.fresh === fresh) return;
     lastPanel = {members:online, here, fresh};
@@ -785,7 +786,7 @@
       }
       setClassmates(guest ? [] : data.classmates);
       session = {token:data.token, playerId:data.playerId, name:displayName(data), group:data.group,
-        goldRegistry:data.goldRegistry===1, goldCloud:data.goldCloud===1 && !!data.holiday,
+        recreo:data.recreo===1, goldRegistry:data.goldRegistry===1, goldCloud:data.goldCloud===1 && !!data.holiday,
         characterId:characterFor(data), live:data.transport==='ws', repeatScores:data.scoring===2, league:data.league===1,
         role:guest?'guest':teacher?'teacher':staff?'staff':'student'};
       if (data.staffGold===1 && staffSprite(session)) session.staffGold=true;
@@ -874,7 +875,7 @@
         gold:p.gold===true&&(p.group==='3A'||p.group==='6B'||staffSprite(p)),
         x: p.x, y: p.y, dir: p.dir, avatar: typeof p.avatar === 'string' ? p.avatar : 'boy',
         fromX: from.x, fromY: from.y, start: time, moving: Math.hypot(p.x - from.x, p.y - from.y) > 2,
-        greeting: p.greeting === 'hola' && Number.isFinite(p.greetedAt) ? p.greetedAt : 0});
+        phrase:p.greeting, greeting: (p.greeting === 'hola'||window.SchoolRecreo?.phrase(p.greeting)) && Number.isFinite(p.greetedAt) ? p.greetedAt : 0});
     }
     peers = updated;
   }
@@ -887,6 +888,7 @@
     greetingQueued = false;
     try {
       const worldRequest = window.SchoolWorld?.request?.() || {};
+      const table=current.recreo&&window.SchoolRecreo?.request();
       const match = current.league ? window.SchoolPartidas?.request() : null;
       const sent = performance.now();
       // Para el equipo, la sala interpreta la ausencia de gold como el traje de cortesía.
@@ -897,7 +899,7 @@
         window.SchoolNavidad?.activateHoliday && Date.now()>=(current.holidayCheck||0);
       if(ask)current.holidayCheck=Date.now()+30000;
       const data = await movement({action: 'sync', token: current.token, ...hooks.position(), ...outfit, ...worldRequest,
-        ...(ask?{wantHoliday:1}:{}), ...(match?{match}:{}), ...(save?{save}:{}), ...(greeting ? {greeting: 'hola'} : {})});
+        ...(ask?{wantHoliday:1}:{}), ...(match?{match}:{}), ...(save?{save}:{}), ...(table?{table}:{}), ...(greeting ? {greeting} : {})});
       if (session !== current) return;
       if(save)window.SchoolCloud.acknowledge(save,data.saved);
       if (!Array.isArray(data.players)) throw new Error();
@@ -911,12 +913,14 @@
       if (usesRoulette() && goal?.by === current.playerId && goal.spin) window.SchoolRoulette?.show(goal.spin);
       updatePeers(data.players, current.playerId);
       applyOnline(data.online, retryDelay === 0);
+      if (data.recreo===1)current.recreo=true;
+      window.SchoolRecreo?.receive(data.table,table);
       if (data.league===1) current.league = true;
       if (current.league) window.SchoolPartidas?.receive(data.match, sent, match);
       applyScore(data);
       lastResponse = Date.now();
       retryDelay = 0;
-      connectionText = greeting ? 'Saludaste a tus compañeros.' : '';
+      connectionText = greeting ? data.spoken===false?'Espera unos segundos para volver a hablar.':'Frase enviada.' : '';
     } catch (error) {
       if (session !== current) return;
       if(save)window.SchoolCloud.acknowledge(save,null);
@@ -937,13 +941,15 @@
     }
   }
 
-  function greet() {
-    if (!session || nextGreeting > Date.now() || retryDelay) return;
-    greetingQueued = true;
+  function greet(code='hola') {
+    if(!session||nextGreeting>Date.now()||retryDelay||greetingQueued)return false;
+    if(code!=='hola'&&(!session.recreo||!window.SchoolRecreo?.phrase(code)))return false;
+    greetingQueued=code;
     nextGreeting = Date.now() + 5000;
     connectionText = 'Enviando tu saludo…';
     schedule(0);
     updatePanel();
+    return true;
   }
 
   // Tags only move upwards in 18-unit steps. Visit lower tags first so a
@@ -1013,9 +1019,11 @@
     context.textAlign = 'center'; context.textBaseline = 'middle'; context.font = 'bold 11px Trebuchet MS, sans-serif';
     if (tagContext !== context) { tagWidths.clear(); tagContext = context; }
     for (const {peer, x, y, self} of actors.reverse()) {
-      const greeting = !self && peer.greeting > 0 && Math.abs(now - peer.greeting) < 7000;
+      const phrase=window.SchoolRecreo?.talk(self,peer,scene,now);
+      const greeting = !!phrase || (!window.SchoolRecreo&&!self&&peer.greeting>0&&Math.abs(now-peer.greeting)<7000);
       const member = online.get(peer.playerId);
-      const label = (self ? 'Tú · ' : greeting ? '¡Hola! · ' : '') + groupLabel(member?.label || peer.name,peer.group) + (peer.group === '3A' ? ' ◆' : peer.group === '6B' ? ' ●' : '');
+      const label = phrase ? (self?'Tú':(member?.label||peer.name))+' · '+phrase :
+        (self?'Tú · ':greeting?'¡Hola! · ':'')+groupLabel(member?.label||peer.name,peer.group)+(peer.group==='3A'?' ◆':peer.group==='6B'?' ●':'');
       const bounds = view && x>=view.left && x<=view.right;
       // Only the intrinsic width is stable. Clamp it to the current camera
       // every frame, including immediately after a rotation or zoom.
@@ -1058,9 +1066,13 @@
         context.beginPath(); context.moveTo(x, top + 16); context.lineTo(x, y - 46); context.stroke();
       }
       if (view && (top + 20 < view.viewportTop || top - 4 > view.bottom)) continue;
-      context.fillStyle = gold?'#452344':'#18343e'; context.strokeStyle = gold?'#ffda62':accent; context.lineWidth = 1.5;
+      context.fillStyle = phrase?'#fff3c8':gold?'#452344':'#18343e'; context.strokeStyle = phrase?'#c8872b':gold?'#ffda62':accent; context.lineWidth = 1.5;
       context.beginPath(); context.roundRect(center - width / 2, top, width, 16, 5); context.fill(); context.stroke();
-      context.fillStyle = greeting||gold ? '#ffe68f' : '#fff'; context.fillText(label, center, top + 8, width - 13);
+      if(phrase){
+        context.beginPath();context.moveTo(center-4,top+15);context.lineTo(center,top+20);context.lineTo(center+4,top+15);
+        context.fill();context.stroke();
+      }
+      context.fillStyle = phrase?'#152f33':greeting||gold?'#ffe68f':'#fff'; context.fillText(label, center, top + 8, width - 13);
     }
     context.restore();
     return placed;
@@ -1133,7 +1145,8 @@
     ui.id.addEventListener('input',updateCredentialForm);
     ui.form.addEventListener('submit', join);
     ui.close.addEventListener('click', () => dialog.close());
-    ui.greet.addEventListener('click', greet);
+    ui.greet.addEventListener('click',()=>window.SchoolRecreo?window.SchoolRecreo.open('chat'):greet());
+    if(window.SchoolRecreo)setText(ui.greet,'Chat de frases');
     ui.hudGold=document.getElementById('gold-hud-button');
     ui.mapGold=document.getElementById('map-gold');
     ui.mapGoldStatus=document.getElementById('map-gold-status');
@@ -1245,6 +1258,16 @@
   }
   window.SchoolSala = {
     honorKey,registerGold,wearingGold,saveHoliday,refreshOutfit,
+    greet,readyToSpeak:()=>Math.max(0,nextGreeting-Date.now()),recess:()=>!!session?.recreo,
+    tableName:id=>online.get(id)?.label||'Compañero',
+    closePanel(){if(dialog?.open)dialog.close();},
+    async recessData(action,design){
+      const owner=session;
+      if(!owner?.recreo||!['classBoard','pine'].includes(action))throw Error('Sin sala');
+      const data=await post({action,token:owner.token,...(design?{design}:{})},!!design);
+      if(owner!==session)throw Error('Cambió la sesión');
+      return data;
+    },
     goldRegistered: () => session?.goldDone===true,
     league: () => session?.league===true,
     repeatScores: () => session?.repeatScores===true,

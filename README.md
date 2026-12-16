@@ -1,5 +1,17 @@
 # Los Insurgentes · La aventura del saber — v26
 
+## Recreo
+
+Toca **Mapa → Recreo** para abrir los juegos. Con teclado puedes usar **C** para hablar, las flechas para elegir y **Enter** para confirmar.
+
+- **Chat de frases**. Toca el globo junto al botón A. Elige una de las 12 frases. Los compañeros en el mismo patio o salón ven el globo y pueden oír la voz de tu personaje si activan el sonido. Espera cinco segundos entre frases.
+- **Básquet**. Busca el aro en la parte superior izquierda de la cancha. Pulsa **Apuntar** y después **¡Tirar!** al entrar en la zona verde. Tendrás cinco tiros desde diferentes distancias.
+- **Dos faroles**. Busca las cartas a la derecha del ajedrez en 6.º B. Elige una carta y un farol que compartan color o símbolo. Una coincidencia da una luz. Si tu carta sirve para ambos faroles, ganas dos. Si ninguna sirve, cambia una y pasa el turno. Gana quien llega a siete luces.
+- **Ajedrez y Dos faroles**. Elige **Jugar a solas** o **Abrir mesa en línea**. Para jugar de dos, la segunda persona entra al mismo juego en su dispositivo y elige el nombre del anfitrión. La mesa espera 90 segundos y la partida termina después de cinco minutos sin jugadas. El tomatodo sigue disponible desde Recreo y en 3.º A.
+- **Decora tu pino**. Coloca ocho esferas, elige una estrella y toca **Encender el pino**. Cuando aparezca la confirmación, podrás verlo en la explanada y recuperar el diseño con tu ID. La decoración es personal e independiente de las doce estrellas y del traje de oro.
+- **Mi grupo**. El cartel de la explanada, la mesa de la derecha de 3.º A, el pizarrón de 6.º B y **Mapa → Mi grupo** muestran los puntos del juego de tu propio grupo. Los empates comparten puesto. Aparecen tus puntos y los de los compañeros que ya han puntuado, incluso desconectados. Usa **Actualizar** para ver cambios recientes.
+- **La fuente**. Cada ronda propone dos sumas nuevas con llevadas. En sexto también se practica con pesos y centavos. Se mantienen los premios de las sumas. Los encestes, las luces de las cartas y las mesas de recreo de dos jugadores llevan marcadores separados.
+
 ## Misión navideña · El misterio de las 12 estrellas
 
 Entra con tu personaje de 3.º A o 6.º B. La aventura está disponible todo el año y es voluntaria. La primera vez, la película comienza sola. Al terminar o tocar **Saltar historia** verás el mapa de las doce estrellas. Toca **Ir a buscarla** y sigue la brújula. Cerca de la estrella, toca su dibujo o pulsa **A**. La voz te explica los retos y te dice cómo vas. Puedes regresar al mapa desde el pino, la brújula o **Mapa → ★ Misión navideña**.
@@ -24,7 +36,7 @@ En **Mapa → Clima y uniforme de invierno**, el martes de 3.º A y el jueves de
 - En la siguiente visita, **Usar el mismo ID** abre la partida con una nueva validación. **Cambiar ID** abre un campo vacío. Si el acceso nuevo se valida, reemplaza al anterior con la casilla marcada, o lo quita si está desmarcada. Cancelar o equivocarse al escribir otro ID conserva el anterior.
 - **Olvidar ID** elimina el acceso local y conserva los logros y puntos en la nube. Al cerrar la sesión con **Salir de la sala** también se regresa a la portada.
 - Solo usar la opción en un equipo personal. Quien pueda utilizar ese navegador podrá entrar con un toque. La portada oculta el nombre y el ID. El módulo `recordar-id.js` guarda el ID cifrado con AES-GCM y una clave no exportable en IndexedDB. La clave permanece en el mismo navegador. Si este impide el almacenamiento, se puede escribir el ID al entrar.
-- La página es pública. La sala valida los ID de los grupos autorizados. El juego usa HTTPS y WSS para cifrar la conexión con el servidor, que necesita leer el ID para verificarlo. Los alumnos pueden enviar el saludo fijo **¡Hola!**. La sala carece de chat de voz y de texto libre.
+- La página es pública. La sala valida los ID de los grupos autorizados. El juego usa HTTPS y WSS para cifrar la conexión con el servidor, que necesita leer el ID para verificarlo. El chat admite únicamente códigos de frases predeterminadas. Las voces sintéticas se reproducen desde archivos incluidos en el juego. Los jugadores solo eligen frases. El juego no solicita acceso al micrófono ni envía información de los alumnos a un servicio de voz.
 
 ## Maquinita del salón
 

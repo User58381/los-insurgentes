@@ -486,6 +486,7 @@
         const a=b.dataset.nv;
         if(a==='guide'||a==='listen')toggleVoice(a==='listen');
         else if(a==='walk')follow();
+        else if(a==='decorate'){close();window.SchoolRecreo?.open('pino');}
         else if(a==='play')watch();
         else if(a==='skip'&&!player)map(true);
         else if(a==='free'||a==='exit'){if(a==='free')guided=false;close();}
@@ -641,6 +642,7 @@
         <div class="nv-list">
           <div class="nv-score"><strong>${grade===6?'6.º B':'3.º A'}</strong><span class="nv-leds">${Array.from({length:12},(_,i)=>'<i class="'+(mask&(1<<i)?'lit':'')+'">★</i>').join('')}</span><b>${n} / 12</b></div>
           ${cloudLine()}${prize||walk}<p>${done?'¡Lo lograste! La escuela vuelve a brillar.':'Sigue la brújula para salvar la Navidad y ganar tu personaje de oro. También puedes tocar un reto para jugar aquí.'}</p>
+          ${window.SchoolRecreo?.available()?'<div class="nv-group"><button data-nv="decorate">✦ Decorar el pino</button></div>':''}
           <div class="nv-options">${list}</div>
           <div class="nv-group"><button data-nv="play">▶ ${record.data.watched?'Volver a ver':'Ver historia'}</button><button data-nv="free">Juego libre</button></div>
         </div></div>`,dress?'[data-nv="outfit"]':pin<0?'[data-nv="prize"]':'[data-nv="walk"]');

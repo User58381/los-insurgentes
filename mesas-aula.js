@@ -111,6 +111,7 @@
   function open(id){
     if((id!=='tomatodo'&&id!=='ajedrez')||rooms.isOpen()||memory.isOpen())return false;
     if(byId('map-dialog').open)byId('close-map').click();
+    if(id==='ajedrez'&&window.SchoolRecreo?.available())return window.SchoolRecreo.open('ajedrez');
     const start=()=>solo(id);
     if(id!=='tomatodo'||!window.MesasRed?.offer(start))start();
     return true;
@@ -179,5 +180,5 @@
     ctx.font='bold 14px Trebuchet MS';ctx.fillStyle='#ffecb6';
     ctx.fillText(board?'♞  Ajedrez':'★  Tomatodo',0,5);ctx.restore();
   };
-  window.MesasAula={open,close,active,sync};
+  window.MesasAula={open,close,active,sync,chessSolo:()=>solo('ajedrez')};
 })();

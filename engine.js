@@ -469,7 +469,7 @@ const STUDENT_FRAMES = [[[65,27,117,213,57,213],[279,25,138,215,57,215],[501,27,
   function answer(state,index) {
     const q=state.quiz;
     if (!q || q.correct || !Number.isInteger(index) || index<0 || index>2) return false;
-    const question=QUESTIONS[q.station][q.index];
+    const question=q.round?.[q.index]||QUESTIONS[q.station][q.index];
     q.correct=index===question.answer;
     q.feedback=q.correct ? '¡Correcto! Bien pensado.' : question.hint;
     if(q.correct) { if(!q.awarded) state.points+=10; emit(state,'correct',{station:q.station,questionIndex:q.index}); }

@@ -438,5 +438,6 @@
     (document.fullscreenElement||document.getElementById('game-shell')||document.body).append(dlg);
     dlg.showModal();reset();return true;
   }
-  window.Ajedrez={open,close,active,key,pad,isOpen:active};
+  window.Ajedrez={open,close,active,key,pad,isOpen:active,
+    reglas:{legal,check,coord,color,face,names}};
 })();

@@ -1,0 +1,241 @@
+// Mesas rápidas del recreo. La sala valida las jugadas y solo devuelve la mano del usuario.
+(()=>{
+  'use strict';
+  const D=window.DosFaroles,R=window.Ajedrez.reglas;
+  const names={ajedrez:'Ajedrez',colores:'Dos faroles'};
+  const colors=['Rojo','Azul','Verde','Violeta'],marks=['Sol','Luna','Estrella','Flor','Gota'];
+  const stamps=[
+    '<circle cx="16" cy="16" r="7"/><path d="M16 1v5m0 20v5M1 16h5m20 0h5M5 5l4 4m14 14 4 4M5 27l4-4M23 9l4-4" stroke="currentColor" stroke-width="3"/>',
+    '<path d="M22 2A14 14 0 1 0 30 22Q9 24 22 2Z"/>',
+    '<path d="m16 1 4.5 10 10.5 1-8 7 2.5 11-9.5-6-9.5 6L9 19l-8-7 10.5-1Z"/>',
+    '<path fill-rule="evenodd" d="M16 7C25-4 36 7 25 16 36 25 25 36 16 25 7 36-4 25 7 16-4 7 7-4 16 7ZM12 16a4 4 0 1 0 8 0 4 4 0 1 0-8 0Z"/>',
+    '<path d="M16 1Q5 14 5 19a11 11 0 0 0 22 0Q27 14 16 1ZM10 18q1 7 7 8-9 2-7-8" fill-rule="evenodd"/>'
+  ];
+  const safe=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+  function card(n){
+    return '<span class="rec-ink ink-'+D.color(n)+'"><svg aria-hidden="true" viewBox="0 0 32 32" fill="currentColor">'+stamps[D.shape(n)]+'</svg><small>'+colors[D.color(n)]+'</small></span>';
+  }
+  const label=n=>marks[D.shape(n)]+' · '+colors[D.color(n)];
+  const result=m=>m.reason==='salida'?'Tu rival salió de la mesa.':m.reason==='tiempo'?'Se terminó el tiempo.':
+    (m.reason==='mate'?'Jaque mate · ':'')+(m.winner<0?'Empate':m.seat===m.winner?'¡Ganaste!':'Ganó tu rival');
+  function create({body,hooks,style,focus,close,icon}){
+    const S=window.SchoolSala;
+    let mode='',current=null,pending=null,local=null,robot=0,selection=-1,choices=null;
+    let list=[],status='',key='',abandon=false,lastPoll=0,openCount=0;
+    const submitted=new WeakSet();
+    const opponent=m=>local?'Computadora':safe(S.tableName(m.seats[1-m.seat]));
+    const table=()=>local?{phase:local.winner===null?'play':'end',kind:'colores',cards:D.publicState(local,0),
+      seat:0,winner:local.winner}:current;
+    function reset(){
+      clearTimeout(robot);mode='';current=pending=local=choices=null;abandon=false;
+      robot=lastPoll=openCount=0;selection=-1;list=[];key=status='';
+    }
+    function send(op,params={}){
+      pending={v:1,op,...params};
+      S.wake();
+    }
+    function stop(){
+      clearTimeout(robot);mode='';local=null;choices=null;selection=-1;key=status='';
+      // Si se cerró la pantalla antes de recibir la silla, desocuparla al recibir el acuse.
+      if(current){abandon=true;send('leave',{id:current.id});}
+      else if(pending){
+        // En redes lentas el usuario puede cerrar antes de que se envíe la orden.
+        // Si ya salió, consultar para liberarla sin repetir una creación al reconectar.
+        abandon=submitted.has(pending);pending=null;
+        if(abandon)S.wake();
+      }
+    }
+    function start(kind){
+      mode=kind;key=status='';selection=-1;choices=null;
+      render();S.wake();
+    }
+    function request(){
+      if(pending){submitted.add(pending);return pending;}
+      if(abandon||mode&&!local)return {v:1,op:'list'};
+      if(!local&&Date.now()-lastPoll>12000){lastPoll=Date.now();return {v:1,op:'peek'};}
+    }
+    function receive(data,sent){
+      if(!sent||!data)return;
+      const before=current,acked=sent===pending;
+      if(acked)pending=null;
+      if(Array.isArray(data.tables))list=data.tables.filter(t=>Array.isArray(t)&&Object.hasOwn(names,t[1]));
+      openCount=data.open||0;
+      const link=document.getElementById('map-recreo');
+      if(link)link.textContent=openCount?'Recreo · '+openCount+(openCount===1?' mesa libre':' mesas libres'):'Recreo · Juegos y retos';
+      current=data.current||null;
+      // Una respuesta a una consulta anterior no confirma una orden más reciente.
+      if(pending&&!acked)return;
+      if(abandon||!mode||local||current&&current.kind!==mode){
+        if(current){abandon=true;send('leave',{id:current.id});}
+        else abandon=false;
+        if(mode&&!local)render();
+        return;
+      }
+      if(data.error)status='Esa mesa ya se ocupó. Elige otra o abre la tuya.';
+      else if(!current&&before&&sent.op!=='leave')status='Esta mesa terminó. Puedes abrir otra.';
+      if((current?.board?.turn??current?.cards?.turn)!==(before?.board?.turn??before?.cards?.turn)||current?.id!==before?.id){
+        selection=-1;choices=null;
+        if(current?.phase==='play')hooks.fx('correct');
+        if(current?.phase==='end')hooks.fx(current.winner===current.seat?'victory':'try');
+      }
+      if(acked&&sent.op==='move'&&current?.phase==='play'&&sent.turn===(current.board||current.cards).turn)
+        status='La jugada no se guardó. Elige otra vez.';
+      render();
+    }
+    function lobby(){
+      const chess=mode==='ajedrez',tables=list.filter(row=>row[1]===mode),busy=!!pending||abandon;
+      return '<div class="rec-invite">'+icon(mode)+'<p>'+(chess?
+        'Abre una mesa para jugar con un compañero. Quien la abre juega con las piezas verdes y mueve primero.':
+        'Elige una carta y ponla en un farol del mismo color o símbolo. Si sirve para los dos, ganas dos luces. ¡Junta siete!')+'</p></div>'+
+        '<div class="rec-modes"><button data-act="create" class="rec-main" '+(busy||!S.recess()?'disabled':'')+'>'+(busy?(abandon?'Cerrando mesa…':'Conectando…'):'Abrir mesa en línea')+'</button>'+
+        '<button data-act="solo" '+(busy?'disabled':'')+'>Jugar a solas</button></div>'+
+        '<section class="rec-list"><h3>Mesas abiertas</h3>'+
+        (tables.length?tables.map(([id,,pid])=>'<button data-act="join" '+(busy?'disabled ':'')+'data-id="'+safe(id)+'">Jugar con '+safe(S.tableName(pid))+' <span aria-hidden="true">→</span></button>').join(''):
+          '<p>'+(S.recess()?'Abre la primera y dile a un compañero que entre aquí.':'Conecta con la sala para jugar de dos.')+'</p>')+'</section>';
+    }
+    function waiting(){
+      return '<div class="rec-invite">'+icon(mode)+'<p><b>Tu mesa está abierta.</b><br>En el otro celular, entren a Mapa → Recreo → '+names[mode]+' y elijan tu nombre.</p></div>'+
+        '<p role="status">Esperando a un compañero…</p><button data-act="leave">Cerrar la mesa</button>';
+    }
+    function options(m){
+      const s=m.cards;
+      return D.moves({...s,hands:[s.hand,s.hand]},m.seat);
+    }
+    function lightScore(name,n){
+      return '<div><strong>'+name+' · '+n+'</strong><span aria-hidden="true">'+
+        Array.from({length:7},(_,i)=>'<i class="'+(i<n?'lit':'')+'"></i>').join('')+'</span></div>';
+    }
+    function cards(m){
+      const s=m.cards,mine=m.seat,allowed=options(m),end=m.phase==='end',play=!pending&&!end&&s.side===mine;
+      const note=end?result(m):!play?(pending?'Enviando…':'Turno de '+opponent(m)):!allowed.length?
+        'Sin coincidencias. Elige una carta para cambiarla y pasar.':selection<0?'Tu turno · Elige una carta.':'Ahora elige un farol iluminado.';
+      return '<div class="rec-cardgame"><div class="rec-lightbar">'+lightScore('Tú',s.points[mine])+lightScore(opponent(m),s.points[1-mine])+
+        '</div><p role="status" class="rec-turn">'+note+'</p><div class="rec-lamps">'+s.lanterns.map((n,i)=>{
+          const move=play&&allowed.find(a=>a.card===selection&&a.pile===i);
+          return '<button type="button" data-act="pile" data-n="'+i+'" aria-label="Farol '+(i+1)+' · '+label(n)+'" '+(move?'':'disabled')+'>'+
+            card(n)+'<b>'+(move?'+'+move.gain+(move.gain===1?' luz':' luces'):'Farol '+(i+1))+'</b></button>';
+        }).join('')+'</div><div class="rec-hand">'+s.hand.map(n=>{
+          const active=play&&(!allowed.length||allowed.some(a=>a.card===n));
+          return '<button data-act="card" data-n="'+n+'" aria-label="'+label(n)+'" aria-pressed="'+(selection===n)+'" '+(active?'':'disabled')+'>'+card(n)+'</button>';
+        }).join('')+'</div><div class="rec-note">'+(s.last?(s.last.seat===mine?'Tú':opponent(m))+
+          (s.last.gain?' · +'+s.last.gain+(s.last.gain===1?' luz':' luces')+' en el farol '+(s.last.pile+1):' · Cambio de carta'):'Mismo color o símbolo · Gana con 7 luces')+'</div></div>';
+    }
+    function playCard(card,pile){
+      const m=table();
+      if(!m?.cards||m.phase!=='play'||m.cards.side!==m.seat||pending)return;
+      const cmd={turn:m.cards.turn,card,pile};
+      if(local){
+        if(!D.play(local,0,cmd))return;
+        hooks.fx(local.winner===0?'victory':'correct');
+        if(local.winner===null)robot=setTimeout(()=>{
+          if(!local||local.side!==1)return;
+          D.play(local,1,D.robot(local));hooks.fx(local.winner===1?'try':'correct');render();
+        },950);
+      }else send('move',{id:m.id,...cmd});
+      selection=-1;render();
+    }
+    function chess(m){
+      const s=m.board,check=R.check(s),side=m.seat?-1:1;
+      const mine=s.side===side,play=mine&&!pending&&m.phase==='play';
+      const moves=play&&selection>=0?R.legal(s).filter(a=>a.from===selection):[];
+      const status=m.phase==='end'?result(m):pending?'Enviando…':(check?'Jaque · ':'')+(mine?'Tu turno':'Turno de '+opponent(m));
+      return '<div class="rec-chess"><div class="rec-chessroom">'+Array.from({length:64},(_,i)=>{
+        const sq=m.seat?63-i:i,p=s.b[sq],piece=p?R.names[p.toLowerCase()]+' '+(R.color(p)===1?'verde':'negro'):'';
+        const dest=moves.some(a=>a.to===sq),last=s.last?.from===sq||s.last?.to===sq;
+        const classes=[(i%8+(i>>3))%2?'dark':'',dest?'move':'',last?'last':'',selection===sq?'selected':'',
+          check&&p===(s.side===1?'K':'k')?'check':''].join(' ');
+        return '<button class="'+classes+'" type="button" data-act="square" data-n="'+sq+'" aria-label="'+R.coord(sq)+' '+piece+
+          (dest?' · destino':'')+'" aria-pressed="'+(selection===sq)+'" '+(play&&!choices?'':'disabled')+'>'+
+          (p?R.face(p):'')+(i>=56?'<small>'+R.coord(sq)[0]+'</small>':'')+(i%8===0?'<em>'+R.coord(sq)[1]+'</em>':'')+'</button>';
+      }).join('')+'</div><div class="rec-chessinfo"><strong role="status">'+status+'</strong>'+
+        (choices?'<b>Elige tu pieza</b><div class="rec-promotion">'+choices.map(mv=>'<button data-act="promote" data-id="'+mv.promo+'">'+R.names[mv.promo]+'</button>').join('')+'</div>':
+          '<span>Juegas con '+(m.seat?'negras':'verdes')+' · '+opponent(m)+' lleva '+(m.seat?'verdes':'negras')+'</span>'+
+          (s.last?'<small>Última jugada · '+R.coord(s.last.from)+' → '+R.coord(s.last.to)+'</small>':'')+
+          (play?'<p>'+(selection<0?'Toca una pieza y después su destino.':'Elige una casilla marcada.')+'</p>':''))+'</div></div>';
+    }
+    function playMove(move){
+      if(pending||!move)return;
+      const {from,to,promo}=move;
+      send('move',{id:current.id,turn:current.board.turn,from,to,...(promo?{promo}:{})});
+      choices=null;selection=-1;render(to);
+    }
+    function square(n){
+      if(!current?.board||current.phase!=='play'||pending||choices)return;
+      const s=current.board,side=current.seat?-1:1;
+      if(side!==s.side)return;
+      if(R.color(s.b[n])===side)selection=n===selection?-1:n;
+      else{
+        const moves=R.legal(s).filter(a=>a.from===selection&&a.to===n);
+        if(moves.length===1)return playMove(moves[0]);
+        if(moves.length>1)choices=moves;else selection=-1;
+      }
+      render(n);
+    }
+    function render(squareFocus){
+      if(!mode)return;
+      const m=abandon?null:table();
+      const fingerprint=JSON.stringify([mode,m,m?null:list,selection,choices,!!pending,status,abandon,S.recess()]);
+      if(key===fingerprint)return;
+      key=fingerprint;
+      const wait=m?.phase==='wait',chessboard=!!m?.board;
+      style(!m?'lobby':wait?'waiting':chessboard?'chess':'cards');
+      const before=document.activeElement,old=body.contains(before)?before?.dataset:null;
+      const oldScroll=body.scrollTop;
+      let panel=!m?lobby():wait?waiting():chessboard?chess(m):cards(m);
+      if(m&&!wait)panel+='<div class="rec-exit">'+(local&&m.phase==='end'?'<button data-act="solo" class="rec-main">Revancha</button>':'')+
+        '<button data-act="leave">'+(m.phase==='end'?'Volver a las mesas':'Salir de la partida')+'</button></div>';
+      body.innerHTML=panel+(status?'<p class="rec-alert" role="alert">'+status+'</p>':'');
+      body.scrollTop=oldScroll;
+      let target;
+      if(choices)target=body.querySelector('[data-act=promote]');
+      else if(chessboard){
+        const n=squareFocus??(old?.act==='square'?+old.n:m.seat?12:52);
+        target=body.querySelector('[data-act=square][data-n="'+n+'"]:enabled');
+      }else if(m?.cards&&selection>=0)target=body.querySelector('[data-act=pile]:enabled');
+      else if(old&&(!m||wait))target=Array.from(body.querySelectorAll('button:enabled')).find(b=>b.dataset.act===old.act&&b.dataset.id===old.id);
+      if(!target&&m?.cards)target=body.querySelector('[data-act=card]:enabled');
+      focus(target);
+    }
+    function act(action,n,id){
+      if(!mode)return;
+      status='';
+      if(action==='leave'){
+        const was=mode;
+        stop();start(was);return;
+      }
+      if(pending||abandon)return;
+      if(action==='solo'){
+        if(mode==='ajedrez'){close();window.MesasAula.chessSolo();return;}
+        local=D.start();selection=-1;render();return;
+      }
+      if(action==='create'||action==='join'){
+        if(!S.recess()||current||local)return;
+        send(action,{kind:mode,...(id?{id}:{})});render();return;
+      }
+      if(action==='square')return square(n);
+      if(action==='promote')return playMove(choices?.find(a=>a.promo===id));
+      if(action==='card'){
+        const m=table();
+        if(!m?.cards||m.phase==='end'||m.cards.side!==m.seat)return;
+        if(!options(m).length)return playCard(n,-1);
+        selection=n===selection?-1:n;render();return;
+      }
+      if(action==='pile'&&selection>=0)playCard(selection,n);
+    }
+    function arrow(dx,dy){
+      const el=document.activeElement;
+      if(el?.dataset?.act!=='square'||choices||!current)return false;
+      const n=+el.dataset.n,dir=current.seat?-1:1;
+      const x=(n&7)+dx*dir,y=(n>>3)+dy*dir;
+      if(y<0||y>7||x<0||x>7)return false;
+      focus(body.querySelector('[data-act=square][data-n="'+(y*8+x)+'"]'));return true;
+    }
+    function back(){
+      if(choices||selection>=0){choices=null;selection=-1;render();return true;}
+      if(table()){act('leave');return true;}
+      return false;
+    }
+    return {request,receive,start,stop,reset,act,arrow,back,atTable:()=>!!(pending||mode&&!local),count:()=>openCount};
+  }
+  window.RecreoMesas={create};
+})();
