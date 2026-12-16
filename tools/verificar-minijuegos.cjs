@@ -27,13 +27,13 @@ async function enter(page,cabinet) {
     await page.waitForFunction(()=>document.body.dataset.estado==='jugando');
     // Resizing the test viewport requires leaving native scanner fullscreen.
     await page.evaluate(async()=>{if(document.fullscreenElement)await document.exitFullscreen();});
-    return (await page.locator('#juego').elementHandle()).contentFrame();
+    return require('./juego-libre.cjs')(await (await page.locator('#juego').elementHandle()).contentFrame());
   }
   await page.locator('#start-button').tap();
   await page.locator('[data-sala=id]').fill('ID00000001');
   await page.locator('[data-sala=join]').tap();
   await page.locator('#welcome-continue').tap();
-  return page.mainFrame();
+  return require('./juego-libre.cjs')(page.mainFrame());
 }
 
 // Check actual hit targets before Playwright can scroll a clipped control into view.

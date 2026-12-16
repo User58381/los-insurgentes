@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es" data-version="v26-005bc68debd64806">
+<html lang="es" data-version="v26-5dd5f61121e9af4d">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
@@ -16,8 +16,8 @@
   <link id="sala-online-style" rel="stylesheet" href="sala-online.css?v=d8d3987ee3b9eca4e6ea">
   <link id="pase-invitado-style" rel="stylesheet" href="pase-invitado.css?v=8385d2d2ce103b43d1b6">
   <link id="ruleta-style" rel="stylesheet" href="ruleta.css?v=1bd472a803cb0032c68f">
-  <link id="pantallas-style" rel="stylesheet" href="pantallas.css?v=d70dcc6722407b778e98">
-  <link id="arcade-style" rel="stylesheet" href="arcade.css?v=48a1a229870d8a3b601e">
+  <link id="pantallas-style" rel="stylesheet" href="pantallas.css?v=bd562b3b7dc37f51840f">
+  <link id="arcade-style" rel="stylesheet" href="arcade.css?v=c8edf037ee59a3397e13">
   <link id="patio-responsive-style" rel="stylesheet" href="patio-responsive.css?v=ddcdb2eb12196cefd102">
   <link id="ritmo-responsive-style" rel="stylesheet" href="ritmo-responsive.css?v=08fe190b89670d3dd54d">
   <link id="misiones-responsive-style" rel="stylesheet" href="misiones-responsive.css?v=c435b062fcbb4531ce3e">
@@ -25,7 +25,8 @@
   <link id="saltos-style" rel="stylesheet" href="saltos.css?v=f3cb07a835c79f72457b">
   <link id="memoramas-style" rel="stylesheet" href="memoramas.css?v=a61c8d4cc726854c2f23">
   <link id="partidas-style" rel="stylesheet" href="partidas.css?v=aabf0b698e3ba7bcb613">
-  <script defer src="bootstrap.js?v=v26-005bc68debd64806"></script>
+  <link id="navidad-style" rel="stylesheet" href="navidad.css?v=504319b053a1c7801553">
+  <script defer src="bootstrap.js?v=v26-5dd5f61121e9af4d"></script>
 </head>
 <body>
   <dialog id="memo-dialog" data-juego="" aria-labelledby="memo-title" aria-describedby="memo-tip">
@@ -194,6 +195,7 @@
     <dialog id="map-dialog" aria-labelledby="map-title">
       <div class="dialog-top"><h2 id="map-title">Pausa · Tu escuela</h2><button id="close-map" class="uniform-button" type="button" aria-label="Volver al juego">Volver al juego</button></div>
       <p class="menu-keyboard-help">Flechas · Elegir &nbsp; Enter / A · Confirmar &nbsp; E / START o Espacio / B · Volver</p>
+      <button class="uniform-button" type="button" id="map-navidad" hidden>★ Misión navideña</button>
       <button class="uniform-button" type="button" id="map-arcade">★ Maquinita · Mario 1 y Pac-Man</button>
       <div class="map-layout">
         <div class="map-image-wrap"><img id="overview-image" alt="Mapa del juego con tu posición, los tres retos y las entradas a los salones."><span id="map-player" aria-label="Tu posición"></span><span class="map-pin pin-fountain">1</span><span class="map-pin pin-room">2</span><span class="map-pin pin-field">3</span><span id="map-emilio-pin" class="map-pin" title="Salón de sexto">6B</span></div>

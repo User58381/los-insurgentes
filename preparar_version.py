@@ -23,7 +23,7 @@ for path in sorted(ROOT.rglob('*')):
     if not path.is_file() or relative.startswith(('.', 'tests/', 'tools/')):continue
     if '/' in relative and not relative.startswith('assets/'):continue
     if relative in ('index.html','maquinita.html','version.json','preparar_version.py'):continue
-    if path.suffix.lower() not in ('.js','.css','.png','.jpg','.webp','.svg','.mp3','.ogg','.wav','.m4a','.html','.bin'):continue
+    if path.suffix.lower() not in ('.js','.css','.png','.jpg','.webp','.svg','.mp3','.ogg','.wav','.m4a','.html','.bin','.mp4','.vtt','.ttf'):continue
     assets[relative]=hashlib.sha256(path.read_bytes()).hexdigest()[:20]
 cabinet=ROOT/'maquinita.html'
 cabinet_html=re.sub(r'(?:pase-invitado\.(?:js|css)|maquinita\.css|maquinita\.js|lector-maquinita\.js|assets/escuela-intro\.png)\?v=[A-Za-z0-9._-]+',
@@ -43,7 +43,7 @@ if args.check:
         raise SystemExit('Faltan cambios en la publicación. Ejecuta python3 preparar_version.py y revisa el resultado.')
     print('Publicación verificada',version,'·',len(assets),'recursos.')
 else:
-    cabinet.write_text(cabinet_html,encoding='utf-8')
-    index.write_text(html,encoding='utf-8')
-    manifest.write_text(data,encoding='utf-8')
+    cabinet.write_text(cabinet_html,encoding='utf-8',newline='\n')
+    index.write_text(html,encoding='utf-8',newline='\n')
+    manifest.write_text(data,encoding='utf-8',newline='\n')
     print('Versión preparada',version,'·',len(assets),'recursos. No se modificaron guardados.')

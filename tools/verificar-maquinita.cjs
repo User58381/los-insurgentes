@@ -6,6 +6,7 @@
 // Only the outer kiosk clock is advanced. The game and Worker use real time.
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
+const freePlay=require('./juego-libre.cjs');
 const fs=require('node:fs/promises');
 const path=require('node:path');
 const dir=path.resolve(__dirname,'..');
@@ -159,6 +160,7 @@ async function run(browser) {
    if(await f.locator('#welcome-dialog').isVisible())await f.locator('#welcome-continue').click();
    await f.locator('#map-button').waitFor({state:'visible'});
    assert((await f.locator('#player-name').textContent()).includes(student.displayName));
+   await freePlay(f);
    await checkSelfLabel(f,student);
    return f;
  }
@@ -193,6 +195,7 @@ async function run(browser) {
    if(await p.locator('#welcome-dialog').isVisible())await p.locator('#welcome-continue').click();
    assert((await p.locator('#player-name').textContent()).includes(student.displayName));
    await checkClassmate(p,true);
+   await freePlay(p);
    await checkSelfLabel(p,student);
  }
  async function homeLeave(p,saved=false){
@@ -207,11 +210,17 @@ async function run(browser) {
    await page.goto(kiosk,{waitUntil:'domcontentloaded'});await ready();await delay(250);
    assert.equal(joins.length,n);await check('no remembered login, no resume');
    await $('#pantalla').click(); await page.waitForFunction(()=>!!document.fullscreenElement,null,{timeout:2200});await check('user gesture activates fullscreen');
-   await type('15');await type('IDABC');await type('ID000000000');await type(professor);
+   await type('15');await type('IDABC');await type('ID000000000');
    await delay(1200);assert.equal(joins.length,n);
-   await check('noise, malformed and teacher IDs skipped');
+   await check('noise and malformed IDs skipped');
+   // The current reader accepts DOC + 24 hex digits. An unknown teacher
+   // must be rejected by the same test server that validates student scans.
+   await type(professor);
+   await until(()=>joins.length===n+1,'unknown teacher');await ready();
+   assert.equal(joins.at(-1).status,401);assert.equal(sessionCount(),0);
+   await check('unregistered teacher QR cannot start a turn');
    await type(unknown);
-   await until(()=>joins.length===n+1,'unknown request');await ready();assert.equal(joins.at(-1).status,401);
+   await until(()=>joins.length===n+2,'unknown request');await ready();assert.equal(joins.at(-1).status,401);
    await check('unknown ID rejected and reader re-armed');
    abortNext=true;
    await type(a.id);

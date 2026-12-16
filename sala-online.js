@@ -448,9 +448,18 @@
       sidebar.classList.toggle('count-only', !count);
       sidebar.classList.toggle('hide-notice', height + notice > space);
     }
-    const observer = new ResizeObserver(fit);
+    // Reopening the sidebar after a fullscreen activity also resizes its
+    // ancestors. Apply at most one change outside the observation cycle.
+    let pendingFit = false;
+    function requestFit() {
+      if (pendingFit) return;
+      pendingFit = true;
+      requestAnimationFrame(() => { pendingFit = false; fit(); });
+    }
+    window.addEventListener('resize', requestFit);
+    const observer = new ResizeObserver(requestFit);
     for (const node of [world, pad, summary, sidebarPeople, sidebarNotice]) observer.observe(node);
-    new MutationObserver(fit).observe(document.documentElement, {attributes:true, attributeFilter:['data-touch-size']});
+    new MutationObserver(requestFit).observe(document.documentElement, {attributes:true, attributeFilter:['data-touch-size']});
     summary.addEventListener('click', event => {
       if (!sidebar.classList.contains('count-only')) return;
       event.preventDefault();

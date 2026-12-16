@@ -44,13 +44,13 @@ async function enter(page,cabinet,scores){
     await page.keyboard.press('Enter');
     await page.waitForFunction(()=>document.body.dataset.estado==='jugando');
     await page.evaluate(async()=>{if(document.fullscreenElement)await document.exitFullscreen();});
-    return (await page.locator('#juego').elementHandle()).contentFrame();
+    return require('./juego-libre.cjs')(await (await page.locator('#juego').elementHandle()).contentFrame());
   }
   await page.locator('#start-button').tap();
   await page.locator('[data-sala=id]').fill('ID00000001');
   await page.locator('[data-sala=join]').tap();
   await page.locator('#welcome-continue').tap();
-  return page.mainFrame();
+  return require('./juego-libre.cjs')(page.mainFrame());
 }
 
 // Detect clipped controls before Playwright can scroll them into view. The cabinet

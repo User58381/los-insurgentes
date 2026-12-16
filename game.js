@@ -161,7 +161,7 @@
     $('toast').textContent=message;$('toast').classList.add('visible');
     clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('visible'),4200);
   }
-  function settingsOpen(){return !!(window.SchoolPartidas?.isOpen()||window.SchoolHonor?.isOpen()||window.GuestPass?.isOpen()||window.SchoolWeather?.isOpen()||window.SchoolControls?.isOpen()||window.SchoolSala?.isOpen?.());}
+  function settingsOpen(){return !!(window.SchoolNavidad?.isOpen()||window.SchoolPartidas?.isOpen()||window.SchoolHonor?.isOpen()||window.GuestPass?.isOpen()||window.SchoolWeather?.isOpen()||window.SchoolControls?.isOpen()||window.SchoolSala?.isOpen?.());}
   function settingsVisibility(){clearInput();enableWorldControls(!settingsOpen()&&!mapOpen&&!schoolEditorOpen&&state.phase==='play');syncMusic();}
   function uniformDescription(){
     if(window.SchoolWeather?.isWinter?.())return 'Invierno · Chamarra y pantalón del conjunto escolar: rojo para niñas y azul marino para niños, polo roja y tenis blancos.';
@@ -228,6 +228,7 @@
     progressStore=nextStore;
     studentProfile=student;
     resetProfileState(progressStore?.load());
+    if(student?.role!=='guest'&&['3A','6B'].includes(student?.group))joinNavidad(profileKey,student,storage);
     if(studentProfile)saveProgress();
   }
   function closeStudentProfile(){
@@ -826,7 +827,10 @@
   function drawPlayer() {
     const p=state.player;
     ctx.save();ctx.fillStyle='#142f2945';ctx.beginPath();ctx.ellipse(p.x,p.y-1,12,4.2,0,0,Math.PI*2);ctx.fill();
-    if(p.kind==='staff')C.draw(ctx,G,images,p,state.schoolDay,p.x,p.y,53,p.facing,{walking:p.walking,time:p.time,reducedMotion:media.matches});else drawStudentSprite(ctx,p,45);ctx.restore();
+    if(p.kind==='staff')C.draw(ctx,G,images,p,state.schoolDay,p.x,p.y,53,p.facing,{walking:p.walking,time:p.time,reducedMotion:media.matches});
+    else if(window.SchoolNavidad?.wearing())window.SchoolNavidad.drawGold(ctx,p.x,p.y,45,k=>drawStudentSprite(k,p,45));
+    else drawStudentSprite(ctx,p,45);
+    ctx.restore();
   }
   function placeInvitation(id,actor,offset) {
     const bubble=$(id),p=state.player;
@@ -1234,6 +1238,11 @@
     if(!controller){if(window.SaltosArcade?.isOpen())window.SaltosArcade.pad({});if(window.PlaygroundGames.isOpen())window.PlaygroundGames.pad({x:0,y:0});if(window.MissionActivities.isOpen())window.MissionActivities.pad({x:0,y:0});return {x:0,y:0,run:false};}
     const pressed=controller.pressed,{x,y}=controller;
     const edge=index=>!!pressed[index]&&!gamepadButtons[index];
+    if(window.SchoolNavidad?.isOpen()){
+      if(Math.abs(x)>.4||Math.abs(y)>.4||edge(0)||edge(1)||edge(9))window.SchoolNavidad.pad(x,y,edge(0),edge(1),edge(9),timestamp,controllerMenu);
+      else menuDirection=0;
+      gamepadButtons=pressed.slice();return {x:0,y:0,run:false};
+    }
     if(window.SchoolMemory?.isOpen()){
       window.SchoolMemory.pad(x,y,edge(0),edge(1)||edge(9),timestamp);
       gamepadButtons=pressed.slice();return {x:0,y:0,run:false};
@@ -1324,6 +1333,9 @@
     }
     if(sharedWorld&&loaded)window.SchoolWorld?.apply(state,G.canStand);
     if(!document.hidden&&windowActive&&loaded){
+      if(window.SchoolNavidad?.wantsIntro()&&sharedWorld&&state.phase==='play'&&!state.quiz&&!mapOpen&&!schoolEditorOpen&&!settingsOpen()&&!document.querySelector('dialog[open]')){
+        window.SchoolNavidad.offer();
+      }
       const controller=controllerInput(timestamp);
       if(settingsOpen()){}
       else if(window.RominaHideSeek.isOpen())window.RominaHideSeek.tick(dt,inputVector(controller));
@@ -1473,6 +1485,7 @@
   });
   window.addEventListener('keydown',event=>{
     if(event.defaultPrevented||event.altKey||event.ctrlKey||event.metaKey)return;
+    if(window.SchoolNavidad?.isOpen()){if(window.SchoolNavidad.key(event))event.preventDefault();return;}
     if(window.SchoolPartidas?.isOpen()){if(window.SchoolPartidas.key(event))event.preventDefault();return;}
     if(window.SchoolMemory?.isOpen()){if(window.SchoolMemory.key(event))event.preventDefault();return;}
     if(window.GuestPass?.isOpen() || window.SchoolSala?.isOpen?.())return;
@@ -1656,6 +1669,30 @@
   window.addEventListener('sala-totals',refreshMapScores);
   window.addEventListener('offline',refreshMapScores);
   window.addEventListener('online',refreshMapScores);
+  // The event never holds up startup, authentication or a return to play.
+  let navidadLoading=null;
+  function joinNavidad(profileKey,student,storage){
+    if(!navidadLoading){
+      navidadLoading=window.SchoolAssets.load('navidad.js').then(()=>{
+        window.SchoolNavidad.init({
+          avatar:()=>({game:G,characters:C,images,actor:state.player,day:state.schoolDay}),
+          changed:settingsVisibility,closeMap,focus:()=>canvas.focus({preventScroll:true}),
+          sound:()=>soundOn,tone:playTone
+        });
+        return window.SchoolNavidad;
+      }).catch(()=>{navidadLoading=null;return null;});
+    }
+    navidadLoading.then(event=>{
+      if(studentProfile!==student)return;
+      const entry=$('map-navidad');
+      entry.onclick=null;
+      if(event)event.join(profileKey,student,storage);
+      else{
+        entry.hidden=false;entry.textContent='★ Volver a cargar la misión navideña';
+        entry.onclick=()=>{if(studentProfile===student)joinNavidad(profileKey,student,storage);};
+      }
+    });
+  }
   window.SchoolSala?.init({
     position:()=>{
       const {scene,player}=teamReturn||state;
@@ -1664,7 +1701,7 @@
     sound:playTone,drawLeagueSprite:drawStudentSprite,
     onTeamGame:startTeamGame,onTeamEnd:endTeamGame,
     onModalChange:settingsVisibility,
-    isPlaying:()=>state.phase==='play'&&!mapOpen&&!schoolEditorOpen&&!state.quiz&&!window.SchoolPartidas?.isOpen(),
+    isPlaying:()=>state.phase==='play'&&!mapOpen&&!schoolEditorOpen&&!state.quiz&&!window.SchoolPartidas?.isOpen()&&!window.SchoolNavidad?.isOpen(),
     onResumeFailed(){ $('load-status').textContent='Ingresa con tu ID para continuar tu partida.'; },
     onJoined(profileKey, restored, student){
       loadStudentProfile(profileKey,student);
@@ -1672,6 +1709,8 @@
       showToast(restored ? '¡Juego actualizado! Continúa tu aventura.' : 'Entraste a la sala como '+window.SchoolSala.identity()+'.');
     },
     onLeft(pagehide){
+      window.SchoolNavidad?.leave();
+      $('map-navidad').hidden=true;$('map-navidad').onclick=null;
       // Finish activity-specific cleanup while the outgoing profile still owns its record store.
       for(const module of [window.SchoolMemory,window.RominaHideSeek,window.CharacterSelect,window.MissionActivities,window.PlaygroundGames,window.TheaterRehearsal,window.PacmanArcade,window.SaltosArcade,window.SchoolEditor,window.SchoolControls,window.SchoolWeather,window.SchoolHonor]){
         if(module?.isOpen?.())module.close?.();
@@ -1691,8 +1730,17 @@
   window.SchoolHonor.init({onModalChange:settingsVisibility,canOpen:()=>loaded&&state.phase==='play'&&state.scene==='outside'&&!state.quiz&&!mapOpen&&!schoolEditorOpen&&!settingsOpen()&&!document.querySelector('dialog[open]')});
   window.SchoolWeather?.init({onModalChange:settingsVisibility});
   if(window.ResizeObserver){
-    // Browser chrome can change 100dvh without a window resize.
-    new ResizeObserver(resize).observe(canvas);
+    // Mobile browser chrome can change 100dvh without a window resize.
+    // Changing HUD zoom inside the observation itself can resize its parent.
+    let resizeQueued=false;
+    new ResizeObserver(()=>{
+      if(resizeQueued)return;
+      resizeQueued=true;
+      requestAnimationFrame(()=>{
+        resizeQueued=false;
+        if(canvas.clientWidth!==width||canvas.clientHeight!==height)resize();
+      });
+    }).observe(canvas);
     const observer=new ResizeObserver(measureInterface);
     observer.observe($('hud'));
     for(const id of ['location-tag','sala-sidebar','weather-badge','dpad','action-button','interaction']){

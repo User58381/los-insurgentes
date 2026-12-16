@@ -123,6 +123,7 @@ async function check(browser, sizes, touch) {
       await press('#uniform-return');
       await press('#welcome-continue');
     }
+    await require('./juego-libre.cjs')(page.mainFrame());
     await page.waitForFunction(()=>!document.querySelector('#start-screen').offsetWidth && !document.querySelector('#sala-sidebar').hidden);
     await scan('Patio',['#world','#player-name','#objective','#stars','#points','#sala-sidebar','#sala-hud-button','#map-button','#sound-button','#dpad','#action-button'],
       [['#player-name','#map-button'],['#points','#map-button'],['#objective','#sala-sidebar'],['#objective','#location-tag'],

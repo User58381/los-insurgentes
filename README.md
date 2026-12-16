@@ -1,5 +1,9 @@
 # Los Insurgentes · La aventura del saber — v26
 
+## Misión navideña · El misterio de las 12 estrellas
+
+Entra con tu personaje de 3.º A o 6.º B y abre **Mapa → ★ Misión navideña**. Puedes ver la historia, escoger cualquier estrella o seguir jugando libremente. Los retos son voluntarios. Tus estrellas de Navidad y el traje de oro se quedan en el navegador en el que juegues. Consulta la [guía del evento](NAVIDAD.md) para conocer los controles y la duración de cada versión.
+
 ## Sala en línea de 3.º A y 6.º B
 
 Para jugar, escribe tu ID de Aula Digital QR. La sala te asigna tu grupo y tu personaje. Al conectarte, tomas el lugar de tu personaje automático y al salir este vuelve a caminar. Los retos de un compañero conectado siguen disponibles mediante los iconos de actividad. El panel lateral indica quién está conectado y en qué lugar de la escuela está. En el patio y los salones, los jugadores en línea caminan con su nombre de pila y un distintivo de color. Pueden saludarse y encontrarse en el mismo lugar. Los maestros y alumnos que forman parte de la aventura siguen ofreciendo sus actividades.

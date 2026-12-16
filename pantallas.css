@@ -251,3 +251,8 @@ html.tactil #world-ui #action-button {
   html.tactil #world-ui #dpad {gap:2px}
   html.tactil #world-ui #action-button span {font-size:12px}
 }
+/* El aviso del portón vuelve a ser visible al salir de un diálogo.
+   En horizontal, deja libre la cruceta incluso con el control grande. */
+@container world-ui (min-width:460px) and (max-width:540px) and (max-height:570px) {
+  #interaction { left:calc(50% + 30px); max-width:calc(100cqw - 300px); font-size:13px; padding:6px; }
+}
