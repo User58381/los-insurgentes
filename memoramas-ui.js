@@ -51,8 +51,10 @@
   const won='¡Encontraste las seis parejas! ¡Misión cumplida!';
   const asset=path=>window.SchoolAssets?.url(path)||path;
   const context=()=>options?.voiceContext?.();
-  const canSpeak=()=>supported||!!context()?.decodeAudioData;
-  let retryRecording=false, voiceBuffer, voiceJob, lastClips=[];
+  const mp3=!!window.Audio&&!!document.createElement('audio').canPlayType?.('audio/mpeg');
+  const nativeAvailable=()=>mp3&&typeof window.SchoolAssets?.load==='function';
+  const canSpeak=()=>supported||!!context()?.decodeAudioData||nativeAvailable();
+  let retryRecording=false, voiceBuffer, voiceJob, lastClips=[],mediaPlayer=null,mediaLoading=null;
   function recorded(ctx){
     if(!voiceBuffer){
       const config=typeof AbortSignal!=='undefined'&&AbortSignal.timeout?{signal:AbortSignal.timeout(6000)}:{};
@@ -64,6 +66,7 @@
     return voiceBuffer;
   }
   function silence(job){
+    mediaPlayer?.stop();
     for(const node of job.nodes){
       node.onended=null;
       try{node.stop();node.disconnect?.();}catch{}
@@ -102,6 +105,22 @@
       utterance=u;synth.speak(u);
     }catch{failed(job);}
   }
+  async function nativeVoice(job,clips){
+    try{
+      if(!window.VozNavidad){
+        mediaLoading??=window.SchoolAssets.load('navidad-voz.js').finally(()=>{mediaLoading=null;});
+        await mediaLoading;
+      }
+      if(voiceJob!==job)return;
+      mediaPlayer??=window.VozNavidad.createMedia();
+      for(const clip of clips){
+        if(voiceJob!==job||document.hidden)return;
+        const [a,b]=cuts[clip];
+        if(!await mediaPlayer.slice(asset('assets/audio/voz-memorama.mp3'),a,b))return fallback(job);
+      }
+      finish(job);
+    }catch{fallback(job);}
+  }
   async function playVoice(ctx,job,clips,delay){
     try{
       if(ctx.state==='suspended')await ctx.resume();
@@ -131,7 +150,8 @@
     const job=voiceJob={nodes:[],text};
     reading(true);
     const ctx=context();
-    if(ctx?.decodeAudioData&&clips.length)void playVoice(ctx,job,clips,delay);
+    if(ctx?.decodeAudioData&&ctx.state!=='closed'&&clips.length)void playVoice(ctx,job,clips,delay);
+    else if(clips.length&&nativeAvailable())void nativeVoice(job,clips);
     else fallback(job);
   }
   function updateVoice(){
@@ -274,6 +294,7 @@
     if(!current)return;
     const report={won:current.done,found:current.found,turns:current.turns};
     stop();clearTimeout(timer);dialog.close();
+    mediaPlayer?.destroy();mediaPlayer=null;
     if(previewTrack){
       previewTrack.pause();previewTrack.removeAttribute('src');previewTrack.load();previewTrack=null;
     }

@@ -1,5 +1,5 @@
 {
-  "version": "v26-d6c9c0c27859b3fb",
+  "version": "v26-fe9c77b2634694f8",
   "assets": {
     "adventure-save.js": "15479788d8374b36f029",
     "ajedrez.css": "767cfb6f91e6570b8f83",
@@ -101,7 +101,7 @@
     "lector-maquinita.js": "d7c5568d36897cfe46c0",
     "maquinita.css": "8192eba04f5b2b702ffc",
     "maquinita.js": "fa0b542678815e6e7dab",
-    "memoramas-ui.js": "8a94681d47e1473fa4a6",
+    "memoramas-ui.js": "1df7880ac013151e09a2",
     "memoramas.css": "a61c8d4cc726854c2f23",
     "memoramas.js": "c79986ae8ada864bd77d",
     "menus-responsive.css": "2ab671dad703cb0c37df",
@@ -116,7 +116,7 @@
     "navidad-clips.js": "fbd83994c288ee4091cf",
     "navidad-retos.js": "61f767371393f070fca6",
     "navidad-ruta.js": "668b1cb67fd5417881ae",
-    "navidad-voz.js": "3148de69480b1a3f5e40",
+    "navidad-voz.js": "0cf46d9a078a7673874e",
     "navidad.css": "97f060f563d36ab3a058",
     "navidad.js": "f149f8473e117e5c82fc",
     "pacman-audio.js": "0270840f5b610e7da2bd",
