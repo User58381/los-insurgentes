@@ -18,7 +18,7 @@ async function setup(){
   const send=async(data,from=origin)=> (await server.fetch(new Request('https://sala.test/api/sala',{method:'POST',headers:{Origin:from},body:JSON.stringify(data)}),env)).json();
   const login=n=>send({action:'join',studentId:'ID0000000'+n});
   const [a,b,c]=await Promise.all([1,2,3].map(login));
-  assert.equal(a.recreo,1);assert.equal(c.ok,true);
+  assert.equal(a.recreo,1);assert.equal(a.cartasDiez,1);assert.equal(c.ok,true);
   return {send,login,env,a,b,c};
 }
 test('frases cerradas, una por intervalo, habitación, avatar y traje en ambos transportes',async()=>{
@@ -82,7 +82,7 @@ function lab(){
 test('dos mesas a la vez, control del turno y mate real sin mover por el rival',()=>{
   const {run,pair}=lab();
   const id=pair('ajedrez');
-  pair('colores','c','d');
+  pair('diez','c','d');
   const play=(who,turn,from,to)=>run(who,{op:'move',id,turn,from,to}).current;
   assert.equal(play('b',0,53,45).board.turn,0);
   assert.equal(play('a',0,52,12).board.turn,0);
@@ -95,25 +95,43 @@ test('dos mesas a la vez, control del turno y mate real sin mover por el rival',
   assert.equal(run('c').current.board,undefined);
   assert.equal(run('a').current.winner,1);
 });
-test('cartas ocultas, no hay tercero en una mesa, el servidor resuelve cada tirada',()=>{
+test('Insurgentes · manos privadas, sin espectadores ni turnos repetidos hasta agotar las cartas',()=>{
   const {run,pair}=lab();
-  const id=pair('colores'),m=run('a').current.cards;
-  assert.equal(m.hand.length,5);
-  assert.ok(!m.deck&&!m.hands&&!m.discard);
-  const third=run('c',{op:'join',id,kind:'colores'});
+  const id=pair('diez'),m=run('a').current.cards;
+  assert.equal(m.hand.length,6);
+  assert.equal(m.otherCount,6);assert.ok(!m.deck&&!m.hands&&!m.discard);
+  assert.deepEqual(Object.keys(m).sort(),['active','hand','last','otherCount','side','stock','top','turn','winner']);
+  const third=run('c',{op:'join',id,kind:'diez'});
   assert.equal(third.current,null);assert.equal(third.error,'ocupada');
-  assert.equal(run('a',{id,op:'move',card:99,pile:0,turn:0}).current.cards.turn,0);
-  for(let t=0;t<80;t++){
-    const who=t%2?'b':'a',s=run(who).current.cards;
-    const fit=(a,b)=>Math.floor((a%20)/5)===Math.floor((b%20)/5)||a%5===b%5;
-    let card=s.hand.find(n=>s.lanterns.some(x=>fit(n,x)));
-    let pile=card===undefined?-1:s.lanterns.findIndex(x=>fit(card,x));
-    const cmd={id,op:'move',card:card??s.hand[0],pile,turn:t};
+  for(const card of [99,'-1',{},null,-2,run('b').current.cards.hand[0]]){
+    assert.equal(run('a',{id,op:'move',card,turn:0}).current.cards.turn,0);
+  }
+  for(let t=0;t<140;t++){
+    const who=run('a').current.cards.side?'b':'a',other=who==='a'?'b':'a',s=run(who).current.cards;
+    const n=c=>c%10+1;
+    const card=s.hand.find(c=>Math.floor(c/10)===s.active||n(c)===8||n(c)===n(s.top)||n(c)+n(s.top)===10)??-1;
+    const cmd={id,op:'move',card,turn:t};
+    if(card!==-1&&n(card)===8&&s.hand.length>1)cmd.choice=2;
+    assert.equal(run(other,cmd).current.cards.turn,t);
     const result=run(who,cmd).current;
     assert.equal(result.cards.turn,t+1);assert.equal(run(who,cmd).current.cards.turn,t+1);
-    if(result.phase==='end'){assert.ok(result.winner!==null);return;}
+    const rival=run(other).current.cards;
+    assert.equal(rival.otherCount,result.cards.hand.length);
+    assert.ok(rival.hand.every(c=>!result.cards.hand.includes(c)));
+    assert.equal(result.cards.top,rival.top);assert.equal(result.cards.active,rival.active);
+    assert.equal(result.cards.hand.length+rival.hand.length+rival.stock+1,50);
+    if(result.phase==='end'){
+      assert.ok(result.winner!==null);
+      if(result.reason==='vacia')assert.equal(result.cards.hand.length,0);
+      return;
+    }
   }
   assert.fail('Falta fin de ronda');
+});
+test('la sala descarta el formato anterior y rechaza crear una mesa de un juego retirado',()=>{
+  const {run}=lab();
+  assert.equal(run('a',{op:'create',kind:'colores'}).current,null);
+  assert.equal(run('a',{op:'create',kind:'diez'}).current.kind,'diez');
 });
 test('mesa desocupada al salir, cerrar por inactividad o perder sesión',()=>{
   const {run,tick,pair,online}=lab();
@@ -121,7 +139,7 @@ test('mesa desocupada al salir, cerrar por inactividad o perder sesión',()=>{
   run('a',{op:'leave',id});assert.equal(run('a').current,null);
   assert.equal(run('b').current.reason,'salida');
   tick(95000);assert.equal(run('b').current,null);
-  pair('colores');online.shift();assert.equal(run('b').current.reason,'salida');
+  pair('diez');online.shift();assert.equal(run('b').current.reason,'salida');
   pair('ajedrez','c','d');tick(301000);assert.equal(run('c').current.reason,'tiempo');
 });
 test('la sala usa la sesión y no acepta el jugador que intenta elegir el cliente',async()=>{
@@ -137,4 +155,24 @@ test('la sala usa la sesión y no acepta el jugador que intenta elegir el client
   assert.equal((await frame(b,'list')).table.current.board.turn,1);
   await send({action:'leave',token:b.token});
   assert.equal((await frame(a,'list')).table.current.reason,'salida');
+});
+
+test('las cartas de la nueva mesa funcionan con movimientos compactos y las manos no salen de la sala',async()=>{
+  const {env,a,b,c}=await setup();
+  const room=Object.assign(Object.create(SalaEscolar.prototype),{env,connections:new WeakMap()});
+  const socket=()=>({send(t){this.data=JSON.parse(t)},deserializeAttachment(){return this.a},serializeAttachment(a){this.a=a},close(){}});
+  const send=async(sock,user,op,id)=>{
+    await room.webSocketMessage(sock,JSON.stringify({...move,token:user.token,compact:1,table:{v:1,kind:'diez',op,id}}));
+    assert.equal(sock.data.cartasDiez,1);return sock.data.table;
+  };
+  const sa=socket(),sb=socket(),sc=socket(),{id}=(await send(sa,a,'create')).current;
+  const viewB=(await send(sb,b,'join',id)).current;
+  const viewA=(await send(sa,a,'list')).current;
+  assert.equal(viewB.cards.hand.length,6);
+  assert.equal(viewA.cards.hand.length,6);assert.equal(viewA.cards.top,viewB.cards.top);
+  assert.equal(viewB.cards.otherCount,6);
+  assert.ok(viewB.cards.hand.every(x=>!viewA.cards.hand.includes(x)));
+  const v=await send(sc,c,'list');
+  assert.equal(v.current,null);assert.equal(v.tables.length,0);
+  assert.equal(JSON.stringify(sc.data).includes('"hand"'),false);
 });
