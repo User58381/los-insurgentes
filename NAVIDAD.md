@@ -40,12 +40,12 @@ El reloj de la maquinita sigue corriendo. Al terminar los tres minutos, se cierr
 ## Cambiar de celular sin perder el oro
 
 1. Juega con tu propio ID, QR o código del mismo perfil. No compartas tu pase. Al iniciar sesión en otro teléfono se cierra la sesión del anterior.
-2. En el mapa, debajo de las estrellas, o al obtener el premio, espera **Estrellas guardadas en la nube con tu ID** u **Oro guardado en la nube con tu ID**. Si aparece **Sin confirmar**, recupera la conexión y toca **Reintentar** antes de cambiar de equipo.
+2. El juego guarda cada estrella y el traje automáticamente. En el mapa, debajo de las estrellas, o al obtener el premio, espera **Estrellas guardadas en la nube con tu ID** u **Oro guardado en la nube con tu ID**. Si aparece **Sin confirmar**, deja abierto el juego. El envío se reanuda solo al volver internet. **Reintentar** permite adelantar el intento.
 3. En el otro equipo entra con el mismo perfil. Si tenías estrellas distintas se reúnen sin duplicarlas. Si llevas uniforme, toca **Mi oro y mis estrellas → Usar mi traje de oro**.
 
 Los premios que la sala ya había registrado se recuperan aunque no quede la copia del celular anterior. Si el único avance está en un navegador antiguo, entra una vez desde ese navegador con conexión y espera la confirmación. Evita borrar sus datos antes. Si se borró la única copia antes de llegar a la sala, el juego no puede reconstruir las estrellas que faltan.
 
-Si ves **Oro registrado con tu ID. Conserva los datos de este navegador**, la sala confirmó el premio pero tu sesión todavía usa el guardado anterior. Conserva la copia y vuelve a entrar cuando la sala tenga activado el guardado en la nube.
+Si ves **Oro registrado con tu ID. Conserva los datos de este navegador**, la sala confirmó el premio pero tu sesión todavía usa el guardado anterior. Al activarse la función, la partida abierta y conectada recuperará los datos por sí sola.
 
 ## Para docentes y mantenimiento
 

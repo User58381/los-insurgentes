@@ -673,6 +673,10 @@ async function sync(env, input, ctx) {
       !DIRECTIONS.has(dir) || (avatar != null && !AVATARS.has(avatar)) || (greeting != null && greeting !== 'hola')) fail('invalid_request');
   const now = Date.now();
   const {active, teacher, saved} = authenticated(env, hash, now, input.save);
+  // A student who was already playing at rollout can attach the cloud copy
+  // without signing in again. Never place the receipt in a peer or the roster.
+  const recovery = input.wantHoliday === 1 && !teacher && GROUPS.includes(active.group_id)
+    ? {goldCloud:1, holiday:readHoliday(env.DB,active.member_hash,active.player_id)} : {};
   const playerId = active.player_id;
   const old = presence(env).get(active.member_hash)?.player;
   const last = old?.playerId===playerId ? old.greetedAt : 0;
@@ -709,7 +713,7 @@ async function sync(env, input, ctx) {
     : active.guest_points) : board.personal.get(active.member_hash);
   const competition = input.match?.v === 1 && peers.some(p => p.playerId === playerId)
     ? {match:matchSync(local, input.match, playerId, peers, Date.now())} : {};
-  return {league:1, ...competition, world, players, saved, personalPoints:personalPoints || 0, ...onlineList(peers), ...board.group};
+  return {league:1, ...recovery, ...competition, world, players, saved, personalPoints:personalPoints || 0, ...onlineList(peers), ...board.group};
 }
 
 // The cabinet and browser replay the same UUID after a timeout. A new
@@ -810,6 +814,8 @@ export default {
       if (report) return response(request, {ok:true, ...await goldReport(request, env, input)}, 200);
       if (input.holiday !== undefined && (path !== '/api/sala' || origin !== ORIGIN ||
           !['save','leave'].includes(input.action))) fail('forbidden');
+      if (input.wantHoliday !== undefined && (path !== '/api/sala' || origin !== ORIGIN ||
+          input.action !== 'sync' || input.wantHoliday !== 1)) fail('forbidden');
       let result;
       switch (input.action) {
         case 'goldClaim':

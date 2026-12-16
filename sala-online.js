@@ -325,12 +325,12 @@
   // Compatibility while an older room still accepts only completed awards.
   async function registerGold() {
     const owner=session;
-    if (!owner?.goldRegistry || owner.role!=='student' || !['3A','6B'].includes(owner.group) ||
+    if (!owner?.goldRegistry || owner.goldCloud || owner.role!=='student' || !['3A','6B'].includes(owner.group) ||
         owner.goldDone || owner.goldPending || owner.goldTimer || !window.SchoolNavidad?.earnedGold?.()) return;
     owner.goldPending=true;
     try {
       const r=await post({action:'goldClaim',token:owner.token,stars:4095},true);
-      if (r.registered===true && session===owner) {
+      if (r.registered===true && session===owner && !owner.goldCloud) {
         owner.goldDone=true;
         window.SchoolNavidad?.holidayStatus?.(false);
       }
@@ -741,9 +741,14 @@
       const teacher = teacherProfile(data);
       const staff = data.role === 'staff' && data.group === 'P';
       const cabinetCard = source === 'cabinet';
+      // Five-letter passes can resolve to either a pupil or support staff.
+      // The verified room response, never the length of the code, sets the role.
+      const pupil = ['3A','6B'].includes(data.group) && (!data.role || data.role==='student');
+      const wrongPass = !restoring && (shortCode.test(request.studentId)
+        ? !pupil && !staff : staff !== /^IX[0-9A-F]{24}$/i.test(request.studentId));
       if ((guest !== (data.group === 'G')) || (!restoring && guest !== (source === 'guest')) ||
           (staff !== (data.group === 'P')) || (data.role === 'staff' && !staff) ||
-          (!restoring && staff !== (/^IX[0-9A-F]{24}$/i.test(request.studentId) || shortCode.test(request.studentId))) ||
+          wrongPass ||
           (data.role === 'teacher' && !teacher) ||
           (cabinetCard && teacher !== request.studentId.startsWith('DOC')) ||
           !data.token || !data.playerId || !/^[a-f0-9]{64}$/i.test(data.profileKey) || !Object.hasOwn(groups, data.group)) {
@@ -751,7 +756,7 @@
       }
       setClassmates(guest ? [] : data.classmates);
       session = {token:data.token, playerId:data.playerId, name:displayName(data), group:data.group,
-        goldRegistry:data.goldRegistry===1, goldCloud:data.goldCloud===1,
+        goldRegistry:data.goldRegistry===1, goldCloud:data.goldCloud===1 && !!data.holiday,
         characterId:characterFor(data), live:data.transport==='ws', repeatScores:data.scoring===2, league:data.league===1,
         role:guest?'guest':teacher?'teacher':staff?'staff':'student'};
       if (data.staffGold===1 && staffSprite(session)) session.staffGold=true;
@@ -857,10 +862,21 @@
       const sent = performance.now();
       // Para el equipo, la sala interpreta la ausencia de gold como el traje de cortesía.
       const outfit=typeof current.staffGold==='boolean'?{gold:current.staffGold}:wearingGold()?{gold:true}:{};
-      const data = await movement({action: 'sync', token: current.token, ...hooks.position(), ...outfit, ...worldRequest, ...(match?{match}:{}), ...(save?{save}:{}), ...(greeting ? {greeting: 'hola'} : {})});
+      // Only while a signed-in student is still on the previous room version.
+      // Piggyback on normal traffic. No polling request or new session.
+      const ask=current.role==='student' && current.goldRegistry && !current.goldCloud &&
+        window.SchoolNavidad?.activateHoliday && Date.now()>=(current.holidayCheck||0);
+      if(ask)current.holidayCheck=Date.now()+30000;
+      const data = await movement({action: 'sync', token: current.token, ...hooks.position(), ...outfit, ...worldRequest,
+        ...(ask?{wantHoliday:1}:{}), ...(match?{match}:{}), ...(save?{save}:{}), ...(greeting ? {greeting: 'hola'} : {})});
       if (session !== current) return;
       if(save)window.SchoolCloud.acknowledge(save,data.saved);
       if (!Array.isArray(data.players)) throw new Error();
+      if(ask && data.goldCloud===1 && data.holiday){
+        current.goldCloud=true;
+        if(!window.SchoolNavidad.activateHoliday(data.holiday))current.goldCloud=false;
+        else clearTimeout(current.goldTimer);
+      }
       if (data.world) window.SchoolWorld?.receive?.(data.world, current.playerId, sent, worldRequest);
       const goal = data.world?.lastGoal;
       if (usesRoulette() && goal?.by === current.playerId && goal.spin) window.SchoolRoulette?.show(goal.spin);

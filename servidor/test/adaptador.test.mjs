@@ -366,6 +366,30 @@ test('oro en nube · solo recibe y modifica su copia el alumno autenticado, nunc
   assert.equal(db().prepare('SELECT COUNT(*) AS n FROM sala_gold_2026').first().n,0);
 });
 
+test('oro en nube · una sesión abierta recibe su copia al activarse la sala sin reenviar las credenciales',async t=>{
+  const school=goldSchool(t);
+  const {login,play,room,claim}=school;
+  const a=await login('ID00000002'),b=await login('ID00000003');
+  await claim(a.token);
+  const ordinary=await play({...move,token:a.token});
+  assert.equal(ordinary.holiday,undefined);
+  const ask={...move,wantHoliday:1};
+  const first=await play({...ask,token:a.token});
+  assert.equal(first.goldCloud,1);
+  assert.deepEqual(first.holiday,{stars:4095,gold:true,rev:0,seq:0});
+  const second=await play({...ask,token:b.token});
+  assert.deepEqual(second.holiday,{stars:0,gold:false,rev:0,seq:0});
+  assert.doesNotMatch(JSON.stringify([second.online,second.players]),/holiday|member_hash|profileKey|"stars"/);
+  const socket=fakeSocket();
+  await room().webSocketMessage(socket,JSON.stringify({...ask,token:a.token,compact:1}));
+  assert.deepEqual(socket.messages[0].holiday,first.holiday);
+  for(const p of [await login(teacherId('A')),await login('INV-00000000'),await staffSession(school,null)]){
+    assert.equal((await play({...ask,token:p.token})).holiday,undefined);
+  }
+  await login('ID00000002');
+  await play({...ask,token:a.token},401);
+});
+
 test('oro en nube · si se interrumpe el cierre no se pierde la sesión ni queda un registro a medias',async t=>{
   const {db,play,login,report}=goldSchool(t);
   const a=await login('ID00000001');

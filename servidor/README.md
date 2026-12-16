@@ -30,7 +30,9 @@ La capacidad `goldCloud:1` se anuncia en el estado de la sala, el ingreso y la r
 
 La tabla adicional `sala_holiday_2026` se crea si falta. Nunca se vacía el registro de ganadores. Un recibo anterior en `sala_gold_2026` equivale a las doce estrellas, incluso si solo quedó parte del mapa local. Se mantiene el primer aviso al cambiar de ropa o recuperar una copia. La máscara se basa en el avance declarado por el juego y no sirve para calificar. Los clientes antiguos conservan `goldClaim`. Los movimientos ordinarios no leen ni escriben la tabla del evento.
 
-Al publicar, mantener la instancia de la escuela y su clave de identidad. Aplicar el cambio a la versión de producción preservando sus extensiones. Verificar `goldCloud:1`, `goldRegistry:1`, `goldOutfit:1` y `staffGold:1`. Comparar con `node --test servidor/test/*.test.mjs tests/navidad.cjs` usando solo datos ficticios.
+Durante la transición, una sesión de alumno que todavía solo cuenta con el registro tradicional puede pedir su propia copia con `wantHoliday:1` en un movimiento normal de `sync`, tanto por HTTPS como por WebSocket. El cliente incluye la petición como máximo una vez cada 30 segundos hasta que recibe el estado. El resto de movimientos no consulta el registro. No hace falta volver a enviar la credencial de entrada. Los códigos breves se resuelven en la sala y la respuesta verificada distingue al alumno del personal de apoyo.
+
+Al publicar, mantener la instancia de la escuela y su clave de identidad. Aplicar el cambio a la versión de producción preservando sus extensiones. Verificar `goldCloud:1`, `goldRegistry:1`, `goldOutfit:1` y `staffGold:1`. Comparar con `node --test servidor/test/*.test.mjs tests/navidad.cjs tests/sala-actualizacion.cjs` usando solo datos ficticios.
 
 ## Recuperación de la aventura
 

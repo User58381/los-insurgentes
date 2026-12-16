@@ -395,8 +395,8 @@
         registered?(record.persistent()?'Oro registrado con tu ID. Conserva los datos de este navegador.':
           'Oro registrado con tu ID. El traje solo dura esta sesión.'):
         !cloud?(record.persistent()?'Guardado en este navegador.':'El avance solo dura esta sesión.'):
-        dirty?(waiting?(record.persistent()?'Sin confirmar. Vuelve a conectarte para guardar.':
-          'Sin confirmar. No cierres el juego. Vuelve a conectarte para guardar.'):'Guardando en la nube…'):
+        dirty?(waiting?(record.persistent()?'Sin confirmar. Se guardará al volver internet.':
+          'Sin confirmar. No cierres el juego. Se guardará al volver internet.'):'Guardando en la nube…'):
         earnedGold()?'Oro guardado en la nube con tu ID.':
         record.data.stars?'Estrellas guardadas en la nube con tu ID.':'Tus estrellas se guardarán con tu ID.';
       const retry=body.querySelector('[data-nv="retry-save"]');
@@ -406,6 +406,20 @@
       return '<div class="nv-local"><span data-nv-status role="status"></span> <button type="button" data-nv="retry-save" hidden>Reintentar</button></div>';
     }
     function holidayStatus(retry){waiting=retry;cloudNote();}
+    function activateHoliday(remote){
+      if(!eligible||preview||!record||cloud||!validCloud(remote))return false;
+      const {stars,gold}=record.data;
+      cloud=openCloud(record,remote);
+      waiting=false;
+      sync();
+      // Update an open menu in place. Never interrupt a challenge or the movie.
+      if(dialog?.open&&(stars!==record.data.stars||gold!==record.data.gold)){
+        if(page==='intro')intro();
+        else if(page==='map')map();
+        else if(page==='prize')prize();
+      }
+      return true;
+    }
     function receiveHoliday(reply,sent){
       if(!cloud?.accept(reply,sent))return false;
       waiting=false;sync();return true;
@@ -700,7 +714,7 @@
     }
     return {init,join,leave,isOpen,key,pad,close,treeTarget,visitTree,placeWorld,starTarget,visitStar,onSoundChange,guidedIndex,objective,
       wantsIntro:()=>!!pending,offer:()=>{if(pending)open(pending==='movie');},wearing:()=>canWear,earnedGold,
-      holidayPacket:()=>cloud?.packet()||null,receiveHoliday,holidayStatus};
+      holidayPacket:()=>cloud?.packet()||null,receiveHoliday,holidayStatus,activateHoliday};
   }
   return {create,normalize,openRecord,openCloud,arrival,count,nearTree};
 });

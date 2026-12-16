@@ -60,13 +60,46 @@ function visit(tab, {version = 'v19', release, build = release || version, resum
     position: () => ({room: 'outside'}), isPlaying: playing, onModalChange() {},
     notify() {}, onLeft() {}, onJoined(key, restored, profile) { joined.push({key, restored, profile}); }
   });
-  async function signIn() {
+  async function signIn(id='prueba') {
     room.open();
-    ui.id.value = 'prueba';
+    ui.id.value = id;
     await ui.form.events.submit({preventDefault() {}});
   }
   return {room, requests, joined, ui, signIn, hide: events.pagehide};
 }
+
+test('sala: un código breve y el QR del alumno abren el mismo perfil y su premio', async () => {
+  const holiday={stars:4095,gold:true,rev:0,seq:0};
+  for (const id of ['LUNAS','lunas','ID00000001']) {
+    const account=visit(new Map(),{runtime:{
+      async fetch(url,{body}){
+        assert.equal(JSON.parse(body).studentId,id);
+        return {ok:true,json:async()=>({...student,goldCloud:1,holiday})};
+      }
+    }});
+    await account.signIn(id);
+    assert.ok(account.room.authenticated());
+    assert.equal(account.joined[0].key,student.profileKey);
+    assert.equal(account.joined[0].profile.holiday,holiday);
+    assert.equal(account.room.isTeacher(),false);
+    assert.equal(account.joined[0].profile.role,undefined);
+  }
+});
+
+test('sala: se conserva el acceso de apoyo y un código breve jamás habilita al docente',async()=>{
+  for(const [id,group,role,characterId,accepted] of [
+    ['LUNAS','P','staff','alex',true],['IX'+'A'.repeat(24),'P','staff','alex',true],
+    ['ID00000001','P','staff','alex',false],['IX'+'A'.repeat(24),'3A',undefined,'prueba',false],
+    ['LUNAS','3A','teacher','angel',false],['LUNAS','G','guest',null,false]
+  ]){
+    const account=visit(new Map(),{runtime:{
+      async fetch(){return {ok:true,json:async()=>({...student,group,role,characterId})};}
+    }});
+    await account.signIn(id);
+    assert.equal(account.room.authenticated(),accepted);
+    if(accepted)assert.equal(account.joined[0].profile.role,'staff');
+  }
+});
 
 test('sala: el cambio de versión recupera una sola vez al mismo alumno sin reenviar el ID', async () => {
   const tab = new Map(), before = visit(tab);
