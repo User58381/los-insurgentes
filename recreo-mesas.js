@@ -30,8 +30,115 @@
   }
   const result=m=>m.reason==='salida'?'Tu rival salió de la mesa.':m.reason==='tiempo'?'Se terminó el tiempo.':
     (m.reason==='mate'?'Jaque mate · ':m.reason==='limite'?'Recuento · ':'')+(m.winner<0?'Empate':m.seat===m.winner?'¡Ganaste!':'Ganó tu rival');
+  // Cada paso lleva el sonido del episodio, el volumen, el retardo y la velocidad.
+  // Reparto, premio y avisos usan motivos distintos de los toques de cada turno.
+  function cardCue(m){
+    const s=m.cards;
+    if(m.phase==='end'){
+      if(m.reason==='salida'||m.reason==='tiempo')return [['timeout',.18]];
+      if(m.winner<0)return [['item',.23]];
+      return m.winner===m.seat?[['star',.36]]:[['over',.23]];
+    }
+    const last=s.last;
+    if(!last)return [['shoot',.17,0,.78],['shoot',.19,.075,.98],['shoot',.21,.15,1.23],['coin',.29,.235]];
+    const mine=last.seat===m.seat,level=mine?1:.82;
+    if(last.card<0)return last.count?[['jump',.26*level,0,1.07]]:[['bump',.26]];
+    const n=D.number(last.card),one=(mine?s.hand.length:s.otherCount)===1;
+    const cue=[];
+    let tail=0;
+    if(n===2&&last.count){
+      cue.push(['jump',.23*level,0,.96]);
+      if(last.count===2)cue.push(['jump',.26*level,.148,1.24]);
+      tail=last.count===2 ? .29 : .18;
+    }else if(n===8){
+      // Una altura para cada uno de los cinco colores.
+      cue.push(['wing',.25*level,0,[.98,1.10,1.23,1.31,1.47][s.active]]);
+      tail=.32;
+    }else{
+      cue.push(['kick',.25*level,0,mine?1.12:.93]);
+      tail=.08;
+    }
+    if(last.extra){cue.push(['life',.30*level,tail,1.08]);tail+=.34;}
+    if(one)cue.push(['pause',.29,tail,mine?1.15:.93]);
+    return cue;
+  }
+  // Recreo pausa la música del patio. Los efectos de cartas reutilizan el contexto
+  // que desbloqueó el jugador, con su propia lista de sonidos para poder cortarlos.
+  function cardAudio(hooks){
+    let bank=null,loading=null,retryAt=0,epoch=0,focused=true;
+    const voices=new Set();
+    let sound=null,media=null;
+    const audible=()=>focused&&!document.hidden&&hooks?.sound?.();
+    function warm(){
+      if(!audible()||bank||loading||Date.now()<retryAt)return;
+      loading=(async()=>{
+        if(!window.SaltosAudio)await window.SchoolAssets.load('saltos-audio.js');
+        bank=await window.SaltosAudio.effectsBank(hooks.context?.());
+      })().catch(()=>{retryAt=Date.now()+10000;}).finally(()=>{loading=null;});
+    }
+    function fade(voice){
+      voices.delete(voice);
+      const {node,gain}=voice,t=node.context.currentTime;
+      try{
+        gain.gain.cancelScheduledValues(t);
+        gain.gain.setTargetAtTime(0,t,.003);
+        node.stop(t+.016);
+      }catch{gain.disconnect();}
+    }
+    function silence(){
+      epoch++;media?.stop();
+      for(const voice of voices)fade(voice);
+    }
+    // Algunos navegadores móviles solo ofrecen el reproductor MP3. En ese caso,
+    // encadenar los mismos cortes con un elemento, sin abrir un reproductor por nota.
+    async function playMedia(cue,ticket){
+      if(!window.Audio||!window.VozNavidad?.createMedia)return;
+      if(!media){
+        sound=new window.Audio();
+        media=window.VozNavidad.createMedia(sound);
+      }
+      // En reproducción nativa conservar la velocidad original. Al cambiarla,
+      // algunos reproductores saltan al final del MP3 al buscar un efecto corto.
+      for(const [name,volume] of cue){
+        if(!audible()||ticket!==epoch)return;
+        const [offset,duration]=bank.clips[name];
+        sound.volume=volume;
+        if(!await media.slice(bank.url,offset,offset+duration))return;
+      }
+    }
+    function play(cue,finish=false){
+      if(!audible())return;
+      if(finish)silence();
+      const ticket=++epoch,requested=Date.now();
+      warm();
+      const run=()=>{
+        // Si se cambió de mesa o tardó la descarga, descartar el aviso atrasado.
+        if(!bank||ticket!==epoch||!audible()||Date.now()-requested>320)return;
+        const ctx=hooks.context?.();
+        if(!bank.buffer||!ctx)return playMedia(cue,ticket);
+        if(ctx.state!=='running')return;
+        const now=ctx.currentTime+.004;
+        for(const [name,volume,delay=0,rate=1] of cue){
+          if(voices.size>=6)fade(voices.values().next().value);
+          const [offset,duration]=bank.clips[name],at=now+delay,end=at+duration/rate;
+          const node=ctx.createBufferSource(),gain=ctx.createGain(),voice={node,gain};
+          node.buffer=bank.buffer;node.playbackRate.value=rate;
+          gain.gain.setValueAtTime(0,at);
+          gain.gain.linearRampToValueAtTime(volume,at+.002);
+          gain.gain.setValueAtTime(volume,end-.009);
+          gain.gain.linearRampToValueAtTime(0,end);
+          node.connect(gain);gain.connect(ctx.destination);
+          node.onended=()=>{voices.delete(voice);node.disconnect();gain.disconnect();};
+          voices.add(voice);
+          node.start(at,offset,duration);
+        }
+      };
+      Promise.resolve(loading).then(run).catch(silence);
+    }
+    return {warm,play,silence,focusAudio(on){focused=on;if(!on)silence();}};
+  }
   function create({body,hooks,style,focus,close,icon}){
-    const S=window.SchoolSala;
+    const S=window.SchoolSala,audio=cardAudio(hooks);
     let mode='',current=null,pending=null,local=null,robot=0,selection=-1,choices=null;
     let list=[],status='',key='',abandon=false,lastPoll=0,openCount=0;
     const submitted=new WeakSet();
@@ -40,6 +147,7 @@
     const table=()=>local?{phase:local.winner===null?'play':'end',kind:'diez',cards:D.publicState(local,0),
       seat:0,winner:local.winner,reason:local.winner!==null&&local.hands.every(h=>h.length)?'limite':''}:current;
     function reset(){
+      audio.silence();
       clearTimeout(robot);mode='';current=pending=local=choices=null;abandon=false;
       robot=lastPoll=openCount=0;selection=-1;list=[];key=status='';
     }
@@ -48,6 +156,7 @@
       S.wake();
     }
     function stop(){
+      audio.silence();
       clearTimeout(robot);mode='';local=null;choices=null;selection=-1;key=status='';
       // Si se cerró la pantalla antes de recibir la silla, desocuparla al recibir el acuse.
       if(current){abandon=true;send('leave',{id:current.id});}
@@ -59,6 +168,7 @@
       }
     }
     function start(kind){
+      if(kind==='diez')audio.warm();
       mode=kind;key=status='';selection=-1;choices=null;
       render();S.wake();
     }
@@ -86,10 +196,13 @@
       }
       if(data.error)status='Esa mesa ya se ocupó. Elige otra o abre la tuya.';
       else if(!current&&before&&sent.op!=='leave')status='Esta mesa terminó. Puedes abrir otra.';
-      if((current?.board?.turn??current?.cards?.turn)!==(before?.board?.turn??before?.cards?.turn)||current?.id!==before?.id){
+      if((current?.board?.turn??current?.cards?.turn)!==(before?.board?.turn??before?.cards?.turn)||current?.id!==before?.id||
+        (mode==='diez'&&current?.phase!==before?.phase)){
         selection=-1;choices=null;
-        if(current?.phase==='play')hooks.fx('correct');
-        if(current?.phase==='end')hooks.fx(current.winner===current.seat?'victory':'try');
+        if(mode==='diez'){
+          if(current?.cards)audio.play(cardCue(current),current.phase==='end');
+        }else if(current?.phase==='play')hooks.fx('correct');
+        else if(current?.phase==='end')hooks.fx(current.winner===current.seat?'victory':'try');
       }
       if(acked&&sent.op==='move'&&current?.phase==='play'&&sent.turn===(current.board||current.cards).turn)
         status='La jugada no se guardó. Elige otra vez.';
@@ -163,7 +276,7 @@
       robot=setTimeout(()=>{
         if(!local||local.side!==1||local.winner!==null)return;
         if(!D.play(local,1,D.robot(local)))return;
-        hooks.fx(local.winner===1?'try':local.last.extra?'star':'correct');render();
+        audio.play(cardCue(table()),local.winner!==null);render();
         // Un complemento de diez puede encadenar más de un turno de la computadora.
         advanceRobot();
       },1090);
@@ -174,7 +287,7 @@
       const cmd={turn:m.cards.turn,card,...(choice!==undefined?{choice}:{})};
       if(local){
         if(!D.play(local,0,cmd))return;
-        hooks.fx(local.winner===0?'victory':local.last.extra?'star':'correct');
+        audio.play(cardCue(table()),local.winner!==null);
         advanceRobot();
       }else send('move',{id:m.id,...cmd});
       selection=-1;render();
@@ -252,7 +365,7 @@
       if(pending||abandon)return;
       if(action==='solo'){
         if(mode==='ajedrez'){close();window.MesasAula.chessSolo();return;}
-        local=D.start();selection=-1;render();return;
+        audio.silence();local=D.start();selection=-1;audio.play(cardCue(table()));render();return;
       }
       if(action==='create'||action==='join'){
         if(!online()||current||local)return;
@@ -270,7 +383,7 @@
         const move=allowed.find(a=>a.card===n);
         if(!move)return;
         if(!move.choose)return playCard(n);
-        selection=n;render();
+        audio.play([['pick',.19]]);selection=n;render();
       }
     }
     function arrow(dx,dy){
@@ -286,7 +399,7 @@
       if(table()){act('leave');return true;}
       return false;
     }
-    return {request,receive,start,stop,reset,act,arrow,back,atTable:()=>!!(pending||mode&&!local),count:()=>openCount};
+    return {request,receive,start,stop,reset,act,arrow,back,silence:audio.silence,focusAudio:audio.focusAudio,atTable:()=>!!(pending||mode&&!local),count:()=>openCount};
   }
   window.RecreoMesas={create};
 })();

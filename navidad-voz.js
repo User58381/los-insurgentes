@@ -4,8 +4,7 @@
   'use strict';
   // En navegadores sin Web Audio se reproducen los mismos MP3 con el
   // reproductor nativo. Solo puede haber una frase activa a la vez.
-  function createMedia(){
-    const sound=new root.Audio();
+  function createMedia(sound=new root.Audio()){
     sound.preload='auto';
     let cancel=null;
     function stop(){cancel?.(false);sound.pause();}

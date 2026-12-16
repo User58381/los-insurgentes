@@ -2,6 +2,8 @@
 // Un solo AudioContext, compartido con el patio y los demás juegos.
 (function(root){
   'use strict';
+  // La mesa y la maquinita pueden abrir este módulo en cualquier orden.
+  if(root.SaltosAudio)return;
   const clips={"jump":[0.05,0.30788],"double":[0.40787,0.43088],"coin":[0.88875,0.39716],"bump":[1.33591,0.05962],"stomp":[1.44553,0.32375],"kick":[1.81928,0.1075],"warp":[1.97678,0.65934],"checkpoint":[2.68613,0.80044],"mushroom":[3.53656,0.82128],"star":[4.40784,0.96003],"wing":[5.41788,0.42144],"magnet":[5.88931,0.54325],"yoshi":[6.48256,0.51994],"life":[7.0525,0.4715],"flower":[7.574,0.81491],"head":[8.43891,0.10544],"shoot":[8.59434,0.0835],"crash":[8.72784,0.35966],"start":[9.1375,0.74069],"eat":[9.92819,0.27028],"break":[10.24847,0.35391],"shield":[10.65237,0.43897],"hit":[11.14134,0.44266],"item":[11.634,0.49159],"wrong":[12.17559,0.28266],"timeout":[12.50825,0.39659],"pick":[12.95484,0.10572],"question":[13.11056,0.4895],"over":[13.65006,0.85222],"bridge":[14.55228,0.58856],"prize":[15.19084,0.87841],"pause":[16.11925,0.54312],"resume":[16.71238,0.54303],"combo":[17.30541,0.10597]};
   const intros={pradera:3.96,jefe:4.045,bonus:2.977};
   const themes=['','pradera','subsuelo','cielo','castillo'];
@@ -10,11 +12,10 @@
   let spoken=null,voiceEnabled=true,voiceAt=0,spokenCount=0;
   try{voiceEnabled=localStorage.getItem('sal-voz')!=='no';}catch{}
   const context=()=>player?.enabled&&!player.paused&&player.context?.state==='running'?player.context:null;
-  function load(id){
-    const ctx=context();
+  const audioUrl=id=>root.SchoolAssets.url('assets/audio/saltos/'+id+'.mp3');
+  function load(id,ctx=context()){
     if(!ctx||!id||pending.has(id)||cache.has(id)||(retry.get(id)||0)>Date.now())return;
-    const path='assets/audio/saltos/'+id+'.mp3';
-    const req=fetch(root.SchoolAssets.url(path)).then(r=>{
+    const req=fetch(audioUrl(id)).then(r=>{
       if(!r.ok)throw Error('audio');
       return r.arrayBuffer();
     }).then(buf=>ctx.decodeAudioData(buf)).then(buf=>{
@@ -26,6 +27,14 @@
       cache.set(id,buf);
     }).catch(()=>{retry.set(id,Date.now()+20000);}).finally(()=>pending.delete(id));
     pending.set(id,req);
+  }
+  // Acceso al banco del episodio SMBX sin iniciar la música ni cambiar el estado de Saltos.
+  async function effectsBank(ctx){
+    if(ctx?.decodeAudioData&&ctx.state!=='closed'){
+      load('efectos',ctx);
+      if(!cache.has('efectos'))await pending.get('efectos');
+    }
+    return {buffer:cache.get('efectos'),clips,url:audioUrl('efectos')};
   }
   function zone(s){
     if(s.player.star>0)return 'estrella';
@@ -172,5 +181,5 @@
   function mute(){
     if(song||playing.size||spoken)stop(true);
   }
-  root.SaltosAudio={warm,fx,stop,sync,finish,mute,hint,hush,toggleVoice,voiceOn:()=>voiceEnabled};
+  root.SaltosAudio={effectsBank,warm,fx,stop,sync,finish,mute,hint,hush,toggleVoice,voiceOn:()=>voiceEnabled};
 })(window);

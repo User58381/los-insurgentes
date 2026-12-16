@@ -344,7 +344,10 @@
     $('map-recreo').addEventListener('click',()=>open());
     $('map-court-tree')?.addEventListener('click',()=>open('court'));
     $('map-ranking').addEventListener('click',()=>open('tabla'));
-    document.addEventListener('visibilitychange',()=>{if(document.hidden)stopVoice();});
+    document.addEventListener('visibilitychange',()=>{if(document.hidden){stopVoice();tables.silence();}});
+    window.addEventListener('blur',()=>tables.focusAudio(false));
+    window.addEventListener('focus',()=>tables.focusAudio(true));
+    window.addEventListener('pagehide',()=>tables.silence());
     const sheet=new Image(),path='assets/ajedrez.webp';
     sheet.onload=()=>{
       dialog.style.setProperty('--rec-sheet','url("'+sheet.src+'")');
@@ -359,7 +362,7 @@
       if(profile&&$('map-ranking').hidden===canRank())$('map-ranking').hidden=!canRank();
     },
     nearby(state){const spot=A.nearby(state);return spot?.id==='scoreboard'&&!canRank()?null:spot;},
-    onSound(enabled){if(!enabled)stopVoice();},
+    onSound(enabled){if(!enabled){stopVoice();tables?.silence();}},
     round(quiz){
       if(quiz.round)return;
       const tasks=T.additions(profile?.group==='6B');
