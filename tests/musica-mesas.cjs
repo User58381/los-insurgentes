@@ -66,6 +66,17 @@ test('cada juego guarda su preferencia en este navegador y no altera el interrup
   assert.equal(z.show('ajedrez')['aria-pressed'],'false');
 });
 
+test('básquet tiene su propia pista y una preferencia independiente de cartas y ajedrez',async()=>{
+  const x=setup(),button=x.show('basket');
+  x.music.play(true);await flush();
+  assert.ok(x.files.includes('assets/audio/saltos/cancha.mp3?v=test'));assert.equal(x.nodes[0].loopStart,0);
+  assert.ok(x.nodes[0].loop);button.click();assert.equal(x.playing.size,0);
+  const y=setup({store:x.store});
+  for(const other of ['ajedrez','diez'])assert.equal(y.show(other)['aria-pressed'],'true');
+  assert.equal(y.show('basket')['aria-pressed'],'false');y.music.play(true);await flush();
+  assert.deepEqual(y.files,[]);assert.equal(y.player.enabled,true);
+});
+
 test('silencio, pérdida de foco, pestaña oculta y salida nunca dejan la pista encendida',async()=>{
   const x=setup({enabled:false}),b=x.show('ajedrez');
   x.music.play(true);b.click();await flush();assert.equal(x.player.enabled,false);

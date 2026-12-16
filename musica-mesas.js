@@ -1,7 +1,10 @@
-// Música local de las mesas. El patio y los efectos conservan sus propios controles.
+// Música local de Recreo. El patio y los efectos conservan sus propios controles.
 (function(root){
   'use strict';
-  const themes={diez:{id:'bonus',volume:.18},ajedrez:{id:'pradera',volume:.15}};
+  const themes={
+    diez:{id:'bonus',volume:.18},ajedrez:{id:'pradera',volume:.15},
+    basket:{id:'cancha',volume:.20}
+  };
   const key=kind=>'insurgentes-musica-mesas-'+kind;
   const preferences=new Map();
   let player,kind='',button,active=null,playing=false,focused=true,offset=0;

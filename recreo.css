@@ -527,8 +527,8 @@ html.tactil #world-ui #chat-quick{bottom:calc(119px + var(--bottom,0px));right:m
   #rec-dialog .pt-scene{max-width:min(100%,calc((var(--rec-height,100dvh) - 86px) * .895))}
 }
 
-/* La misma tecla de música para las dos mesas y el tablero individual. */
-#rec-dialog:is([data-activity=diez],[data-activity=ajedrez]) header{
+/* Control de música compartido por el básquet, las cartas y el ajedrez. */
+#rec-dialog:is([data-activity=diez],[data-activity=ajedrez],[data-activity=basket]) header{
   grid-template-columns:44px minmax(0,1fr) 52px 44px;
 }
 #rec-dialog header button.mesa-musica,#ajedrez-dialog .aj-header button.mesa-musica{
@@ -550,7 +550,7 @@ html.tactil #world-ui #chat-quick{bottom:calc(119px + var(--bottom,0px));right:m
   padding:9px;font:700 13px/1.25 "Trebuchet MS",sans-serif;box-shadow:0 3px 12px #08232188;pointer-events:none;
 }
 @media(max-width:365px){
-  #rec-dialog:is([data-activity=diez],[data-activity=ajedrez]) header{gap:3px;padding-inline:5px}
+  #rec-dialog:is([data-activity=diez],[data-activity=ajedrez],[data-activity=basket]) header{gap:3px;padding-inline:5px}
   #rec-dialog[data-activity=diez] h2{font-size:clamp(15px,4.8vw,17px)}
 }
 @media(max-height:475px){

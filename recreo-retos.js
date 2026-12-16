@@ -35,7 +35,7 @@
     const width=(slow?.135:.105)-n*.009,target=zones[n],delta=pos-target;
     return {pos,target,width,delta,hit:Math.abs(delta)<=width};
   }
-  function basketball(body,hooks){
+  function basketball(body,hooks,effects){
     const A=root.RecreoArte,base=A.court(),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
     body.innerHTML='<div class="rec-score"><b id="rec-turn"></b><b id="rec-count"></b></div>'+
       '<canvas width="392" height="200" id="rec-court" role="img" aria-label="Tiros a la canasta en el patio de la escuela"></canvas>'+
@@ -44,7 +44,10 @@
       '<p id="rec-shot-msg" role="status"></p></div>';
     const el=id=>body.querySelector(id),canvas=el('canvas'),c=canvas.getContext('2d');
     const button=el('button'),message=el('#rec-shot-msg'),zone=el('#rec-meter span'),pin=el('#rec-meter i');
-    let phase='idle',start=0,frame=0,total=0,index=0,attempt=null,active=true;
+    const positions=[151,111,174,68,121],flight=710,ground=flight*1.30,finishAt=1160;
+    // Una nota de la escala pentatónica mayor por canasta consecutiva.
+    const pitches=[0,2,4,7,9].map(semitones=>2**(semitones/12));
+    let phase='idle',start=0,frame=0,total=0,index=0,streak=0,attempt=null,active=true;
     const time=()=>performance.now();
     function meter(a){
       zone.style.left=((a.target-a.width)*100)+'%';
@@ -54,18 +57,18 @@
     }
     function scene(t=0){
       c.drawImage(base,0,0);
-      const x0=[151,111,174,68,121][index],hand=x0+21;
+      const x0=positions[index],hand=x0+21;
       const jump=reduced?0:Math.max(0,1-Math.abs(t-.08)*4)*9;
       A.dot(c,x0,168,23,'#16433555',5);
       hooks.player(c,x0,168-Math.round(jump),65,'right');
       let x=hand,y=129;
       const hit=attempt?.hit;
       if(attempt){
-        const end=hit?322+attempt.delta*35:322+Math.sign(attempt.delta)*Math.min(118,13+Math.abs(attempt.delta)*144);
+        const end=attempt.end;
         if(t<=1){
           // Aceleración vertical constante hasta el aro. Si pega en el tablero, rebota hacia la cancha.
-          const flight=hand+(end-hand)*t;
-          x=flight>330?330-(flight-330)*.46:flight;
+          const arc=hand+(end-hand)*t;
+          x=arc>330?330-(arc-330)*.46:arc;
           y=128-52*t-231*t*(1-t);
         }else{
           const u=t-1,landing=end>330?330-(end-330)*.46:end;
@@ -90,6 +93,30 @@
       el('#rec-count').textContent=total+' de 5 canastas';
       meter(aim(index,0,reduced));scene();
     }
+    function begin(){
+      index=total=streak=0;
+      effects.warm();root.MusicaMesas?.play(true);
+      ready('Cinco tiros. Pulsa Apuntar para empezar.');
+    }
+    function release(){
+      attempt=aim(index,time()-start,reduced);
+      const {hit,delta,pos}=attempt,hand=positions[index]+21;
+      attempt.end=hit?322+delta*35:322+Math.sign(delta)*Math.min(118,13+Math.abs(delta)*144);
+      // El balón solo toca el tablero en tiros largos. Usar la misma trayectoria que el dibujo.
+      if(attempt.end>330)attempt.boardAt=flight*(330-hand)/(attempt.end-hand);
+      effects.play([['kick',.18,0,1.04],['jump',.22,.035,.94+pos*.31]]);
+    }
+    function impacts(t){
+      // Descarta los golpes pasados si el navegador estuvo en segundo plano.
+      if(attempt.boardAt!=null&&t>=attempt.boardAt){
+        if(t-attempt.boardAt<120)effects.play([['bump',.34,0,.78]]);
+        attempt.boardAt=null;
+      }
+      if(t>=ground&&!attempt.bounced){
+        attempt.bounced=true;
+        if(t-ground<120)effects.play([['stomp',attempt.hit ? .15 : .26,0,attempt.hit?1.13:.9]]);
+      }
+    }
     function draw(){
       if(!active)return;
       const t=time()-start;
@@ -98,18 +125,27 @@
         pin.style.left=a.pos*100+'%';pin.classList.toggle('hit',a.hit);
         button.classList.toggle('rec-hit',a.hit);
       }else if(phase==='flight'){
-        scene(Math.min(1.63,t/710));
-        if(t>=710&&!attempt.counted){
+        scene(Math.min(1.63,t/flight));
+        impacts(t);
+        if(t>=flight&&!attempt.counted){
           attempt.counted=true;
-          if(attempt.hit){total++;hooks.fx('goal');}else hooks.fx('try');
+          if(attempt.hit){
+            total++;streak++;
+            if(t-flight<150)effects.play([['coin',.34,0,pitches[streak-1]]]);
+          }else streak=0;
           message.textContent=attempt.hit?'¡Canasta!':attempt.delta>0?'¡Un poco menos de fuerza!':'¡Un poco más de fuerza!';
           el('#rec-count').textContent=total+' de 5 canastas';
         }
-        if(t>=1160){
+        if(t>=finishAt){
           if(index===4){
             phase='end';button.textContent='Otra ronda';button.removeAttribute('aria-disabled');
             message.textContent=total===5?'¡Ronda perfecta!':'Lograste '+total+' de 5. ¡Inténtalo de nuevo!';
-            if(total>=3)hooks.fx('star');
+            root.MusicaMesas?.play(false);
+            if(t-finishAt<240){
+              const prize=total===5?[['star',.34],['life',.28,.86,1.12]]:
+                total>=3?[['life',.31]]:[['pause',.21]];
+              effects.play(prize,true);
+            }
           }else{index++;ready(message.textContent);}
           return;
         }
@@ -117,18 +153,19 @@
       frame=requestAnimationFrame(draw);
     }
     function shoot(){
-      if(phase==='end'){index=total=0;ready('Cinco tiros. Pulsa Apuntar para empezar.');return;}
+      if(phase==='end'){effects.silence();begin();return;}
       if(phase==='idle'){
+        effects.play([['pick',.19,0,1.08]]);
         start=time();phase='aim';button.textContent='¡Tirar!';
         message.textContent='Tira cuando la marca esté en la zona verde.';draw();
       }else if(phase==='aim'){
-        attempt=aim(index,time()-start,reduced);
+        release();
         meter(attempt);button.classList.remove('rec-hit');button.setAttribute('aria-disabled','true');
         cancelAnimationFrame(frame);phase='flight';start=time();draw();
       }
     }
-    ready('Cinco tiros. Pulsa Apuntar para empezar.');
-    return {shoot,stop(){active=false;cancelAnimationFrame(frame);}};
+    begin();
+    return {shoot,stop(){active=false;cancelAnimationFrame(frame);effects.silence();}};
   }
   const colors=['','Rojo','Azul','Dorado','Violeta','Verde'];
   const tops=['','#ffd657','#aee8ff','#ff9fcb'];

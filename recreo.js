@@ -227,7 +227,8 @@
     if(first?.isConnected&&!first.disabled)first.focus({preventScroll:true});
   }
   function stop(){
-    if(activeTable()){window.MusicaMesas?.hide();tables.stop();}
+    if(activeTable()||screen==='basket')window.MusicaMesas?.hide();
+    if(activeTable())tables.stop();
     if(task?.stop)task.stop();
     rankRequest++;task=null;clearInterval(ticker);ticker=0;
   }
@@ -254,7 +255,8 @@
     if(kind==='hub')hub();
     if(kind==='chat')chat();
     if(kind==='tabla')void ranking();
-    if(kind==='basket'){task=T.basketball(body,hooks);focus();}
+    if(activeTable()||kind==='basket')window.MusicaMesas?.show(kind,dialog.querySelector('[data-act=close]'));
+    if(kind==='basket'){task=T.basketball(body,hooks,tables.effects);focus();}
     if(kind==='court'){
       task=window.PinoCancha.open(body,hooks);
       S.wake();
@@ -279,10 +281,7 @@
         void Promise.race([fetchingPine,new Promise(done=>setTimeout(done,1300))]).then(paint);
       }
     }
-    if(activeTable()){
-      window.MusicaMesas?.show(kind,dialog.querySelector('[data-act=close]'));
-      tables.start(kind);
-    }
+    if(activeTable())tables.start(kind);
   }
   function open(kind='hub'){
     if(!available()||window.SchoolPartidas?.isOpen()||window.SchoolPartidas?.inTeam())return false;

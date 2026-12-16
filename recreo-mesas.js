@@ -62,9 +62,9 @@
     if(one)cue.push(['pause',.29,tail,mine?1.15:.93]);
     return cue;
   }
-  // Recreo pausa la música del patio. Los efectos de cartas reutilizan el contexto
-  // que desbloqueó el jugador, con su propia lista de sonidos para poder cortarlos.
-  function cardAudio(hooks){
+  // El básquet y las cartas comparten el banco del recreo y un solo reproductor.
+  // Las pistas de fondo se controlan por separado de los efectos de las jugadas.
+  function recessAudio(hooks){
     let bank=null,loading=null,retryAt=0,epoch=0,focused=true;
     const voices=new Set();
     let sound=null,media=null;
@@ -138,7 +138,7 @@
     return {warm,play,silence,focusAudio(on){focused=on;if(!on)silence();}};
   }
   function create({body,hooks,style,focus,close,icon}){
-    const S=window.SchoolSala,audio=cardAudio(hooks);
+    const S=window.SchoolSala,audio=recessAudio(hooks);
     let mode='',current=null,pending=null,local=null,robot=0,selection=-1,choices=null;
     let list=[],status='',key='',abandon=false,lastPoll=0,openCount=0;
     const submitted=new WeakSet();
@@ -399,7 +399,7 @@
       if(table()){act('leave');return true;}
       return false;
     }
-    return {request,receive,start,stop,reset,act,arrow,back,silence:audio.silence,focusAudio:audio.focusAudio,atTable:()=>!!(pending||mode&&!local),count:()=>openCount};
+    return {request,receive,start,stop,reset,act,arrow,back,effects:audio,silence:audio.silence,focusAudio:audio.focusAudio,atTable:()=>!!(pending||mode&&!local),count:()=>openCount};
   }
   window.RecreoMesas={create};
 })();
