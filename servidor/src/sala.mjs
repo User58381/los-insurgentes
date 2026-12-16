@@ -333,9 +333,12 @@ function onlineList(rows) {
     ({playerId, alias, displayName, group, room, joinedAt, characterId, ...(role ? {role} : {})}));
   return { online, onlineCount: online.length };
 }
-function sessionResponse(env, identity, peers, groupsScore, personal, guestPoints = 0) {
+function sessionResponse(env, identity, peers, groupsScore, personal, guestPoints = 0, member) {
   const guest = identity.group === 'G';
+  const holiday = member && GROUPS.includes(identity.group) && (!identity.role || identity.role === 'student')
+    ? readHoliday(env.DB, member, identity.playerId) : undefined;
   return {
+    goldCloud:1, holiday,
     ...identity, scoring:2, league:1, goldOutfit:1, goldRegistry:1, staffGold:1, transport:'ws', classmates:guest ? [] : classmates(env),
     personalPoints: guest ? guestPoints : personal.results[0].points, cloud:guest ? null : cloudFrom(personal.results[0]),
     ...onlineList(visiblePeers(peers.results, guest)),
@@ -420,7 +423,7 @@ async function join(request, env, input) {
   ]));
   const actor = {...role, token, playerId, alias, displayName, profileKey, group, expiresAt, characterId, avatar};
   remember(env, {...role, playerId, alias, displayName, group, joinedAt:now, room:null, avatar, characterId}, member, expiresAt, now);
-  return sessionResponse(env,actor, live(env, now), groupsScore, personal);
+  return sessionResponse(env,actor, live(env, now), groupsScore, personal, 0, member);
 }
 
 async function joinGuest(env, input, id, ip, now) {
@@ -487,24 +490,25 @@ async function resume(env, token) {
     ...role, characterId, avatar:active.base_avatar,
     token, profileKey, playerId: active.player_id, alias: active.alias,
     displayName: active.display_name, group: active.group_id, expiresAt: active.expires_at
-  }, live(env, now), groupsScore, personal, active.guest_points);
+  }, live(env, now), groupsScore, personal, active.guest_points, active.member_hash);
 }
 // Never await between checking the current token and committing a save or
 // closing the session. A replacement login must revoke the old device's writes.
-function authenticated(env, hash, now, save, close = false) {
+function authenticated(env, hash, now, save, close = false, holiday) {
   const db = env.DB;
   const read = db.prepare(`SELECT player_id, member_hash, group_id, display_name, alias,
     base_avatar, character_id, joined_at, expires_at, teacher_revision, guest_points FROM sala_sessions WHERE token_hash = ? AND expires_at > ?`).bind(hash, now);
   const run = () => {
     const active = read.first();
     const teacher = checkRole(env, active);
+    const receipt = holiday === undefined ? undefined : saveHoliday(db, active, teacher, holiday, now);
     const saved = save === undefined ? undefined : active.group_id === 'G'
       ? {error:'guest'} : writeProgress(db, active, save, ROOMS, DIRECTIONS);
     if (close) db.prepare('DELETE FROM sala_sessions WHERE token_hash = ?').bind(hash).run();
-    return {active, teacher, saved};
+    return {active, teacher, saved, holiday:receipt};
   };
   // The usual sync does one indexed authentication and never reads progress.
-  return save === undefined && !close ? run() : db.transaction(run);
+  return save === undefined && holiday === undefined && !close ? run() : db.transaction(run);
 }
 
 async function editor(env, token) {
@@ -514,17 +518,57 @@ async function editor(env, token) {
   return {role:'teacher', group:active.group_id, characterId:active.character_id};
 }
 
-// A report from the player's local save is separate from both the score
-// ledger and the cosmetic bit in sync. It never grants an award or a session.
+// Only the authenticated student sees this record. Pre-existing gold receipts
+// are proof of a full set even when the old browser is no longer available.
+const ALL_STARS = 4095;
+function readHoliday(db, member, playerId) {
+  const row = db.prepare('SELECT stars, gold, rev, player_id, seq FROM sala_holiday_2026 WHERE member_hash=?')
+    .bind(member).first();
+  const complete = row?.stars === ALL_STARS;
+  const legacy = !complete && db.prepare('SELECT 1 AS won FROM sala_gold_2026 WHERE member_hash=?').bind(member).first();
+  return {
+    stars: legacy ? ALL_STARS : row?.stars || 0,
+    gold: complete ? row.gold === 1 : !!legacy,
+    rev: row?.rev || 0, seq: row?.player_id === playerId ? row.seq : 0
+  };
+}
+function registerAward(db, active, now) {
+  db.prepare(`INSERT INTO sala_gold_2026 (member_hash, group_id, reported_at, avatar)
+    VALUES (?, ?, ?, ?) ON CONFLICT(member_hash) DO NOTHING`)
+    .bind(active.member_hash, active.group_id, now, active.base_avatar === 'girl' ? 'girl' : 'boy').run();
+}
+// Called in the same transaction as session validation, including on exit.
+// A mask only adds stars. Only an explicit, ordered outfit choice changes
+// the uniform. A retry never rewrites the date or awards school points.
+function saveHoliday(db, active, teacher, patch, now) {
+  if (teacher || !GROUPS.includes(active.group_id)) fail('forbidden');
+  if (!patch || typeof patch !== 'object' || Array.isArray(patch) ||
+      !Number.isInteger(patch.stars) || patch.stars < 1 || patch.stars > ALL_STARS) fail('invalid_request');
+  const outfit = Object.hasOwn(patch,'gold');
+  if (Object.keys(patch).length !== (outfit ? 3 : 1) || (outfit &&
+      (patch.stars !== ALL_STARS || typeof patch.gold !== 'boolean' ||
+       !Number.isSafeInteger(patch.seq) || patch.seq < 1 || patch.seq > 2147483647))) fail('invalid_request');
+  const old = readHoliday(db, active.member_hash, active.player_id);
+  const stars = old.stars | patch.stars;
+  const change = outfit && patch.seq > old.seq;
+  if (stars === old.stars && !change) return old;
+  const gold = change ? patch.gold : old.stars === ALL_STARS ? old.gold : stars === ALL_STARS;
+  const rev = old.rev + Number(change), seq = change ? patch.seq : old.seq;
+  db.prepare(`INSERT INTO sala_holiday_2026 (member_hash, stars, gold, rev, player_id, seq)
+    VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(member_hash) DO UPDATE SET
+    stars=excluded.stars, gold=excluded.gold, rev=excluded.rev, player_id=excluded.player_id, seq=excluded.seq`)
+    .bind(active.member_hash, stars, Number(gold), rev, active.player_id, seq).run();
+  if (stars === ALL_STARS) registerAward(db, active, now);
+  return {stars,gold,rev,seq};
+}
+// Compatibility with clients that only announce all twelve stars.
 async function goldClaim(env, input) {
   if (input.stars !== 4095 || Object.keys(input).length !== 3) fail('invalid_request');
   const hash = await sessionHash(input.token);
   const now = Date.now();
   const {active, teacher} = authenticated(env, hash, now);
   if (teacher || !GROUPS.includes(active.group_id)) fail('forbidden');
-  env.DB.prepare(`INSERT INTO sala_gold_2026 (member_hash, group_id, reported_at, avatar)
-    VALUES (?, ?, ?, ?) ON CONFLICT(member_hash) DO NOTHING`)
-    .bind(active.member_hash, active.group_id, now, active.base_avatar === 'girl' ? 'girl' : 'boy').run();
+  registerAward(env.DB, active, now);
   return {registered:true};
 }
 
@@ -611,10 +655,10 @@ async function goldReport(request, env, input) {
 
 async function leave(env, input) {
   const hash = await sessionHash(input.token);
-  if (input.save !== undefined) {
-    const {active, saved} = authenticated(env, hash, Date.now(), input.save, true);
+  if (input.save !== undefined || input.holiday !== undefined) {
+    const {active, saved, holiday} = authenticated(env, hash, Date.now(), input.save, true, input.holiday);
     presence(env).delete(active.member_hash);
-    return {saved};
+    return {saved,holiday};
   }
   const gone = env.DB.prepare('DELETE FROM sala_sessions WHERE token_hash = ? RETURNING member_hash').bind(hash).first();
   if (gone) presence(env).delete(gone.member_hash);
@@ -754,7 +798,7 @@ export default {
       if (report && (url.search || url.hash || request.headers.has('Upgrade'))) fail('invalid_request');
       if (!report && !['/', '/api/sala'].includes(path)) fail('not_found');
       if (request.method === 'OPTIONS') return response(request, null, 204);
-      if (request.method === 'GET' && path === '/') return response(request, { ok: true, servicio: 'Sala Los Insurgentes', scoring:2, league:1, goldOutfit:1, goldRegistry:1, staffGold:1 }, 200);
+      if (request.method === 'GET' && path === '/') return response(request, { ok: true, servicio: 'Sala Los Insurgentes', scoring:2, league:1, goldOutfit:1, goldRegistry:1, goldCloud:1, staffGold:1 }, 200);
       if (request.method !== 'POST') fail('invalid_request');
       if (Number(request.headers.get('Content-Length')) > 2048) fail('invalid_request');
       const text = await request.text();
@@ -764,6 +808,8 @@ export default {
       if (!input || typeof input !== 'object') fail('invalid_request');
       env = configured(env);
       if (report) return response(request, {ok:true, ...await goldReport(request, env, input)}, 200);
+      if (input.holiday !== undefined && (path !== '/api/sala' || origin !== ORIGIN ||
+          !['save','leave'].includes(input.action))) fail('forbidden');
       let result;
       switch (input.action) {
         case 'goldClaim':
@@ -784,7 +830,9 @@ export default {
         case 'score': result = await score(env, input); break;
         case 'save': {
           const hash = await sessionHash(input.token);
-          result = { saved:authenticated(env, hash, Date.now(), input.save ?? null).saved };
+          const copy = input.save === undefined && input.holiday !== undefined ? undefined : input.save ?? null;
+          const {saved, holiday} = authenticated(env, hash, Date.now(), copy, false, input.holiday);
+          result = { saved, holiday };
           break;
         }
         case 'leave': result = await leave(env, input); break;

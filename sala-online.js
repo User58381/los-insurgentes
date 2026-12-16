@@ -285,8 +285,44 @@
     } finally { clearTimeout(timeout); }
   }
 
-  // Un aviso idempotente al completar la misión o al recuperar un premio
-  // anterior. Nunca se envían respuestas, nombres ni guardados navideños.
+  // Only changed stars or an explicit clothing choice. No writes on walks.
+  // This queue belongs to one login, even on a shared phone or cabinet.
+  function holidayPacket(owner) {
+    return owner?.goldCloud && owner.role==='student' ? window.SchoolNavidad?.holidayPacket?.() : null;
+  }
+  async function saveHoliday(force=false) {
+    const owner=session;
+    const holiday=holidayPacket(owner);
+    if (!holiday || owner.holidaySending || (owner.holidayTimer && !force)) return;
+    clearTimeout(owner.holidayTimer);
+    owner.holidayTimer=null;
+    owner.holidaySending=true;
+    window.SchoolNavidad.holidayStatus(false);
+    let accepted=false;
+    try {
+      const reply=await post({action:'save',token:owner.token,holiday},true);
+      if (session!==owner) return;
+      if (!window.SchoolNavidad.receiveHoliday(reply.holiday,holiday)) throw Error('Falta confirmación.');
+      owner.holidayRetries=0;
+      accepted=true;
+    } catch (error) {
+      if (session!==owner) return;
+      if (error.code==='expired' || error.status===401) { expire(); return; }
+      window.SchoolNavidad.holidayStatus(true);
+      if ([400,403,404].includes(error.status)) return;
+      const delay=Math.min(60000,2000*2**Math.min(owner.holidayRetries||0,5));
+      owner.holidayRetries=(owner.holidayRetries||0)+1;
+      owner.holidayTimer=setTimeout(()=>{
+        owner.holidayTimer=null;
+        if(session===owner)void saveHoliday();
+      },delay);
+    } finally {
+      owner.holidaySending=false;
+      if (accepted && session===owner && holidayPacket(owner)) void saveHoliday();
+    }
+  }
+
+  // Compatibility while an older room still accepts only completed awards.
   async function registerGold() {
     const owner=session;
     if (!owner?.goldRegistry || owner.role!=='student' || !['3A','6B'].includes(owner.group) ||
@@ -294,7 +330,10 @@
     owner.goldPending=true;
     try {
       const r=await post({action:'goldClaim',token:owner.token,stars:4095},true);
-      if (r.registered===true) owner.goldDone=true;
+      if (r.registered===true && session===owner) {
+        owner.goldDone=true;
+        window.SchoolNavidad?.holidayStatus?.(false);
+      }
     } catch (error) {
       // No interferir con el movimiento ni con la partida si falla la red.
       if (session!==owner || [400,401,403,404].includes(error.status)) return;
@@ -515,6 +554,7 @@
   async function flushCloud(keepalive=false) {
     const owner=session;
     if(!owner || isGuest())return;
+    void saveHoliday(true);
     const save=window.SchoolCloud?.packet(true,hooks.position());
     if(!save)return;
     if(owner.flushing===save)return;
@@ -529,10 +569,10 @@
     }finally{if(owner.flushing===save)owner.flushing=null;}
   }
 
-  function release(token,save=null,updating=false) {
+  function release(token,save=null,updating=false,holiday=null) {
     if (!token || !endpoint()) return;
     // A small keepalive request can complete even while a mobile browser closes the page.
-    void fetch(endpoint(), {method: 'POST', body: JSON.stringify({action: updating?'save':'leave', token, ...(save?{save}:{})}),
+    void fetch(endpoint(), {method: 'POST', body: JSON.stringify({action: updating?'save':'leave', token, ...(save?{save}:{}), ...(holiday?{holiday}:{})}),
       headers: {'Content-Type': 'text/plain;charset=UTF-8'}, keepalive: true,
       referrerPolicy: 'no-referrer', credentials: 'omit'}).catch(() => {});
   }
@@ -540,6 +580,8 @@
   function resetSession(message, pagehide = false, leaving = false) {
     if (!pagehide) cancelUpdate();
     const signedIn = session;
+    const holiday=holidayPacket(signedIn);
+    if(signedIn?.holidayTimer)clearTimeout(signedIn.holidayTimer);
     if(signedIn?.goldTimer)clearTimeout(signedIn.goldTimer);
     session = null;
     window.SchoolPartidas?.reset();
@@ -564,14 +606,15 @@
       if(cabinet && !pagehide) {
         // One request finishes the turn and commits the last snapshot. Do
         // not let a late acknowledgement touch the next student's profile.
-        const leave = () => post({action:'leave',token:signedIn.token,...(finalSave?{save:finalSave}:{})},true)
-          .then(reply => reply.ok === true && (!finalSave || (reply.saved?.seq === finalSave.seq && Number.isSafeInteger(reply.saved?.rev))))
+        const leave = () => post({action:'leave',token:signedIn.token,...(finalSave?{save:finalSave}:{}),...(holiday?{holiday}:{})},true)
+          .then(reply => reply.ok === true && (!holiday || ((reply.holiday?.stars&holiday.stars)===holiday.stars &&
+            reply.holiday.seq>=(holiday.seq||0))) && (!finalSave || (reply.saved?.seq === finalSave.seq && Number.isSafeInteger(reply.saved?.rev))))
           .catch(()=>false);
         const done = !leaving ? Promise.resolve(false) : scoring
           ? scoring.then(async credited => (await leave()) && credited) : leave();
         window.dispatchEvent(new CustomEvent('maquinita-fin',{detail:{done}}));
-      } else if(leaving || (pagehide && finalSave)) {
-        const close = () => release(signedIn.token,finalSave,!leaving);
+      } else if(leaving || (pagehide && (finalSave || holiday))) {
+        const close = () => release(signedIn.token,finalSave,!leaving,holiday);
         if (scoring) void scoring.then(close,close);
         else close();
       }
@@ -708,7 +751,7 @@
       }
       setClassmates(guest ? [] : data.classmates);
       session = {token:data.token, playerId:data.playerId, name:displayName(data), group:data.group,
-        goldRegistry:data.goldRegistry===1,
+        goldRegistry:data.goldRegistry===1, goldCloud:data.goldCloud===1,
         characterId:characterFor(data), live:data.transport==='ws', repeatScores:data.scoring===2, league:data.league===1,
         role:guest?'guest':teacher?'teacher':staff?'staff':'student'};
       if (data.staffGold===1 && staffSprite(session)) session.staffGold=true;
@@ -724,6 +767,7 @@
       window.dispatchEvent(new CustomEvent('sala-joined', {detail: {profileKey: data.profileKey, group: data.group, role:session.role, personalPoints: personal}}));
       hooks.onJoined(data.profileKey, restoring, {
         displayName: session.name, group: session.group, groupLabel: groups[session.group],
+        ...(session.goldCloud && session.role==='student' ? {holiday:data.holiday} : {}),
         characterId: session.characterId, avatar: data.avatar, ...(guest?{role:'guest'}:teacher?{role:'teacher',temporary}:staff?{role:'staff'}:{})
       });
       if (data.world) window.SchoolWorld?.receive?.(data.world, session.playerId, sent);
@@ -1091,12 +1135,14 @@
       clearTimeout(timer);
       if(document.hidden && session)void flushCloud(true);
       if (!document.hidden) {
+        void saveHoliday(true);
         if (Date.now() - lastResponse > 35000) { peers.clear(); clearOnline(); present=new Set([session?.characterId].filter(Boolean)); updatePanel(); }
         if (session) schedule(0);
 
       }
     });
     window.addEventListener('online', () => {
+      void saveHoliday(true);
       if (session) schedule(0);
 
     });
@@ -1155,7 +1201,8 @@
     return crypto.subtle.importKey('raw',Uint8Array.from(key.match(/../g),h=>parseInt(h,16)),'AES-GCM',false,['decrypt']);
   }
   window.SchoolSala = {
-    honorKey,registerGold,wearingGold,
+    honorKey,registerGold,wearingGold,saveHoliday,
+    goldRegistered: () => session?.goldDone===true,
     league: () => session?.league===true,
     repeatScores: () => session?.repeatScores===true,
     ...(cabinet ? {enterCabinet,leaveCabinet} : {}),

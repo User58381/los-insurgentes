@@ -1,5 +1,5 @@
 {
-  "version": "v26-1f69ea1cf741203b",
+  "version": "v26-4b7a64c902ae51ab",
   "assets": {
     "adventure-save.js": "15479788d8374b36f029",
     "ajedrez.css": "767cfb6f91e6570b8f83",
@@ -117,8 +117,8 @@
     "navidad-retos.js": "61f767371393f070fca6",
     "navidad-ruta.js": "668b1cb67fd5417881ae",
     "navidad-voz.js": "0cf46d9a078a7673874e",
-    "navidad.css": "97f060f563d36ab3a058",
-    "navidad.js": "97a787481a0da2c65fd6",
+    "navidad.css": "8dd3bdae05251b1a1e3a",
+    "navidad.js": "72071be096eed7b1731d",
     "pacman-audio.js": "0270840f5b610e7da2bd",
     "pacman-engine.js": "c9623c819eda96fa37f3",
     "pacman-ui.js": "b339c385093dccb5354d",
@@ -138,7 +138,7 @@
     "ruleta.css": "1bd472a803cb0032c68f",
     "ruleta.js": "9b541e43d8a5736d3dad",
     "sala-online.css": "c38102e48ae90881b247",
-    "sala-online.js": "bb6ac00373e81d9f943a",
+    "sala-online.js": "8242a3f4b1b45b562859",
     "saltos-art.js": "3a8468da25f71a808746",
     "saltos-audio.js": "7e172b47545da37839cd",
     "saltos-enemigos.js": "b1b4207ab71f02144878",

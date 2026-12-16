@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { nearTree, normalize, openRecord, count, arrival } = require('../navidad');
+const { nearTree, normalize, openRecord, openCloud, count, arrival } = require('../navidad');
 const { timing } = require('../navidad-actor');
 const { places, track, questions } = require('../navidad-retos');
 const repo = file => path.resolve(__dirname, '..', file);
@@ -121,6 +121,78 @@ test('Un registro dañado o el bloqueo de almacenamiento permiten seguir en la s
   c.set({stars:4});
   assert.equal(c.data.stars,5);
   assert.equal(c.persistent(),false);
+});
+
+const receipt = (stars=0,gold=stars===4095,rev=0,seq=0) => ({stars,gold,rev,seq});
+test('Nube navideña · un celular sin historial recupera lo ganado aunque se bloquee el almacenamiento', () => {
+  const denied=()=>{throw Error('sin almacenamiento');};
+  for(const store of [mem(),{getItem:denied,setItem:denied}]){
+    const record=openRecord(store,'a'.repeat(64)),cloud=openCloud(record,receipt(4095));
+    assert.equal(record.data.stars,4095);assert.equal(record.data.gold,true);
+    assert.equal(cloud.packet(),null);
+    record.set({cc:false,stars:2});
+    assert.equal(record.data.gold,true);
+    cloud.choose(false);
+    const sent=cloud.packet();
+    assert.deepEqual(sent,{stars:4095,gold:false,seq:1});
+    assert.ok(cloud.accept(receipt(4095,false,1,1),sent));
+    assert.equal(cloud.packet(),null);assert.equal(record.data.gold,false);
+    assert.equal(record.data.stars,4095);assert.equal(record.data.cc,false);
+  }
+});
+test('Nube navideña · se unen dos mapas sin contar dos veces una estrella ni transmitir preferencias de sonido', () => {
+  const s=mem(),key='9'.repeat(64),a=openRecord(s,key);
+  a.set({stars:2047,guide:false,quality:'720',watched:true,cc:false});
+  const c=openCloud(a,receipt(2049));
+  assert.deepEqual(c.packet(),{stars:4095});assert.ok(a.data.gold);
+  assert.equal(c.accept(receipt(2049),c.packet()),false);
+  assert.equal(c.accept(null,c.packet()),false);
+  assert.deepEqual(c.packet(),{stars:4095});
+  assert.equal(c.accept(receipt(4095),c.packet()),true);
+  assert.equal(c.packet(),null);
+  const b=openRecord(s,key);
+  assert.ok(b.data.watched);assert.equal(b.data.quality,'720');
+  assert.equal(b.data.guide,false);assert.equal(b.data.cc,false);
+  assert.equal(openRecord(s,'8'.repeat(64)).data.stars,0);
+});
+test('Nube navideña · otra estrella y dos cambios de ropa antes de la primera respuesta sobreviven al retraso', () => {
+  const a=openRecord(mem(),'e'.repeat(64)),c=openCloud(a,receipt(1023));
+  a.set({stars:2047});const partial=c.packet();
+  a.set({stars:4095});const full=c.packet();
+  assert.deepEqual(full,{stars:4095});
+  assert.ok(c.accept(receipt(2047),partial));
+  assert.equal(a.data.gold,true);assert.deepEqual(c.packet(),full);
+  c.choose(false);const normal=c.packet();
+  c.choose(true);const gold=c.packet();
+  assert.ok(c.accept(receipt(4095),full));
+  assert.ok(c.accept(receipt(4095,false,1,1),normal));
+  assert.deepEqual(c.packet(),gold);assert.equal(a.data.gold,true);
+  assert.ok(c.accept(receipt(4095,true,2,2),gold));
+  assert.equal(c.accept(receipt(4095,false,1,1),normal),false);
+  assert.equal(c.packet(),null);assert.equal(a.data.gold,true);
+});
+test('Nube navideña · la elección pendiente se reenvía tras un corte y cede ante una revisión más nueva', () => {
+  const key='4'.repeat(64),s=mem(),r=openRecord(s,key);
+  const c=openCloud(r,receipt(4095,true,3,7));
+  c.choose(false);assert.equal(c.packet().seq,8);
+  const again=openCloud(openRecord(s,key),receipt(4095,true,3));
+  assert.deepEqual(again.packet(),{stars:4095,gold:false,seq:1});
+  const restored=openRecord(s,key),fresh=openCloud(restored,receipt(4095,true,5));
+  assert.equal(fresh.packet(),null);assert.ok(restored.data.gold);
+  assert.equal(restored.data.pendingRev,null);
+});
+test('Nube navideña · importa el uniforme anterior sin volver a imponérselo a un perfil más reciente', () => {
+  const r=openRecord(mem(),'a'.repeat(64));
+  r.set({stars:4095});r.set({gold:false});
+  const c=openCloud(r,receipt(4095));
+  assert.deepEqual(c.packet(),{stars:4095,gold:false,seq:1});
+  assert.ok(c.accept(receipt(4095,false,1,1),c.packet()));
+  assert.equal(openCloud(r,receipt(4095,true,2)).packet(),null);
+  assert.equal(r.data.gold,true);
+  for(const bad of [null,{},false,receipt(4096),receipt(10,true),receipt(3,false,-1),receipt(3,false,1,1.2)]){
+    assert.equal(openCloud(r,bad),null);
+    assert.ok(r.data.gold);
+  }
 });
 
 test('El recorrido visita exactamente doce zonas y cada grado tiene su propio desafío', () => {

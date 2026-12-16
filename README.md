@@ -4,7 +4,7 @@
 
 Entra con tu personaje de 3.º A o 6.º B. La aventura está disponible todo el año y es voluntaria. La primera vez, la película comienza sola. Al terminar o tocar **Saltar historia** verás el mapa de las doce estrellas. Toca **Ir a buscarla** y sigue la brújula. Cerca de la estrella, toca su dibujo o pulsa **A**. La voz te explica los retos y te dice cómo vas. Puedes regresar al mapa desde el pino, la brújula o **Mapa → ★ Misión navideña**.
 
-Recupera las doce estrellas para desbloquear tu personaje de oro. La historia, el traje y el avance navideño se guardan por perfil en ese navegador. En los siguientes ingresos verás el menú de la aventura. Consulta la [guía del evento](NAVIDAD.md) para conocer las opciones de juego y los controles.
+Recupera las doce estrellas para desbloquear tu personaje de oro. Cuando veas **Oro guardado en la nube con tu ID**, podrás entrar con el mismo perfil en otro celular, computadora o maquinita. **Mi oro y mis estrellas → Ver mi recompensa** permite cambiar de traje sin perder las estrellas. Si aún tienes avances antiguos en otro navegador, entra ahí una vez con conexión para reunirlos. Consulta la [guía del evento](NAVIDAD.md).
 
 ## Sala en línea de 3.º A y 6.º B
 

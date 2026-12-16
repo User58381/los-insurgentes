@@ -12,15 +12,25 @@ La sala indica `goldOutfit: 1` en la portada de estado y en el inicio y la reanu
 
 La capacidad `staffGold: 1` habilita el oro de cortesía para las sesiones docentes verificadas de Ángel y Emilio y el pase de apoyo de Alex. Los tres entran con oro de forma predeterminada. El botón de Sala envía `gold: false` al elegir ropa normal y `gold: true` al volver al oro. Solo cambia la presencia de la sesión. Estos trajes quedan fuera del registro de premios de los alumnos.
 
-El aspecto es cosmético. No otorga puntos ni permisos. La elección la controla el cliente al reunir las doce estrellas y se guarda en su perfil local. La sala no recibe respuestas ni avances parciales.
+El aspecto es cosmético. No otorga puntos ni permisos. La presencia de un traje por sí sola tampoco desbloquea el premio. La preferencia del alumno y las estrellas se guardan por separado de la presencia.
 
 ## Registro navideño de oro
 
 La capacidad `goldRegistry: 1` anuncia que la sala acepta el aviso `goldClaim` de un estudiante con sesión válida. Se envía al completar las doce estrellas y al entrar con ese logro desde un navegador anterior, incluso si el personaje lleva el uniforme. La primera fecha registrada es la del aviso del cliente. Esta información orienta al docente y no valida respuestas ni sirve para asignar calificaciones.
 
-La tabla independiente `sala_gold_2026` guarda la referencia privada del perfil, el grupo, el modelo del personaje y la fecha del primer aviso. Se crea al abrir la base sin alterar las partidas ni los puntos. El registro sobrevive a la desconexión. Los perfiles que no vuelvan a conectarse con su avance local no se pueden recuperar retrospectivamente.
+La tabla independiente `sala_gold_2026` guarda la referencia privada del perfil, el grupo, el modelo del personaje y la fecha del primer aviso. Se crea al abrir la base sin alterar las partidas ni los puntos. Un registro previo permite recuperar el premio completo desde cualquier dispositivo. Para importar estrellas antiguas que nunca llegaron a la sala se necesita el navegador que aún las conserve.
 
 La consulta de solo lectura `POST /api/oro` requiere el origen exacto del visor y la credencial docente vigente. La vista de Ángel abarca ambos grupos y la de Emilio, 6.º B. No inicia partidas. La lista incluye solo los premios registrados y los trajes que se ven en la sala en ese momento. Si el cliente aún no reportó el premio, la fecha queda vacía. Se excluyen IDs de entrada, claves, identificadores internos y ubicaciones. La señal de presencia caduca a los 35 segundos.
+
+## Estrellas y oro por perfil
+
+La capacidad `goldCloud:1` se anuncia en el estado de la sala, el ingreso y la reanudación. Solo un alumno autenticado de 3A o 6B recibe su propia copia `holiday` con `stars` (máscara de doce bits), `gold` (ropa elegida), `rev` (revisión de la preferencia) y `seq` (secuencia de ropa de la sesión). La clave de propietario se obtiene del servidor, sin ID adicional. No se incluye la copia en la presencia ni en la consulta docente.
+
+`save` y `leave` en el origen del juego admiten una propiedad opcional `holiday`. Se envía `{stars}` tras una estrella nueva o una importación, y `{stars:4095,gold,seq}` para cambiar de ropa. El cliente reintenta con la misma secuencia. El servidor une por bits todas las estrellas, ignora preferencias de secuencias antiguas y limita las escrituras a cambios reales. El envío de una partida general puede viajar en el mismo mensaje. Cuando hay cambios, se verifica la sesión, se guarda y, si corresponde, se cierra la sesión en una transacción. Cada cliente conserva una copia en la clave habitual del perfil para reconciliar cambios sin conexión.
+
+La tabla adicional `sala_holiday_2026` se crea si falta. Nunca se vacía el registro de ganadores. Un recibo anterior en `sala_gold_2026` equivale a las doce estrellas, incluso si solo quedó parte del mapa local. Se mantiene el primer aviso al cambiar de ropa o recuperar una copia. La máscara se basa en el avance declarado por el juego y no sirve para calificar. Los clientes antiguos conservan `goldClaim`. Los movimientos ordinarios no leen ni escriben la tabla del evento.
+
+Al publicar, mantener la instancia de la escuela y su clave de identidad. Aplicar el cambio a la versión de producción preservando sus extensiones. Verificar `goldCloud:1`, `goldRegistry:1`, `goldOutfit:1` y `staffGold:1`. Comparar con `node --test servidor/test/*.test.mjs tests/navidad.cjs` usando solo datos ficticios.
 
 ## Recuperación de la aventura
 

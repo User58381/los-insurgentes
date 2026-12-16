@@ -111,7 +111,11 @@
 #navidad .nv-group{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
 #navidad .nv-group button{min-height:38px;padding:5px 12px;font-size:15px}
 #navidad .nv-group button.nv-primary{font-size:20px}
-#navidad .nv-local{text-align:center;font-size:12px;color:#b4c3e6}
+#navidad .nv-local{text-align:center;font:600 14px/1.35 "Trebuchet MS",sans-serif;color:#d6e1fc}
+#navidad [data-nv-status][data-state="saved"]{color:#a1f5d9}
+#navidad [data-nv-status][data-state="retry"]{color:#ffe098}
+#navidad .nv-local button{min-height:36px;font-size:15px;padding:5px 12px;margin:3px}
+#navidad .nv-local button[hidden]{display:none}
 #navidad.nv-flash .nv-body::after{content:'';position:absolute;inset:0;pointer-events:none;background:#fff4bc;opacity:0;animation:nv-light .65s ease-out}
 @keyframes nv-light{from{opacity:.84}to{opacity:0}}
 @keyframes nv-pop{0%{opacity:0;transform:scale(.5) rotate(-12deg)}70%{transform:scale(1.06) rotate(5deg)}100%{opacity:1;transform:none}}

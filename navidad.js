@@ -1,4 +1,4 @@
-/* Misión Navideña · Los Insurgentes. Sin dependencias de red de la sala. */
+/* Misión Navideña · Los Insurgentes. Respaldo local y sincronía por perfil. */
 (function(root, build) {
   'use strict';
   const api=build();
@@ -20,7 +20,8 @@
     const stars=Number.isInteger(v.stars)&&v.stars>=0&&v.stars<=ALL?v.stars:0;
     return {stars,offered:v.offered===true,watched:v.watched===true,
       filmStarted:v.filmStarted===true||v.watched===true,guide:v.guide!==false,
-      gold:stars===ALL&&v.gold===true,cc:v.cc!==false,
+      gold:stars===ALL&&v.gold!==false,cc:v.cc!==false,
+      pendingRev:stars===ALL&&Number.isSafeInteger(v.pendingRev)&&v.pendingRev>=0?v.pendingRev:null,
       volume:Number.isFinite(v.volume)?Math.min(1,Math.max(0,v.volume)):1,
       quality:['480','720','1080'].includes(v.quality)?v.quality:'auto'};
   }
@@ -35,9 +36,13 @@
     const data=read();
     function set(patch={}){
       // Never erase a star or viewing history when another tab saved first.
-      const old=read(),next=normalize({...(ok?old:data),...patch});
-      next.stars|=old.stars|data.stars;
-      if(next.stars===ALL&&data.stars!==ALL&&old.stars!==ALL)next.gold=true;
+      const old=read(),base=ok?old:data;
+      // Merge first. Normalizing a partial patch on its own could switch off
+      // a complete outfit when a tab with fewer stars wrote last.
+      const stars=old.stars|data.stars|normalize(patch).stars;
+      const outfit=old.stars===ALL&&ok?old:data;
+      const next=normalize({...base,gold:outfit.gold,pendingRev:outfit.pendingRev,...patch,stars});
+      if(stars===ALL&&data.stars!==ALL&&old.stars!==ALL&&typeof patch.gold!=='boolean')next.gold=true;
       for(const k of ['offered','filmStarted','watched'])next[k]=!!(next[k]||old[k]||data[k]);
       Object.assign(data,next);
       try{storage.setItem(key,JSON.stringify(data));ok=true;}catch{ok=false;}
@@ -51,6 +56,48 @@
     }
     return {key,data,set,claimPremiere,persistent:()=>ok};
   }
+  function validCloud(v){
+    return !!v&&Number.isInteger(v.stars)&&v.stars>=0&&v.stars<=ALL&&
+      typeof v.gold==='boolean'&&(!v.gold||v.stars===ALL)&&
+      Number.isSafeInteger(v.rev)&&v.rev>=0&&Number.isSafeInteger(v.seq)&&v.seq>=0&&v.seq<=2147483647;
+  }
+  // Stars are a grow-only set. The outfit is an independent preference.
+  // Replaying a cached partial map must never undo a newer choice on another phone.
+  function openCloud(record,remote){
+    if(!record||!validCloud(remote))return null;
+    const d=record.data;
+    let seq=remote.seq;
+    const stars=d.stars|remote.stars;
+    const retry=d.stars===ALL && d.pendingRev===remote.rev;
+    const legacy=d.stars===ALL && !d.gold && d.pendingRev===null && remote.rev===0;
+    const savedGold=remote.stars===ALL?remote.gold:stars===ALL;
+    const pending=(retry||legacy)&&d.gold!==savedGold;
+    if(pending)seq++;
+    if(stars)record.set({stars,gold:pending?d.gold:savedGold,pendingRev:pending?remote.rev:null});
+    function choose(gold){
+      if(d.stars!==ALL||typeof gold!=='boolean')return;
+      seq++;
+      record.set({gold,pendingRev:remote.rev});
+    }
+    function packet(){
+      if(d.stars===ALL&&seq>remote.seq)return {stars:ALL,gold:d.gold,seq};
+      return (d.stars&~remote.stars)?{stars:d.stars}:null;
+    }
+    function accept(reply,sent){
+      if(!validCloud(reply)||(reply.stars&sent.stars)!==sent.stars||
+          (reply.stars&remote.stars)!==remote.stars||reply.rev<remote.rev||
+          reply.seq<remote.seq||reply.seq<(sent.seq||0))return false;
+      remote=reply;
+      seq=Math.max(seq,reply.seq);
+      // An older receipt can arrive after the twelfth star or a second tap.
+      if(reply.stars===ALL){
+        const newer=seq>reply.seq;
+        record.set({stars:ALL,gold:newer?d.gold:reply.gold,pendingRev:newer?reply.rev:null});
+      }else if(reply.stars&~d.stars)record.set({stars:reply.stars});
+      return true;
+    }
+    return {packet,accept,choose};
+  }
   function arrival(profile,record,restored=false){
     if(!['3A','6B'].includes(profile?.group)||!record)return '';
     if(profile.role && !['student','teacher'].includes(profile.role))return '';
@@ -62,7 +109,7 @@
   function create(){
     let hooks,record,grade=3,preview=false,eligible=false,pending=false,isCabinet=false;
     let dialog,button,pine,page='',body,player,actions,token=0;
-    let canWear=false;
+    let canWear=false,cloud=null,waiting=false;
     const pendingScripts=new Map();
     const asset=f=>window.SchoolAssets.url('assets/navidad/'+f);
     function script(name,flag){
@@ -296,7 +343,10 @@
         if(!record||ev.key!==record.key||!ev.newValue)return;
         try{
           const other=normalize(JSON.parse(ev.newValue));
-          record.data.stars|=other.stars;record.data.gold=other.gold&&record.data.stars===ALL;
+          const wasFull=record.data.stars===ALL;
+          record.data.stars|=other.stars;
+          if(other.stars===ALL&&!cloud?.packet())record.data.gold=other.gold;
+          else if(!wasFull&&record.data.stars===ALL)record.data.gold=true;
           for(const k of ['watched','filmStarted','offered'])record.data[k]||=other[k];
           sync();
           if(page==='map')map();
@@ -312,7 +362,9 @@
       grade=profile.group==='6B'?6:3;
       record=openRecord(storage,profileKey);
       if(!record){eligible=false;return;}
-      pending=arrival(profile,record.data,restored);
+      cloud=preview?null:openCloud(record,profile.holiday);
+      // A returning student shouldn't have to watch the premiere on every device.
+      pending=cloud&&record.data.stars?(restored?'':'menu'):arrival(profile,record.data,restored);
       script('navidad-ruta.js','RutaNavidad').catch(()=>{});
       if(record.data.guide&&hooks.sound())readyVoice().catch(()=>{});
       sync();
@@ -320,8 +372,9 @@
     function sync(){
       button.hidden=!eligible;
       canWear=!!(eligible&&!preview&&record?.data.gold&&record.data.stars===ALL);
-      // El premio se registra también al volver con el uniforme normal.
-      if(earnedGold())window.SchoolSala?.registerGold?.();
+      if(cloud)window.SchoolSala?.saveHoliday?.();
+      else if(earnedGold())window.SchoolSala?.registerGold?.();
+      cloudNote();
       if(eligible)button.textContent='★ Misión navideña · '+count(record.data.stars)+'/12';
       if(pine&&eligible){
         const n=count(record.data.stars);
@@ -332,6 +385,30 @@
     }
     function earnedGold(){
       return !!(eligible&&!preview&&record?.data.stars===ALL);
+    }
+    function cloudNote(){
+      const label=body?.querySelector('[data-nv-status]');
+      if(!record||!label)return;
+      const dirty=cloud?.packet(),registered=!cloud&&earnedGold()&&window.SchoolSala?.goldRegistered?.();
+      label.dataset.state=!cloud?'local':dirty?(waiting?'retry':'saving'):'saved';
+      label.textContent=preview?'Vista docente. No se registran premios.':
+        registered?(record.persistent()?'Oro registrado con tu ID. Conserva los datos de este navegador.':
+          'Oro registrado con tu ID. El traje solo dura esta sesión.'):
+        !cloud?(record.persistent()?'Guardado en este navegador.':'El avance solo dura esta sesión.'):
+        dirty?(waiting?(record.persistent()?'Sin confirmar. Vuelve a conectarte para guardar.':
+          'Sin confirmar. No cierres el juego. Vuelve a conectarte para guardar.'):'Guardando en la nube…'):
+        earnedGold()?'Oro guardado en la nube con tu ID.':
+        record.data.stars?'Estrellas guardadas en la nube con tu ID.':'Tus estrellas se guardarán con tu ID.';
+      const retry=body.querySelector('[data-nv="retry-save"]');
+      if(retry)retry.hidden=!(dirty&&waiting);
+    }
+    function cloudLine(){
+      return '<div class="nv-local"><span data-nv-status role="status"></span> <button type="button" data-nv="retry-save" hidden>Reintentar</button></div>';
+    }
+    function holidayStatus(retry){waiting=retry;cloudNote();}
+    function receiveHoliday(reply,sent){
+      if(!cloud?.accept(reply,sent))return false;
+      waiting=false;sync();return true;
     }
     function treeTarget(player){
       if(!eligible||!record||!nearTree(player))return null;
@@ -368,7 +445,7 @@
       display='';lastPoint='';lastHint='';lastWorld=false;progressRead=false;nav=null;
       hideWorld();quiet();voice?.destroy();voice=null;lesson=[];
       if(dialog?.open)close(false);
-      record=null;canWear=false;
+      record=null;canWear=false;cloud=null;waiting=false;
       if(pine)pine.hidden=true;
       if(button)button.hidden=true;
     }
@@ -394,7 +471,12 @@
         else if(a==='home')intro();
         else if(a==='back')back();
 
-        else if(a==='outfit'){set({gold:!record.data.gold});map(true);}
+        else if(a==='retry-save')window.SchoolSala?.saveHoliday?.(true);
+        else if(a==='outfit'){
+          if(cloud){cloud.choose(!record.data.gold);sync();}
+          else set({gold:!record.data.gold});
+          map(true);
+        }
         else if(a==='prize')prize();
         else if(a==='task')challenge(+b.dataset.i);
         else if(a==='retry')open();
@@ -409,7 +491,7 @@
       dialog.classList.remove('nv-flash');body.replaceChildren();
     }
     function panel(name,html,focus){
-      clear();hideWorld();page=name;dialog.dataset.page=name;body.innerHTML=html;status();
+      clear();hideWorld();page=name;dialog.dataset.page=name;body.innerHTML=html;status();cloudNote();
       body.scrollTop=0;dialog.scrollTop=0;
       const b=body.querySelector(focus||'button');
       if(b) b.focus({preventScroll:true});
@@ -437,7 +519,7 @@
     function intro(){
       if(!eligible)return;
       const n=count(record.data.stars);
-      const state=n?'CONTINUAR AVENTURA':'COMENZAR AVENTURA';
+      const state=earnedGold()?'MI ORO Y MIS ESTRELLAS':n?'CONTINUAR AVENTURA':'COMENZAR AVENTURA';
       const seen=record.data.watched;
       const heading=preview?'Vista docente · '+(grade===6?'6.º B':'3.º A'):n?'¡QUÉ BUENO QUE VOLVISTE!':'¡UNA NUEVA AVENTURA HA LLEGADO!';
       panel('intro',`
@@ -450,7 +532,7 @@
           <div class="nv-choices">
             <p class="nv-label">🎄 ${heading}</p>
             <h2><span>⭐ MISIÓN NAVIDEÑA ⭐</span> EL MISTERIO DE LAS 12 ESTRELLAS</h2>
-            <p class="nv-hint">Juega a tu ritmo. Toca el <b>pino</b> o la <b>brújula</b> para volver cuando quieras.</p>
+            ${earnedGold()?cloudLine():'<p class="nv-hint">Juega a tu ritmo. Toca el <b>pino</b> o la <b>brújula</b> para volver cuando quieras.</p>'}
             <div class="nv-menu">
               <button data-nv="play" class="nv-primary">▶ ${seen?'VOLVER A VER':'VER HISTORIA'} <small>1:30</small></button>
               <button data-nv="map" class="nv-mint">⭐ ${state}</button>
@@ -458,7 +540,7 @@
             </div>
             ${speaker()}
           </div>
-        </section>`,record.data.filmStarted?'[data-nv="map"]':'[data-nv="play"]');
+        </section>`,record.data.filmStarted||n?'[data-nv="map"]':'[data-nv="play"]');
       explain(n===12?['lleno']:n?['regreso',progress()]:['menu']);
       // On later visits the invitation needs only artwork and controls.
       const openToken=token;
@@ -525,7 +607,9 @@
       const opt=(i)=>'data-nv="task" data-i="'+i+'" class="'+((mask>>i)&1?'nv-won':i===pin?'nv-next':'')+'"';
       const pins=places.map(([place,,,u,v],i)=>`<button ${opt(i)} style="left:${u/10}%;top:${v/10}%" aria-label="${i+1}. ${place}${mask&(1<<i)?', completado':''}" title="${place}"><span>${i+1}</span></button>`).join('');
       const list=places.map(([place,,,,,title],i)=>`<button ${opt(i)}>${badge(i)}<span><b>${i+1}. ${title}</b><small>${place}</small></span><em>${mask&(1<<i)?'★':'☆'}</em></button>`).join('');
-      const prize=done?'<button class="nv-primary" data-nv="prize">★ Ver mi recompensa</button>':'';
+      const dress=done&&!preview&&!record.data.gold;
+      const prize=done?(dress?'<button class="nv-primary" data-nv="outfit">★ Usar mi traje de oro</button><button data-nv="prize">Ver mi recompensa</button>':
+        '<button class="nv-primary" data-nv="prize">★ Ver mi recompensa</button>'):'';
       const walk=done?'':`<button data-nv="walk" class="nv-mint nv-walk">➤ Ir a buscarla · ${pin+1}. ${places[pin][0]}</button>`;
       panel('map',header('Las 12 estrellas')+`
         <div class="nv-atlas"><div class="nv-plane">
@@ -535,11 +619,10 @@
         </div>
         <div class="nv-list">
           <div class="nv-score"><strong>${grade===6?'6.º B':'3.º A'}</strong><span class="nv-leds">${Array.from({length:12},(_,i)=>'<i class="'+(mask&(1<<i)?'lit':'')+'">★</i>').join('')}</span><b>${n} / 12</b></div>
-          ${walk}<p>${done?'¡Lo lograste! La escuela vuelve a brillar.':'Sigue la brújula para salvar la Navidad y ganar tu personaje de oro. También puedes tocar un reto para jugar aquí.'}</p>
+          ${cloudLine()}${prize||walk}<p>${done?'¡Lo lograste! La escuela vuelve a brillar.':'Sigue la brújula para salvar la Navidad y ganar tu personaje de oro. También puedes tocar un reto para jugar aquí.'}</p>
           <div class="nv-options">${list}</div>
-          <div class="nv-group">${prize}<button data-nv="play">▶ ${record.data.watched?'Volver a ver':'Ver historia'}</button><button data-nv="free">Juego libre</button></div>
-          <small class="nv-local">${record.persistent()?'Tu avance navideño se guarda en este navegador.':'El navegador solo permite guardar el avance durante esta sesión.'}</small>
-        </div></div>`,pin<0?'[data-nv="prize"]':'[data-nv="walk"]');
+          <div class="nv-group"><button data-nv="play">▶ ${record.data.watched?'Volver a ver':'Ver historia'}</button><button data-nv="free">Juego libre</button></div>
+        </div></div>`,dress?'[data-nv="outfit"]':pin<0?'[data-nv="prize"]':'[data-nv="walk"]');
       const steps=done?['lleno']:!n?['salvar','brujula','ruta1']:[progress(),'ruta'+(pin+1),'destino'];
       explain(steps,!returning&&!progressRead);
       if(!returning)progressRead=true;
@@ -565,7 +648,7 @@
       panel('won',`<section class="nv-notice"><span class="nv-prizestar">★</span>
         <h2>${old===mask?'¡Muy bien!':'¡Una estrella más!'}</h2>
         <p>${window.RetosNavidad.places[id][0]} vuelve a brillar.</p><strong>${count(mask)} de 12 estrellas</strong>
-        ${speaker()}${all?'<button data-nv="prize" class="nv-primary">Ver mi recompensa</button>':'<button data-nv="walk" class="nv-mint">Buscar la siguiente estrella</button>'}
+        ${cloudLine()}${speaker()}${all?'<button data-nv="prize" class="nv-primary">Ver mi recompensa</button>':'<button data-nv="walk" class="nv-mint">Buscar la siguiente estrella</button>'}
         <button class="nv-primary" data-nv="map">Ver mapa</button><button data-nv="free">Seguir jugando libremente</button></section>`,all?'[data-nv="prize"]':'[data-nv="walk"]');
       explain(old===mask?['repite',progress()]:[progress(),'ruta'+(nextIndex()+1)]);
     }
@@ -574,9 +657,10 @@
       if(!window.EstrellaActor){wait([script('navidad-actor.js','EstrellaActor')],prize);return;}
       panel('prize',`<section class="nv-notice"><div class="nv-kicker">★ 12 DE 12 ★</div>
         <canvas width="360" height="315" aria-label="Tu personaje de oro"></canvas>
-        <h2>¡Tu personaje de oro!</h2>${speaker()}<p>Tu curiosidad le devolvió la luz a Los Insurgentes.</p>
-        <button class="nv-primary" data-nv="outfit">${record.data.gold?'Usar mi uniforme normal':'Usar mi traje de oro'}</button>
-        <button data-nv="map">Volver al mapa</button><button data-nv="free">Seguir jugando</button></section>`,'[data-nv="free"]');
+        <h2>¡Tu personaje de oro!</h2>${speaker()}${cloudLine()}
+        <button class="${record.data.gold?'':'nv-primary'}" data-nv="outfit">${record.data.gold?'Usar mi uniforme normal':'Usar mi traje de oro'}</button>
+        <button data-nv="map">Volver al mapa</button>
+        <button class="${record.data.gold?'nv-primary':''}" data-nv="free">${record.data.gold&&!preview?'Seguir jugando con oro':'Seguir jugando'}</button></section>`,'[data-nv="free"]');
       explain(['s12','premio']);
       const c=body.querySelector('canvas').getContext('2d'),pose=playerRig(),fx=window.EstrellaActor;
       let raf,last=-100;
@@ -615,7 +699,8 @@
       menu(dialog,x,y,a,t);
     }
     return {init,join,leave,isOpen,key,pad,close,treeTarget,visitTree,placeWorld,starTarget,visitStar,onSoundChange,guidedIndex,objective,
-      wantsIntro:()=>!!pending,offer:()=>{if(pending)open(pending==='movie');},wearing:()=>canWear,earnedGold};
+      wantsIntro:()=>!!pending,offer:()=>{if(pending)open(pending==='movie');},wearing:()=>canWear,earnedGold,
+      holidayPacket:()=>cloud?.packet()||null,receiveHoliday,holidayStatus};
   }
-  return {create,normalize,openRecord,arrival,count,nearTree};
+  return {create,normalize,openRecord,openCloud,arrival,count,nearTree};
 });

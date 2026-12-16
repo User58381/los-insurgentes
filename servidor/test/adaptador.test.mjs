@@ -230,6 +230,155 @@ test('oro · solo se aceptan las doce estrellas de una sesión de alumno vigente
   assert.equal((await report()).rows[0].online,false);
 });
 
+test('oro en nube · un registro anterior basta para recuperar 12 estrellas sin abrir el celular de origen',async t=>{
+  const {db,play,login,claim,wake,report,request}=goldSchool(t);
+  assert.equal((await (await request('/',null,null,'GET')).json()).goldCloud,1);
+  const a=await login('ID00000001');
+  assert.equal(a.goldCloud,1);
+  assert.deepEqual(a.holiday,{stars:0,gold:false,rev:0,seq:0});
+  await claim(a.token);
+  const registered=(await report()).rows[0].reportedAt;
+  await play({action:'leave',token:a.token});
+  db().prepare('DROP TABLE sala_holiday_2026').run();
+  wake();
+  const b=await login('ID00000001');
+  assert.deepEqual(b.holiday,{stars:4095,gold:true,rev:0,seq:0});
+  assert.deepEqual((await play({action:'resume',token:b.token})).holiday,b.holiday);
+  assert.deepEqual((await play({action:'save',token:b.token,holiday:{stars:1}})).holiday,b.holiday);
+  assert.equal((await report()).rows[0].reportedAt,registered);
+  assert.equal(db().prepare('SELECT COUNT(*) AS n FROM sala_holiday_2026').first().n,0);
+  assert.equal((await login('ID00000003')).holiday.stars,0);
+  assert.equal((await login('ID00000002')).holiday.stars,0);
+});
+
+test('oro en nube · se suman estrellas distintas entre dispositivos y la maquinita puede guardar al salir',async t=>{
+  const {db,play,login,report,wake}=goldSchool(t);
+  const a=await login('ID00000002');
+  const first=await play({action:'save',token:a.token,holiday:{stars:1365}});
+  assert.deepEqual(first.holiday,{stars:1365,gold:false,rev:0,seq:0});
+  assert.equal(first.saved,undefined);
+  assert.deepEqual((await report()).rows,[]);
+  const b=await login('ID00000002');
+  assert.deepEqual(b.holiday,first.holiday);
+  await play({action:'save',token:a.token,holiday:{stars:4095}},401);
+  const finish=await play({action:'leave',token:b.token,holiday:{stars:2730}});
+  assert.deepEqual(finish.holiday,{stars:4095,gold:true,rev:0,seq:0});
+  wake();
+  const c=await login('ID00000002');
+  assert.deepEqual(c.holiday,finish.holiday);
+  assert.equal(c.personalPoints,0);
+  assert.equal((await report()).rows.length,1);
+  assert.equal(db().prepare('SELECT COUNT(*) AS n FROM sala_awards').first().n,0);
+  assert.equal(db().prepare('SELECT COUNT(*) AS n FROM sala_progress').first().n,0);
+  const before=db().prepare('SELECT total_changes() AS n').first().n;
+  for (const stars of [1,2,1365,2730,4095,4095]){
+    assert.deepEqual((await play({action:'save',token:c.token,holiday:{stars}})).holiday,finish.holiday);
+  }
+  assert.equal(db().prepare('SELECT total_changes() AS n').first().n,before);
+});
+
+test('oro en nube · las partidas y las estrellas tienen secuencias independientes al guardar y salir',async t=>{
+  const {play,login,wake,report}=goldSchool(t);
+  const {token}=await login('ID00000002');
+  const data={
+    v:1,scene:'outside',x:985,y:1080,facing:'left',started:true,
+    completed:{fountain:true,classroom:false,field:false},won:false,goals:1,
+    day:'auto',cleanup:true,quiz:null,challenges:{criss:[true,8,1]},
+    pac:[1000,9],theater:[0,0,'easy',0]
+  };
+  const first=await play({action:'save',token,save:{seq:4,data},holiday:{stars:2047}});
+  assert.deepEqual(first.saved,{seq:4,rev:1});
+  assert.equal(first.holiday.stars,2047);
+  const repeated=await play({action:'save',token,save:{seq:3,data},holiday:{stars:2048}});
+  assert.equal(repeated.saved.error,'stale');
+  assert.equal(repeated.holiday.gold,true);
+  const date=(await report()).rows[0].reportedAt;
+  const finalData={...data,x:902,pac:[1200,49]};
+  const last=await play({action:'leave',token,save:{seq:5,data:finalData},holiday:{stars:4095,gold:false,seq:1}});
+  assert.deepEqual(last.saved,{seq:5,rev:2});
+  assert.deepEqual(last.holiday,{stars:4095,gold:false,rev:1,seq:1});
+  wake();
+  const again=await login('ID00000002');
+  assert.deepEqual(again.cloud,{rev:2,seq:0,data:finalData});
+  assert.deepEqual(again.holiday,{...last.holiday,seq:0});
+  assert.equal(again.personalPoints,0);
+  assert.equal((await report()).rows[0].reportedAt,date);
+});
+
+test('oro en nube · el premio de un cliente antiguo completa un mapa previamente parcial',async t=>{
+  const {play,login,claim,wake,report}=goldSchool(t);
+  const a=await login('ID00000002');
+  await play({action:'save',token:a.token,holiday:{stars:31}});
+  const old=await login('ID00000002');
+  await claim(old.token);
+  const date=(await report()).rows[0].reportedAt;
+  wake();
+  const b=await login('ID00000002');
+  assert.deepEqual(b.holiday,{stars:4095,gold:true,rev:0,seq:0});
+  await play({action:'save',token:a.token,holiday:{stars:63}},401);
+  await play({action:'save',token:b.token,holiday:{stars:4095,gold:false,seq:1}});
+  await claim(b.token);
+  assert.deepEqual((await login('ID00000002')).holiday,{stars:4095,gold:false,rev:1,seq:0});
+  assert.equal((await report()).rows[0].reportedAt,date);
+});
+
+test('oro en nube · la elección más reciente manda, incluso con reintentos tardíos, uniforme y otro celular',async t=>{
+  const {play,login,report,wake,claim}=goldSchool(t);
+  const a=await login('ID00000001');
+  const pick=(token,seq,gold)=>play({action:'save',token,holiday:{stars:4095,seq,gold}});
+  const first=(await pick(a.token,2,false)).holiday;
+  assert.deepEqual(first,{stars:4095,gold:false,seq:2,rev:1});
+  const date=(await report()).rows[0].reportedAt;
+  for (const seq of [1,2]) assert.deepEqual((await pick(a.token,seq,true)).holiday,first);
+  await claim(a.token);
+  await play({...move,token:a.token,gold:true});
+  wake();
+  assert.deepEqual((await play({action:'resume',token:a.token})).holiday,first);
+  const b=await login('ID00000001');
+  assert.deepEqual(b.holiday,{...first,seq:0});
+  assert.deepEqual((await pick(b.token,1,true)).holiday,{stars:4095,gold:true,seq:1,rev:2});
+  await play({action:'leave',token:b.token,holiday:{stars:256}});
+  assert.equal((await login('ID00000001')).holiday.gold,true);
+  assert.equal((await report()).rows[0].reportedAt,date);
+  assert.deepEqual((await play({action:'totals'})).totals,{'3A':0,'6B':0});
+});
+
+test('oro en nube · solo recibe y modifica su copia el alumno autenticado, nunca el visor ni sus compañeros',async t=>{
+  const school=goldSchool(t);
+  const {login,db,play,report}=school;
+  const a=await login('ID00000001'), b=await login('ID00000002');
+  for (const profile of [await login(teacherId('A')),await login(teacherId('B')),await login('INV-00000000'),await staffSession(school,null)]) {
+    assert.equal(profile.holiday,undefined);
+    await play({action:'save',token:profile.token,holiday:{stars:4095}},403);
+  }
+  for(const holiday of [0,{},null,[],{stars:'4095'},{stars:0},{stars:1.5},{stars:-1},{stars:4096},
+    {stars:2047,gold:true,seq:1},{stars:4095,gold:1,seq:1},{stars:4095,seq:1},{stars:4095,gold:true},
+    {stars:4095,gold:true,seq:0},{stars:4095,gold:false,seq:1.5},{stars:4095,member_hash:'otro'}]){
+    await play({action:'save',token:a.token,holiday},400);
+  }
+  await play({action:'save',token:a.token,holiday:{stars:7}});
+  await play({...move,token:a.token,gold:true});
+  const view=await play({...move,token:b.token});
+  assert.doesNotMatch(JSON.stringify(view),/holiday|member_hash|profileKey|"stars"/);
+  assert.equal((await report()).rows[0].reportedAt,null);
+  assert.equal((await play({action:'resume',token:a.token})).holiday.stars,7);
+  assert.equal((await play({action:'resume',token:b.token})).holiday.stars,0);
+  assert.equal(db().prepare('SELECT COUNT(*) AS n FROM sala_gold_2026').first().n,0);
+});
+
+test('oro en nube · si se interrumpe el cierre no se pierde la sesión ni queda un registro a medias',async t=>{
+  const {db,play,login,report}=goldSchool(t);
+  const a=await login('ID00000001');
+  await play({action:'save',token:a.token,holiday:{stars:2047}});
+  db().prepare("CREATE TRIGGER fail_close BEFORE DELETE ON sala_sessions BEGIN SELECT RAISE(ABORT,'simulated'); END").run();
+  await play({action:'leave',token:a.token,holiday:{stars:4095}},503);
+  assert.equal((await play({action:'resume',token:a.token})).holiday.stars,2047);
+  assert.deepEqual((await report()).rows,[]);
+  db().prepare('DROP TRIGGER fail_close').run();
+  await play({action:'leave',token:a.token,holiday:{stars:4095}});
+  assert.equal((await login('ID00000001')).holiday.gold,true);
+});
+
 test('oro · distingue nombres repetidos solo dentro del grupo y conserva alias si no hay listas',async t=>{
   const {login,claim,report,config,wake}=goldSchool(t);
   const watch=t.mock.method(globalThis,'fetch',async()=>{throw Error('offline');});

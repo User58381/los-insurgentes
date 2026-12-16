@@ -8,6 +8,7 @@ En los siguientes ingresos verás el menú de la aventura, incluso si saltaste l
 
 - **Ver historia** o **Volver a ver** abre la película completa de 90 segundos. La maquinita muestra la misma historia y conserva el reloj del turno.
 - **Comenzar aventura** o **Continuar aventura** abre el mapa del grupo con los lugares y las estrellas que ya recuperaste.
+- Cuando completes las doce, entra en **Mi oro y mis estrellas → Ver mi recompensa** para usar tu traje o volver al uniforme. Tu premio sigue siendo tuyo con cualquiera de las dos opciones.
 - **Seguir jugando libremente** te lleva al patio. Toca el pino o la brújula para volver. También puedes acercarte al pino y pulsar **A** o abrir **Mapa → ★ Misión navideña**.
 
 ## Sigue la brújula
@@ -34,16 +35,26 @@ Toca el video para pausar o continuar. Los controles permiten volver al inicio, 
 | F | Ampliar o salir de pantalla completa |
 | Esc | Regresar |
 
-El reloj de la maquinita sigue corriendo. Al terminar los tres minutos, se cierra la sesión, incluso durante la película. Si empiezas en un equipo y continúas en otro, cada uno conserva su propio avance navideño.
+El reloj de la maquinita sigue corriendo. Al terminar los tres minutos, se cierra la sesión, incluso durante la película. La maquinita envía los últimos cambios junto con la salida.
+
+## Cambiar de celular sin perder el oro
+
+1. Juega con tu propio ID, QR o código del mismo perfil. No compartas tu pase. Al iniciar sesión en otro teléfono se cierra la sesión del anterior.
+2. En el mapa, debajo de las estrellas, o al obtener el premio, espera **Estrellas guardadas en la nube con tu ID** u **Oro guardado en la nube con tu ID**. Si aparece **Sin confirmar**, recupera la conexión y toca **Reintentar** antes de cambiar de equipo.
+3. En el otro equipo entra con el mismo perfil. Si tenías estrellas distintas se reúnen sin duplicarlas. Si llevas uniforme, toca **Mi oro y mis estrellas → Usar mi traje de oro**.
+
+Los premios que la sala ya había registrado se recuperan aunque no quede la copia del celular anterior. Si el único avance está en un navegador antiguo, entra una vez desde ese navegador con conexión y espera la confirmación. Evita borrar sus datos antes. Si se borró la única copia antes de llegar a la sala, el juego no puede reconstruir las estrellas que faltan.
+
+Si ves **Oro registrado con tu ID. Conserva los datos de este navegador**, la sala confirmó el premio pero tu sesión todavía usa el guardado anterior. Conserva la copia y vuelve a entrar cuando la sala tenga activado el guardado en la nube.
 
 ## Para docentes y mantenimiento
 
 Al entrar con su pase habitual, Ángel, Emilio y Alex llevan automáticamente el traje de oro. Los jugadores de la misma zona pueden verlo. Desde **Sala** pueden elegir **Usar mi ropa normal** o **Usar mi traje de oro** durante la partida. Esta cortesía se activa al iniciar una sesión y queda fuera de los premios de los alumnos. Conserva los puntos, las estrellas y los permisos de cada persona.
 
-La Galería de oro permite consultar por separado los premios registrados y los trajes en uso. El juego informa a la sala al obtener las doce estrellas o al entrar con ese logro ya guardado. Para registrar un premio anterior hay que volver a entrar desde el navegador en el que se ganó. Los avisos no contienen respuestas ni otorgan puntos adicionales. Las estrellas y el traje elegido siguen guardándose en el dispositivo habitual.
+La Galería de oro permite consultar por separado los premios registrados y los trajes en uso. Al reunir las doce estrellas se registra una sola vez el premio. La sala conserva la fecha del primer registro. No se envían respuestas ni se otorgan puntos adicionales. Los docentes e invitados quedan fuera del guardado navideño de alumnos.
 
 - Los maestros de los grupos participantes pueden abrir una vista de ejemplo desde el mapa. El pase de invitado sigue llevando al juego libre.
-- El primer inicio de la película, la reproducción completa, las preferencias, las estrellas y el traje se guardan de forma independiente por perfil y navegador. Al cambiar de dispositivo o navegador, la película puede volver a empezar sola. El almacenamiento restringido y las sesiones temporales pueden perder esos datos al salir. Borrar los datos del sitio borra ese avance. El guardado habitual del juego y la puntuación en línea siguen su curso.
+- La calidad, el volumen, la voz, los subtítulos y la reproducción de la historia siguen siendo locales. Los perfiles con estrellas recuperadas pasan directamente al menú. La sala con `goldCloud:1` respalda estrellas y traje. Si se conecta con un servidor anterior, se mantiene el registro de premios y el mapa indica el guardado local. El guardado habitual de la aventura y los puntos se gestionan por separado.
 - El evento es permanente. El sufijo `navidad-2026` identifica el guardado original y se conserva para recuperar partidas anteriores. El reproductor `navidad-cine.js` solicita un MP4 al iniciar la película por primera vez tras entrar con un perfil participante o cuando se elige reproducirla de nuevo. Cambia de calidad si falla el medio y respeta el ahorro de datos cuando el navegador lo comunica. Los archivos de `assets/navidad` contienen el fondo y la mezcla estéreo. La figura, el uniforme y las operaciones se completan en el dispositivo con `navidad-actor.js`. Los archivos base no incluyen al protagonista en las escenas personalizables.
 - El mapa y las actividades de `navidad-retos.js` corresponden al grado de la sesión. La película y los retos funcionan sin llamadas a generadores de video o voz. El cliente usa los sprites del juego.
 - Las rutas parten de las colisiones del motor. Si modificas las zonas transitables, regenera el plano con `node tools/trazar-caminos.cjs`. Compruébalo con `node tools/trazar-caminos.cjs --check`. El mapa usa `navidad-ruta.js` y mantiene habilitada la entrada por lista incluso si la brújula tarda en descargarse.
