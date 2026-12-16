@@ -18,15 +18,16 @@ function visit(tab, {version = 'v19', release, build = release || version, resum
   function element() {
     return {
       events: {}, value: '', dataset: {}, addEventListener(k, fn) { this.events[k] = fn; },
-      append() {}, setAttribute() {}, focus() {}, replaceChildren() {}, insertAdjacentHTML() {},
+      append() {}, setAttribute(k,v) { this[k]=String(v); }, focus() {}, replaceChildren() {}, insertAdjacentHTML() {},
       querySelector: element, showModal() { this.open = true; },
       close() { if (this.open) { this.open = false; this.events.close(); } }
     };
   }
   const dialog = element();
+  const hudGold = element(), mapGold = element();
   const ui = {};
   dialog.querySelectorAll = () => Object.values(ui);
-  for (const key of ['form','join','close','leave','greet','id','status','identity','connected','location','roster','empty']) {
+  for (const key of ['form','join','close','leave','greet','id','status','identity','connected','location','roster','empty','staffGold','goldStatus']) {
     ui[key] = element();
     ui[key].dataset.sala = key;
   }
@@ -34,7 +35,7 @@ function visit(tab, {version = 'v19', release, build = release || version, resum
   const window = {
     document: {
       documentElement: {dataset: {version}}, hidden: false, createElement: element,
-      getElementById: key => key === 'sala-dialog' ? dialog : element(),
+      getElementById: key => ({'sala-dialog':dialog, 'gold-hud-button':hudGold, 'map-gold':mapGold})[key] || element(),
       addEventListener() {}, querySelector: element
     },
     sessionStorage: {
@@ -65,8 +66,65 @@ function visit(tab, {version = 'v19', release, build = release || version, resum
     ui.id.value = id;
     await ui.form.events.submit({preventDefault() {}});
   }
-  return {room, requests, joined, ui, signIn, hide: events.pagehide};
+  return {room, requests, joined, ui, signIn, hide: events.pagehide, hudGold, mapGold};
 }
+
+test('oro en la partida: aparece al ganar, refleja cada elección y desaparece al salir', async () => {
+  let earned=false, wearing=false;
+  const {room,ui,signIn,hudGold,mapGold}=visit(new Map(),{runtime:{SchoolNavidad:{
+    earnedGold:()=>earned, wearing:()=>wearing,
+    toggleGold(){
+      if(!earned)return false;
+      wearing=!wearing;
+      room.refreshOutfit();
+      return true;
+    }
+  }}});
+  assert.equal(hudGold.hidden,true);
+  await signIn();
+  assert.equal(hudGold.hidden,true);
+  hudGold.events.click();
+  assert.equal(room.wearingGold(),false);
+  earned=wearing=true;
+  room.refreshOutfit();
+  assert.equal(hudGold.hidden,false);
+  assert.equal(hudGold['aria-pressed'],'true');
+  for(const control of [hudGold,mapGold,ui.staffGold,hudGold]){
+    const before=wearing;
+    control.events.click({currentTarget:control});
+    assert.equal(room.wearingGold(),!before);
+    assert.equal(hudGold['aria-pressed'],String(!before));
+    assert.equal(mapGold.textContent,before?'Activar oro':'Desactivar oro');
+    assert.equal(ui.staffGold.textContent,mapGold.textContent);
+    assert.equal(earned,true);
+  }
+  ui.leave.events.click();
+  assert.equal(hudGold.hidden,true);
+  assert.equal(hudGold['aria-pressed'],'false');
+});
+
+test('oro en la partida: la cortesía depende de la sala y queda fuera del premio estudiantil', async () => {
+  for(const [role,group,characterId,id] of [
+    ['teacher','3A','angel','DOC'+'A'.repeat(24)],
+    ['teacher','6B','emilio','DOC'+'B'.repeat(24)],
+    ['staff','P','alex','IX'+'C'.repeat(24)],
+    ['guest','G',null,'INV-00000000']
+  ]){
+    const {room,signIn,hudGold}=visit(new Map(),{runtime:{
+      async fetch(){return {ok:true,json:async()=>({...student,role,group,characterId,staffGold:1})};},
+      SchoolNavidad:{earnedGold:()=>true,toggleGold(){assert.fail('No debe modificar el premio de un alumno');}}
+    }});
+    if(role==='guest')assert.equal(await room.enterGuest(id,'girl'),'');
+    else await signIn(id);
+    assert.equal(room.authenticated(),true);
+    assert.equal(hudGold.hidden,role==='guest');
+    assert.equal(room.wearingGold(),role!=='guest');
+    hudGold.events.click();
+    assert.equal(room.wearingGold(),false);
+    hudGold.events.click();
+    assert.equal(room.wearingGold(),role!=='guest');
+  }
+});
 
 test('sala: un código breve y el QR del alumno abren el mismo perfil y su premio', async () => {
   const holiday={stars:4095,gold:true,rev:0,seq:0};

@@ -189,22 +189,51 @@
   function wearingGold() {
     return session?.role==='student' ? window.SchoolNavidad?.wearing?.()===true : session?.staffGold===true;
   }
-  function showStaffOutfit() {
-    if (!ui?.staffGold) return;
-    ui.staffGold.hidden=typeof session?.staffGold!=='boolean';
-    if (!ui.staffGold.hidden) setText(ui.staffGold,session.staffGold?'★ Usar mi ropa normal':'★ Usar mi traje de oro');
+  function refreshOutfit() {
+    if (!ui) return;
+    const student=session?.role==='student' && window.SchoolNavidad?.earnedGold?.()===true;
+    const unlocked=student || typeof session?.staffGold==='boolean';
+    const active=unlocked && wearingGold();
+    const pending=student && window.SchoolNavidad.holidayPending?.();
+    for(const button of [ui.hudGold,ui.mapGold,ui.staffGold]){
+      if(!button)continue;
+      button.hidden=!unlocked;
+      button.title=active?'Volver al uniforme sin perder el oro':'Usar mi traje de oro';
+      if(button===ui.hudGold){
+        button.setAttribute('aria-pressed',String(active));
+      }else{
+        button.dataset.active=String(active);
+        setText(button,active?'Desactivar oro':'Activar oro');
+      }
+    }
+    for(const note of [ui.mapGoldStatus,ui.goldStatus]){
+      if(note)setText(note,pending?'Se guardará cuando vuelva la conexión.':'');
+    }
+  }
+  function toggleOutfit(event) {
+    if(session?.role==='student'){
+      if(!window.SchoolNavidad?.toggleGold?.())return;
+    }else if(typeof session?.staffGold==='boolean'){
+      session.staffGold=!session.staffGold;
+      refreshOutfit();
+    }else return;
+    schedule(0);
+    if(event?.currentTarget===ui.hudGold){
+      // Keep the next Enter available to interact with the world after a tap.
+      if(event.detail)ui.hudGold.blur();
+    }else hooks.notify(wearingGold()?'¡Ya llevas tu traje de oro!':'Volviste a tu uniforme.');
   }
   // In the shared cabinet the teacher role selects the correct sprite and
   // keeps teaching sessions out of the ranking. It never enables editing.
   function canEditSchool() { return !cabinet && isTeacher(); }
   function isGuest() { return session?.role === 'guest' && session.group === 'G'; }
   function usesRoulette() { return isGuest() || (session?.role === 'staff' && session.group === 'P'); }
-  function showEditorAccess() {
+  function showProfileControls() {
     const tools=document.getElementById('teacher-tools'), button=document.getElementById('teacher-edit');
     const allowed=canEditSchool();
     if(tools)tools.hidden=!allowed;
     if(button)button.disabled=!allowed;
-    showStaffOutfit();
+    refreshOutfit();
   }
   async function verifyEditor() {
     const owner=session;
@@ -585,7 +614,7 @@
     if(signedIn?.goldTimer)clearTimeout(signedIn.goldTimer);
     session = null;
     window.SchoolPartidas?.reset();
-    showEditorAccess();
+    showProfileControls();
     disconnect(); nextSocket=socketRetry=wsDue=httpDue=0; inActivity=false; setClassmates([]); present=new Set();
     clearOnline();
     personal = null;
@@ -760,7 +789,7 @@
         characterId:characterFor(data), live:data.transport==='ws', repeatScores:data.scoring===2, league:data.league===1,
         role:guest?'guest':teacher?'teacher':staff?'staff':'student'};
       if (data.staffGold===1 && staffSprite(session)) session.staffGold=true;
-      showEditorAccess();
+      showProfileControls();
       applyOnline(data.online, false);
       ui.id.value = '';
       connectionText = '';
@@ -1064,7 +1093,8 @@
         <section data-sala="connected" hidden>
           <h3 data-sala="identity"></h3><p data-sala="location"></p>
           <button type="button" class="primary-button" data-sala="greet">👋 Saludar aquí</button>
-          <button type="button" class="uniform-button" data-sala="staffGold" hidden></button>
+          <button type="button" class="uniform-button gold-toggle" data-sala="staffGold" hidden>Activar oro</button>
+          <small class="gold-status" data-sala="goldStatus" role="status"></small>
           <h4>Jugadores en línea</h4><ul data-sala="roster"></ul>
           <p data-sala="empty">Aún no hay compañeros en línea.</p>
           <button type="button" class="uniform-button" data-sala="leave">Salir de la sala</button>
@@ -1104,13 +1134,10 @@
     ui.form.addEventListener('submit', join);
     ui.close.addEventListener('click', () => dialog.close());
     ui.greet.addEventListener('click', greet);
-    ui.staffGold?.addEventListener('click',()=>{
-      if(typeof session?.staffGold!=='boolean')return;
-      session.staffGold=!session.staffGold;
-      showStaffOutfit();
-      schedule(0);
-      hooks.notify(session.staffGold?'¡Ya llevas tu traje de oro!':'Volviste a tu ropa normal.');
-    });
+    ui.hudGold=document.getElementById('gold-hud-button');
+    ui.mapGold=document.getElementById('map-gold');
+    ui.mapGoldStatus=document.getElementById('map-gold-status');
+    for(const button of [ui.hudGold,ui.mapGold,ui.staffGold])button?.addEventListener('click',toggleOutfit);
     window.SchoolPartidas?.init({
       menu: dialog, insertBefore: ui.greet, onModalChange: hooks.onModalChange,
       startGame: hooks.onTeamGame, endGame: hooks.onTeamEnd,
@@ -1178,7 +1205,7 @@
       if(leaving)cancelUpdate();
       resetSession('', true, leaving);
     });
-    showEditorAccess();
+    showProfileControls();
     updatePanel();
     const token = cabinet ? null : consumeUpdate();
     if (token && endpoint()) void enter({action: 'resume', token});
@@ -1217,7 +1244,7 @@
     return crypto.subtle.importKey('raw',Uint8Array.from(key.match(/../g),h=>parseInt(h,16)),'AES-GCM',false,['decrypt']);
   }
   window.SchoolSala = {
-    honorKey,registerGold,wearingGold,saveHoliday,
+    honorKey,registerGold,wearingGold,saveHoliday,refreshOutfit,
     goldRegistered: () => session?.goldDone===true,
     league: () => session?.league===true,
     repeatScores: () => session?.repeatScores===true,

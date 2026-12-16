@@ -374,6 +374,7 @@
       canWear=!!(eligible&&!preview&&record?.data.gold&&record.data.stars===ALL);
       if(cloud)window.SchoolSala?.saveHoliday?.();
       else if(earnedGold())window.SchoolSala?.registerGold?.();
+      window.SchoolSala?.refreshOutfit?.();
       cloudNote();
       if(eligible)button.textContent='★ Misión navideña · '+count(record.data.stars)+'/12';
       if(pine&&eligible){
@@ -385,6 +386,13 @@
     }
     function earnedGold(){
       return !!(eligible&&!preview&&record?.data.stars===ALL);
+    }
+    // The HUD, menus and prize screen use the same outfit preference.
+    function toggleGold(){
+      if(!earnedGold())return false;
+      if(cloud){cloud.choose(!record.data.gold);sync();}
+      else set({gold:!record.data.gold});
+      return true;
     }
     function cloudNote(){
       const label=body?.querySelector('[data-nv-status]');
@@ -405,7 +413,7 @@
     function cloudLine(){
       return '<div class="nv-local"><span data-nv-status role="status"></span> <button type="button" data-nv="retry-save" hidden>Reintentar</button></div>';
     }
-    function holidayStatus(retry){waiting=retry;cloudNote();}
+    function holidayStatus(retry){waiting=retry;cloudNote();window.SchoolSala?.refreshOutfit?.();}
     function activateHoliday(remote){
       if(!eligible||preview||!record||cloud||!validCloud(remote))return false;
       const {stars,gold}=record.data;
@@ -487,9 +495,8 @@
 
         else if(a==='retry-save')window.SchoolSala?.saveHoliday?.(true);
         else if(a==='outfit'){
-          if(cloud){cloud.choose(!record.data.gold);sync();}
-          else set({gold:!record.data.gold});
-          map(true);
+          if(preview){set({gold:!record.data.gold});map(true);}
+          else if(toggleGold())map(true);
         }
         else if(a==='prize')prize();
         else if(a==='task')challenge(+b.dataset.i);
@@ -714,6 +721,7 @@
     }
     return {init,join,leave,isOpen,key,pad,close,treeTarget,visitTree,placeWorld,starTarget,visitStar,onSoundChange,guidedIndex,objective,
       wantsIntro:()=>!!pending,offer:()=>{if(pending)open(pending==='movie');},wearing:()=>canWear,earnedGold,
+      toggleGold,holidayPending:()=>waiting&&!!cloud?.packet(),
       holidayPacket:()=>cloud?.packet()||null,receiveHoliday,holidayStatus,activateHoliday};
   }
   return {create,normalize,openRecord,openCloud,arrival,count,nearTree};

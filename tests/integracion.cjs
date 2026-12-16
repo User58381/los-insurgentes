@@ -761,6 +761,28 @@ test('táctil: un paso breve, dos dedos, cambio de dirección y cancelación en 
  assert(!left.classList.contains('pressed'));assert.equal(player.x,stopped);
 });
 
+test('táctil: un segundo dedo puede pulsar Oro sin soltar la cruceta ni pausar',async()=>{
+ const r=await runtime(),d=r.document;
+ beginAdventure(r);
+ const gold=d.getElementById('gold-hud-button'),left=d.querySelector('[data-direction="left"]');
+ assert(gold.hidden);
+ gold.hidden=false;
+ let changes=0;
+ gold.addEventListener('click',()=>changes++);
+ left.dispatchEvent({type:'pointerdown',button:0,pointerId:1,pointerType:'touch',isPrimary:true});
+ const release=primary=>gold.dispatchEvent({type:'pointerup',pointerType:'touch',pointerId:2,isPrimary:primary});
+ d.elementFromPoint=()=>gold.querySelector('svg');
+ release(false);
+ assert.equal(changes,1);
+ assert.equal(r.window.__test.getState().phase,'play');
+ assert(left.classList.contains('pressed'));
+ release(true); // Un toque normal ya produce un clic nativo.
+ d.elementFromPoint=()=>left;
+ release(false); // Soltar fuera del botón debe cancelar el toque.
+ assert.equal(changes,1);
+ left.dispatchEvent({type:'pointerup',pointerId:1,pointerType:'touch',isPrimary:true});
+});
+
 test('táctil: Pac-Man permite reanudar sin esperar un clic y evita una segunda pausa',async()=>{
  const r=await runtime(),{window:w,document:d}=r;beginAdventure(r);
  w.__test.openPacman();

@@ -1526,14 +1526,22 @@
   }
   // A secondary touch may never produce a click on Android. Let a second
   // finger interact while the first one holds a direction.
-  const actionButton=$('action-button');
-  actionButton.addEventListener('pointerup',ev=>{
-    if(ev.pointerType==='touch'&&!ev.isPrimary&&document.elementFromPoint(ev.clientX,ev.clientY)?.closest('#action-button')){
-      ev.preventDefault();interact();
-    }
-  });
+  for(const id of ['action-button','gold-hud-button']){
+    const button=$(id);
+    button.addEventListener('pointerup',ev=>{
+      if(ev.pointerType!=='touch'||ev.isPrimary)return;
+      if(document.elementFromPoint(ev.clientX,ev.clientY)?.closest('#'+id)!==button)return;
+      ev.preventDefault();
+      if(id==='action-button')interact();
+      else button.click();
+    });
+  }
   window.addEventListener('keydown',event=>{
     if(event.defaultPrevented||event.altKey||event.ctrlKey||event.metaKey)return;
+    if(event.target?.id==='gold-hud-button'&&(event.key==='Enter'||event.key===' ')){
+      if(event.repeat)event.preventDefault();
+      return;
+    }
     if(window.SchoolNavidad?.isOpen()){if(window.SchoolNavidad.key(event))event.preventDefault();return;}
     if(window.SchoolPartidas?.isOpen()){if(window.SchoolPartidas.key(event))event.preventDefault();return;}
     if(window.SchoolMemory?.isOpen()){if(window.SchoolMemory.key(event))event.preventDefault();return;}
@@ -1596,7 +1604,7 @@
   window.addEventListener('keyup',event=>{
     const key=event.key.toLowerCase();held.delete(key);
     if(window.SaltosArcade?.isOpen())window.SaltosArcade.release(key);
-    if(key===' '&&!keyboard.isEditing(event))event.preventDefault();
+    if(key===' '&&event.target?.id!=='gold-hud-button'&&!keyboard.isEditing(event))event.preventDefault();
   });
   window.addEventListener('school-controls-visibility',settingsVisibility);
   window.addEventListener('school-editor-visibility',event=>{

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es" data-version="v26-2e080e3257ea3df8">
+<html lang="es" data-version="v26-b387c66203151eba">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
@@ -13,7 +13,7 @@
   <link id="weather-style" rel="stylesheet" href="weather.css?v=c21fefc971b4f26d521c">
   <link id="controls-style" rel="stylesheet" href="controls.css?v=09dd293f2c7589816027">
   <link id="hide-seek-style" rel="stylesheet" href="hide-seek.css?v=052f653457e8625f793c">
-  <link id="sala-online-style" rel="stylesheet" href="sala-online.css?v=c38102e48ae90881b247">
+  <link id="sala-online-style" rel="stylesheet" href="sala-online.css?v=24e6514c8c04dcc112c5">
   <link id="pase-invitado-style" rel="stylesheet" href="pase-invitado.css?v=8385d2d2ce103b43d1b6">
   <link id="ruleta-style" rel="stylesheet" href="ruleta.css?v=1bd472a803cb0032c68f">
   <link id="pantallas-style" rel="stylesheet" href="pantallas.css?v=bd562b3b7dc37f51840f">
@@ -26,7 +26,7 @@
   <link id="memoramas-style" rel="stylesheet" href="memoramas.css?v=a61c8d4cc726854c2f23">
   <link id="partidas-style" rel="stylesheet" href="partidas.css?v=aabf0b698e3ba7bcb613">
   <link id="navidad-style" rel="stylesheet" href="navidad.css?v=8dd3bdae05251b1a1e3a">
-  <script defer src="bootstrap.js?v=v26-2e080e3257ea3df8"></script>
+  <script defer src="bootstrap.js?v=v26-b387c66203151eba"></script>
 </head>
 <body>
   <dialog id="memo-dialog" data-juego="" aria-labelledby="memo-title" aria-describedby="memo-tip">
@@ -69,6 +69,14 @@
         <div class="hud-title"><span id="player-name" class="school-name player-name" aria-label="Personaje que controlas">LOS INSURGENTES</span><span id="objective">Entra por el portón azul</span></div>
         <div class="hud-actions">
           <span class="score" aria-label="Estrellas conseguidas"><span id="stars">☆☆☆</span><small id="points">0 puntos</small></span>
+          <button id="gold-hud-button" class="square-button" type="button" hidden aria-label="Traje de oro" aria-pressed="false" title="Activar oro">
+            <svg aria-hidden="true" width="22" height="18" viewBox="0 0 22 18" fill="none" shape-rendering="crispEdges">
+              <path fill="#66340f" d="M4 1h5v2h4V1h5v2h2v2h2v5h-5v8H5v-8H0V5h2V3h2z"/>
+              <path fill="#ffcd39" d="M5 2h3v2h2v1h2V4h2V2h3v2h2v2h2v3h-4V7h-1v9H6V7H5v2H1V6h2V4h2z"/>
+              <path fill="#de8518" d="M14 7h2v9H6v-2h8zM1 7h4v2H1zM17 7h4v2h-4z"/>
+              <path fill="#fff7bc" d="M5 2h3v2H5zM3 4h2v2H3zM10 7h2v2h2v1h-2v2h-2v-2H8V9h2z"/>
+            </svg>Oro
+          </button>
           <button id="map-button" class="square-button" type="button" aria-label="Pausa, mapa y ayuda" title="Pausa y mapa (E)">Mapa</button>
           <button id="sound-button" class="square-button" type="button" aria-label="Activar sonido" aria-pressed="false" title="Activar sonido">♪</button>
         </div>
@@ -205,7 +213,11 @@
     <dialog id="map-dialog" aria-labelledby="map-title">
       <div class="dialog-top"><h2 id="map-title">Pausa · Tu escuela</h2><button id="close-map" class="uniform-button" type="button" aria-label="Volver al juego">Volver al juego</button></div>
       <p class="menu-keyboard-help">Flechas · Elegir &nbsp; Enter / A · Confirmar &nbsp; E / START o Espacio / B · Volver</p>
-      <button class="uniform-button" type="button" id="map-navidad" hidden>★ Misión navideña</button>
+      <div class="map-rewards">
+        <button class="uniform-button gold-toggle" type="button" id="map-gold" hidden>Activar oro</button>
+        <button class="uniform-button" type="button" id="map-navidad" hidden>★ Misión navideña</button>
+      </div>
+      <small id="map-gold-status" class="gold-status" role="status"></small>
       <button class="uniform-button" type="button" id="map-arcade">★ Maquinita · Mario 1 y Pac-Man</button>
       <div class="map-layout">
         <div class="map-image-wrap"><img id="overview-image" alt="Mapa del juego con tu posición, los tres retos y las entradas a los salones."><span id="map-player" aria-label="Tu posición"></span><span class="map-pin pin-fountain">1</span><span class="map-pin pin-room">2</span><span class="map-pin pin-field">3</span><span id="map-emilio-pin" class="map-pin" title="Salón de sexto">6B</span></div>

@@ -41,7 +41,13 @@ El reloj de la maquinita sigue corriendo. Al terminar los tres minutos, se cierr
 
 1. Juega con tu propio ID, QR o código del mismo perfil. No compartas tu pase. Al iniciar sesión en otro teléfono se cierra la sesión del anterior.
 2. El juego guarda cada estrella y el traje automáticamente. En el mapa, debajo de las estrellas, o al obtener el premio, espera **Estrellas guardadas en la nube con tu ID** u **Oro guardado en la nube con tu ID**. Si aparece **Sin confirmar**, deja abierto el juego. El envío se reanuda solo al volver internet. **Reintentar** permite adelantar el intento.
-3. En el otro equipo entra con el mismo perfil. Si tenías estrellas distintas se reúnen sin duplicarlas. Si llevas uniforme, toca **Mi oro y mis estrellas → Usar mi traje de oro**.
+3. En el otro equipo entra con el mismo perfil. Si tenías estrellas distintas se reúnen sin duplicarlas. Para volver a ponerte el traje, toca **Oro** junto a **Mapa**.
+
+## Cambiar de traje durante la partida
+
+Al reunir las doce estrellas aparece **Oro** con una camiseta en la barra superior, a la izquierda de **Mapa**. Tócalo una vez para cambiar de traje mientras juegas. El fondo dorado indica que llevas el oro. Tócalo otra vez para volver al uniforme. El cambio se guarda con tu perfil. Conservas el premio, las estrellas y los puntos.
+
+También puedes elegir **Activar oro** o **Desactivar oro** en **Mapa** (tecla **E**) y en **Sala**.
 
 Los premios que la sala ya había registrado se recuperan aunque no quede la copia del celular anterior. Si el único avance está en un navegador antiguo, entra una vez desde ese navegador con conexión y espera la confirmación. Evita borrar sus datos antes. Si se borró la única copia antes de llegar a la sala, el juego no puede reconstruir las estrellas que faltan.
 
@@ -49,7 +55,7 @@ Si ves **Oro registrado con tu ID. Conserva los datos de este navegador**, la sa
 
 ## Para docentes y mantenimiento
 
-Al entrar con su pase habitual, Ángel, Emilio y Alex llevan automáticamente el traje de oro. Los jugadores de la misma zona pueden verlo. Desde **Sala** pueden elegir **Usar mi ropa normal** o **Usar mi traje de oro** durante la partida. Esta cortesía se activa al iniciar una sesión y queda fuera de los premios de los alumnos. Conserva los puntos, las estrellas y los permisos de cada persona.
+Al entrar con su pase habitual, Ángel, Emilio y Alex llevan automáticamente el traje de oro. Los jugadores de la misma zona pueden verlo. Pueden cambiar de traje con el mismo botón **Oro** durante la partida. Esta cortesía se activa al iniciar una sesión y queda fuera de los premios de los alumnos. Conserva los puntos, las estrellas y los permisos de cada persona.
 
 La Galería de oro permite consultar por separado los premios registrados y los trajes en uso. Al reunir las doce estrellas se registra una sola vez el premio. La sala conserva la fecha del primer registro. No se envían respuestas ni se otorgan puntos adicionales. Los docentes e invitados quedan fuera del guardado navideño de alumnos.
 
