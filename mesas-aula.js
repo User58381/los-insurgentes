@@ -18,10 +18,10 @@
   audio.Player=class extends audio.Player{
     constructor(...args){super(...args);music=this;}
     setMusicPaused(paused){
-      super.setMusicPaused(memory.isOpen()?!!memory.musicMuted?.():paused);
+      super.setMusicPaused(memory.isOpen()?!!memory.musicMuted?.():chess()||paused);
     }
     setScene(scene){
-      super.setScene(memory.isOpen()?'cleanup':spinning()?'trompo':chess()?'classroom':scene);
+      super.setScene(memory.isOpen()?'cleanup':spinning()?'trompo':scene);
     }
   };
   const showMemory=memory.open;

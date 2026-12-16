@@ -227,7 +227,7 @@
     if(first?.isConnected&&!first.disabled)first.focus({preventScroll:true});
   }
   function stop(){
-    if(activeTable())tables.stop();
+    if(activeTable()){window.MusicaMesas?.hide();tables.stop();}
     if(task?.stop)task.stop();
     rankRequest++;task=null;clearInterval(ticker);ticker=0;
   }
@@ -240,7 +240,10 @@
     if(activeTable()&&tables.back())return;
     if(screen==='hub')close();else go('hub');
   }
-  function style(name){dialog.dataset.rec=name;}
+  function style(name,phase){
+    dialog.dataset.rec=name;
+    if(activeTable())window.MusicaMesas?.play(phase==='play');
+  }
   function go(kind){
     if(kind==='tomatodo'){close();window.MesasAula.open('tomatodo');return;}
     if(!Object.hasOwn(titles,kind)||kind==='tabla'&&!canRank())return;
@@ -276,7 +279,10 @@
         void Promise.race([fetchingPine,new Promise(done=>setTimeout(done,1300))]).then(paint);
       }
     }
-    if(activeTable())tables.start(kind);
+    if(activeTable()){
+      window.MusicaMesas?.show(kind,dialog.querySelector('[data-act=close]'));
+      tables.start(kind);
+    }
   }
   function open(kind='hub'){
     if(!available()||window.SchoolPartidas?.isOpen()||window.SchoolPartidas?.inTeam())return false;

@@ -199,6 +199,7 @@
   function close(){
     if(!dlg)return;
     const {options,timer}=session,old=dlg;
+    window.MusicaMesas?.hide();
     clearTimeout(timer);dlg=null;session=null;
     if(old.open)old.close();
     old.remove();options.onClose?.();
@@ -253,6 +254,7 @@
   }
   function finish(result){
     const {options}=session;
+    window.MusicaMesas?.play(false);
     session.finished=result;redraw();
     if(result==='win'){
       status('¡Jaque mate! Ganaste',options.points?'+'+options.points+' puntos de juego':'¡El rey rival se quedó sin salida!');
@@ -356,6 +358,7 @@
   }
   function reset(){
     const {options,cells}=session;
+    window.MusicaMesas?.play(true);
     const s=start(), moves=legal(s);
     session={options,cells,s,moves,ply:0,taken:[[],[]],history:new Map([[position(s,moves),1]]),last:null,selected:-1,hint:null,finished:'',claim:''};
     $('.aj-rival strong').textContent=options.opponent||'Compañero';
@@ -421,6 +424,7 @@
       $('.aj-board').append(cell);return cell;
     });
     session={options,cells};
+    window.MusicaMesas?.show('ajedrez',$('.aj-exit'));
     $('.aj-exit').addEventListener('click',close);
     $('.aj-hint').addEventListener('click',hint);
     $('.aj-help').addEventListener('click',explain);

@@ -72,7 +72,7 @@
     function warm(){
       if(!audible()||bank||loading||Date.now()<retryAt)return;
       loading=(async()=>{
-        if(!window.SaltosAudio)await window.SchoolAssets.load('saltos-audio.js');
+        if(!window.SaltosAudio)await (window.MusicaMesas?.episode()||window.SchoolAssets.load('saltos-audio.js'));
         bank=await window.SaltosAudio.effectsBank(hooks.context?.());
       })().catch(()=>{retryAt=Date.now()+10000;}).finally(()=>{loading=null;});
     }
@@ -336,7 +336,7 @@
       if(key===fingerprint)return;
       key=fingerprint;
       const wait=m?.phase==='wait',chessboard=!!m?.board;
-      style(!m?'lobby':wait?'waiting':chessboard?'chess':'cards');
+      style(!m?'lobby':wait?'waiting':chessboard?'chess':'cards',m?.phase);
       const before=document.activeElement,old=body.contains(before)?before?.dataset:null;
       const oldScroll=body.scrollTop;
       let panel=!m?lobby():wait?waiting():chessboard?chess(m):cards(m);

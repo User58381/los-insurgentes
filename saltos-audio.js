@@ -36,6 +36,12 @@
     }
     return {buffer:cache.get('efectos'),clips,url:audioUrl('efectos')};
   }
+  // La mesa comparte la caché y los puntos de bucle sin entrar en la maquinita.
+  async function musicTrack(id,ctx){
+    load(id,ctx);
+    if(!cache.has(id))await pending.get(id);
+    return {buffer:cache.get(id),intro:intros[id]||0};
+  }
   function zone(s){
     if(s.player.star>0)return 'estrella';
     if(s.level===4&&!s.bridgeDown&&s.bridgeEnd&&s.player.x>=s.bridgeEnd-420)return 'jefe';
@@ -181,5 +187,5 @@
   function mute(){
     if(song||playing.size||spoken)stop(true);
   }
-  root.SaltosAudio={effectsBank,warm,fx,stop,sync,finish,mute,hint,hush,toggleVoice,voiceOn:()=>voiceEnabled};
+  root.SaltosAudio={effectsBank,musicTrack,warm,fx,stop,sync,finish,mute,hint,hush,toggleVoice,voiceOn:()=>voiceEnabled};
 })(window);

@@ -39,6 +39,7 @@
   let controllerTitleStatus=null,controllerMapStatus=null,controllerStatus='';
   try {soundOn=localStorage.getItem('insurgentes-sound')!=='no';} catch (_) {}
   music.setEnabled(soundOn);
+  window.MusicaMesas?.init(music);
   const eventParticles=[];
   let lastDayCheck=-Infinity;
   const overlays=new Map();
@@ -151,6 +152,7 @@
     soundOn=enabled;music.setEnabled(enabled);
     window.SchoolNavidad?.onSoundChange(enabled);
     window.SchoolRecreo?.onSound(enabled);
+    window.MusicaMesas?.sync();
     window.TheaterRehearsal.setEnabled(enabled);
     try{localStorage.setItem('insurgentes-sound',enabled?'yes':'no');}catch(_){}
     updateSoundButton();if(enabled)void activateSound();

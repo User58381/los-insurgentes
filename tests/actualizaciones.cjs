@@ -11,10 +11,11 @@ async function boot({documentVersion='v8-a',manifestVersion='v8-a',htmlVersion=m
  context.window=context;vm.runInNewContext(source,context,{filename:'bootstrap.js'});await new Promise(setImmediate);return {context,state,nodes,loads,replacements,requests,intervals,store,listeners};
 }
 function checkModules(loaded){
-  assert.equal(loaded.length,51);
+  assert.equal(loaded.length,52);
   const paths=loaded.map(url=>url.split('?')[0].split('/').at(-1));
   assert.equal(new Set(paths).size,paths.length);
   assert.ok(paths.includes('navidad-voz.js')&&paths.indexOf('navidad-voz.js')<paths.indexOf('recreo.js'));
+  assert.ok(paths.includes('musica-mesas.js')&&paths.indexOf('musica-mesas.js')<paths.indexOf('ajedrez.js'));
   assert.deepEqual(paths.slice(-9),['cartas.js','pino-arte.js','pino-cancha.js','recreo-arte.js','recreo-retos.js','recreo-mesas.js','recreo.js','game.js','school-editor.js']);
 }
 test('arranque usa hashes por archivo y conserva claves de v7 y de otros juegos',async()=>{

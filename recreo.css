@@ -526,3 +526,34 @@ html.tactil #world-ui #chat-quick{bottom:calc(119px + var(--bottom,0px));right:m
   #rec-dialog .pt-help p{font-size:11px}
   #rec-dialog .pt-scene{max-width:min(100%,calc((var(--rec-height,100dvh) - 86px) * .895))}
 }
+
+/* La misma tecla de música para las dos mesas y el tablero individual. */
+#rec-dialog:is([data-activity=diez],[data-activity=ajedrez]) header{
+  grid-template-columns:44px minmax(0,1fr) 52px 44px;
+}
+#rec-dialog header button.mesa-musica,#ajedrez-dialog .aj-header button.mesa-musica{
+  position:relative;display:flex;flex:0 0 52px;flex-direction:column;align-items:center;justify-content:center;
+  gap:1px;width:52px;height:44px;min-height:44px;padding:0;border-radius:12px;
+  font:700 11px/1 "Trebuchet MS",sans-serif;letter-spacing:0;
+  color:#fff5ce;background:#163c36;border:1px solid #96b9a6;box-shadow:0 2px 0 #102e2a;
+}
+#rec-dialog header button.mesa-musica[aria-pressed=true],#ajedrez-dialog .aj-header button.mesa-musica[aria-pressed=true]{
+  background:linear-gradient(#ffe597,#ffc954);color:#183d38;border-color:#ffe6a6;box-shadow:0 2px 0 #a06820;
+}
+#rec-dialog .mesa-musica svg,#ajedrez-dialog .aj-header .mesa-musica svg{
+  display:block;flex:none;width:22px;height:22px;color:inherit;transform:none;
+}
+.mesa-musica[aria-pressed=true] .mute-line{display:none}
+#rec-dialog .mesa-musica span,#ajedrez-dialog .mesa-musica span{
+  position:absolute;right:0;top:calc(100% + 6px);z-index:5;width:196px;
+  border:1px solid #ffc954;border-radius:10px;background:#153e36;color:#fff5ce;
+  padding:9px;font:700 13px/1.25 "Trebuchet MS",sans-serif;box-shadow:0 3px 12px #08232188;pointer-events:none;
+}
+@media(max-width:365px){
+  #rec-dialog:is([data-activity=diez],[data-activity=ajedrez]) header{gap:3px;padding-inline:5px}
+  #rec-dialog[data-activity=diez] h2{font-size:clamp(15px,4.8vw,17px)}
+}
+@media(max-height:475px){
+  #rec-dialog header button.mesa-musica{height:38px;min-height:38px}
+  #rec-dialog .mesa-musica svg{width:19px;height:19px}
+}
