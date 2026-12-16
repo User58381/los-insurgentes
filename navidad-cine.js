@@ -51,6 +51,7 @@
     let audio=null,gain=null,source=null,lastT=-1;
     const actors=window.EstrellaActor;
     let soundBlocked=false,requestNumber=0;
+    let watchdog=0,secondTry=false,retryAt=null;
     root.classList.toggle('nv-premiere',automatic);
     const names={A:'Ángel',E:'Emilio',N:'Narración'};
     root.innerHTML=`
@@ -97,8 +98,8 @@
     function reveal(){
       if(!live)return;
       root.classList.add('nv-visible');clearTimeout(timer);
-      if(!video.paused&&!video.ended)timer=setTimeout(()=>{
-        if(!video.paused&&!video.ended)root.classList.remove('nv-visible');
+      if(!watchdog&&!video.paused&&!video.ended)timer=setTimeout(()=>{
+        if(!watchdog&&!video.paused&&!video.ended)root.classList.remove('nv-visible');
       },2600);
     }
     function label(b,text){b.title=text;b.setAttribute('aria-label',text);}
@@ -157,12 +158,39 @@
       vol.value=String(v);btn('mute').textContent=muted?'×♫':'♫';
       label(btn('mute'),muted?'Activar sonido':'Silenciar');
     }
+    function unwatch(){
+      clearTimeout(watchdog);watchdog=0;
+    }
+    function smaller(){
+      return ['720','480'].find(q=>+q<+quality&&!errors.has(q));
+    }
+    // Algunas conexiones se quedan abiertas sin entregar datos ni emitir error.
+    // Solo vigilamos una espera real. Si llegan datos, respetamos la descarga.
+    function watch(){
+      unwatch();
+      if(!live||!playing||video.ended||video.error||document.hidden)return;
+      const from=video.currentTime;
+      watchdog=setTimeout(()=>{
+        watchdog=0;
+        if(!live||!playing||video.paused||video.ended||video.error||document.hidden)return;
+        if(video.currentTime>from+.05||(!video.seeking&&video.readyState>=3))return;
+        const at=waitTarget??video.currentTime;
+        const next=smaller();
+        if(next){errors.add(quality);load(next,at,true);return;}
+        if(!secondTry){secondTry=true;load(quality,at,true,true);return;}
+        retryAt=at;pause();audioPrompt.hidden=true;
+        status('Se interrumpió la conexión. Pulsa ▶ para reintentar o salta al mapa.');
+      },10000);
+      reveal();
+    }
     function play(allowMuted=true){
       if(!live)return;
+      if(retryAt!==null){errors.clear();secondTry=false;load(quality,retryAt,true,true);return;}
       const attempt=++requestNumber;
       playing=true;
       if(audio?.state==='suspended')audio.resume().catch(()=>{});
       const promise=video.play();
+      if(video.readyState<3)watch();
       promise?.catch(e=>{
         if(!live||attempt!==requestNumber||!playing||e.name==='AbortError'||!video.paused||video.error)return;
         // Some browsers grant inline autoplay only while muted. Keep the
@@ -174,26 +202,29 @@
           audioPrompt.hidden=false;
           status();play(false);return;
         }
-        playing=false;status();controls();
+        playing=false;unwatch();status();controls();
         audioPrompt.textContent=soundBlocked?'▶ Ver historia con sonido':'▶ Reproducir historia';
         audioPrompt.hidden=false;audioPrompt.focus({preventScroll:true});
       });
     }
     function pause(){
-      ++requestNumber;playing=false;video.pause();controls();
+      ++requestNumber;playing=false;unwatch();video.pause();controls();
     }
-    function load(target,at,autoplay){
+    function load(target,at,autoplay,reconnect=false){
       if(!live)return;
+      unwatch();retryAt=null;
       quality=target;waitTarget=Math.max(0,Math.min(duration-.08,at||0));
       playing=autoplay;qual.value=selected;
       qual.options[0].text=innerWidth<=610?'Auto':'Auto · '+quality+'p';qual.title='Calidad · '+quality+'p';
-      status('Cargando '+quality+'p…');
-      video.src=asset('completa-'+quality+'.mp4');video.load();
+      status((reconnect?'Reconectando en ':'Cargando ')+quality+'p…');
+      const url=asset('completa-'+quality+'.mp4');
+      video.src=reconnect?url+(url.includes('?')?'&':'?')+'reintento=1':url;video.load();
       if(playing)play();
     }
     function seek(time){
       if(!Number.isFinite(time))return;
       time=Math.min(duration-.04,Math.max(0,time));
+      if(retryAt!==null)retryAt=time;
       if(video.readyState<1){waitTarget=time;return;}
       video.currentTime=time;paint(time);reveal();
     }
@@ -257,26 +288,27 @@
       if(waitTarget!==null){const resume=waitTarget;waitTarget=null;if(resume>.01)video.currentTime=resume;}
     });
     on(video,'play',()=>{playing=true;controls();fallback();});
-    on(video,'playing',()=>{if(!soundBlocked)audioPrompt.hidden=true;status();controls();fallback();});
+    on(video,'playing',()=>{unwatch();if(!soundBlocked)audioPrompt.hidden=true;status();controls();fallback();});
     on(video,'pause',()=>{if(live){controls();paint(video.currentTime);}});
-    on(video,'loadeddata',()=>{if(video.paused&&audioPrompt.hidden)status('Pulsa ▶ para comenzar.',true);paint(video.currentTime);});
+    on(video,'loadeddata',()=>{if(video.paused&&audioPrompt.hidden&&retryAt===null)status('Pulsa ▶ para comenzar.',true);paint(video.currentTime);});
     on(video,'seeked',()=>{paint(video.currentTime);if(video.paused)status();fallback();});
-    on(video,'waiting',()=>{if(!video.paused)status('Cargando…');});
+    on(video,'waiting',()=>{if(!video.paused){status('Cargando…');watch();}});
+    on(video,'progress',()=>{if(watchdog)watch();});
     on(video,'ended',()=>{if(live)finish(true);});
     on(video,'error',()=>{
       if(!live)return;
-      errors.add(quality);
-      const smaller=['720','480'].find(q=>+q<+quality&&!errors.has(q));
-      if(smaller){load(smaller,waitTarget??video.currentTime,playing);return;}
+      unwatch();errors.add(quality);
+      const next=smaller();
+      if(next){load(next,waitTarget??video.currentTime,playing);return;}
       audioPrompt.hidden=true;status('No se pudo cargar. Pulsa ▶ para reintentar o salta al mapa.');reveal();
     });
     on(position,'input',()=>seek(+position.value));
     on(vol,'input',()=>{volume=+vol.value;muted=volume===0;soundBlocked=false;audioPrompt.hidden=true;adjustVolume(true);reveal();});
     on(vol,'change',()=>save({volume}));
     on(qual,'change',()=>{
-      errors.clear();selected=qual.value;save({quality:selected});
+      errors.clear();secondTry=false;selected=qual.value;save({quality:selected});
       const next=selected==='auto'?bestQuality():selected;
-      if(next!==quality||video.error)load(next,waitTarget??video.currentTime,!video.paused);
+      if(next!==quality||video.error||retryAt!==null)load(next,retryAt??waitTarget??video.currentTime,retryAt!==null||!video.paused);
       reveal();
     });
     on(root,'pointermove',reveal);on(root,'focusin',reveal);on(root,'pointerdown',reveal);
@@ -287,7 +319,7 @@
     adjustVolume(false);controls();
     load(selected==='auto'?bestQuality():selected,0,true);
     return {click,key,pause,exit,reveal,destroy(){
-      live=false;clearTimeout(timer);clearTimeout(notice);
+      live=false;unwatch();clearTimeout(timer);clearTimeout(notice);
       for(const undo of listeners)undo();
       exit();if(frame)video.cancelVideoFrameCallback?.(frame);if(raf)cancelAnimationFrame(raf);
       video.pause();video.removeAttribute('src');video.load();

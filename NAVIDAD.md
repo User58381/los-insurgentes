@@ -23,7 +23,7 @@ La voz explica cómo salvar la Navidad, lee las pistas y anuncia tu progreso. Us
 
 ## Durante la película
 
-Toca el video para pausar o continuar. Los controles permiten volver al inicio, elegir el momento, ajustar la calidad y el volumen, silenciar, mostrar subtítulos y ampliar la imagen. Si tu navegador bloquea el audio automático, la película se inicia con subtítulos. Pulsa **Escuchar desde el inicio** para oírla desde la primera campanada. Si el navegador también bloquea el video, pulsa el botón de reproducción. Si una descarga falla, puedes reintentar o ir directo al mapa.
+Toca el video para pausar o continuar. Los controles permiten volver al inicio, elegir el momento, ajustar la calidad y el volumen, silenciar, mostrar subtítulos y ampliar la imagen. Si tu navegador bloquea el audio automático, la película se inicia con subtítulos. Pulsa **Escuchar desde el inicio** para oírla desde la primera campanada. Si el navegador también bloquea el video, pulsa el botón de reproducción. Si la descarga se queda diez segundos sin recibir datos mientras la película espera, el reproductor intenta continuar en una calidad más ligera desde la misma posición. En 480p intenta reconectar una vez. Puedes reintentar con ▶ o ir directo al mapa. La pausa y el cierre de la historia detienen la recuperación automática.
 
 | Tecla | Acción |
 | --- | --- |
