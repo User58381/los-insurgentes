@@ -44,12 +44,14 @@
     if(mbps<6.5||Math.max(innerWidth,innerHeight)<1160)return '720';
     return '1080';
   }
-  function mount(root,{grade,pose,asset,prefs,save,sound,cabinet,finish}){
+  function mount(root,{grade,pose,asset,prefs,save,sound,cabinet,automatic=false,finish}){
     let live=true,cc=prefs.cc,muted=!sound||!prefs.volume,volume=prefs.volume;
     let selected=prefs.quality,quality,playing=true,waitTarget=null,errors=new Set();
     let lastCaption='',timer=0,frame=0,raf=0,painted=false,full=false,notice=0;
     let audio=null,gain=null,source=null,lastT=-1;
     const actors=window.EstrellaActor;
+    let soundBlocked=false,requestNumber=0;
+    root.classList.toggle('nv-premiere',automatic);
     const names={A:'Ángel',E:'Emilio',N:'Narración'};
     root.innerHTML=`
       <div class="nv-film">
@@ -60,6 +62,7 @@
         <div class="nv-subtitles" hidden><span></span></div>
       </div>
       <span class="nv-buffer" role="status">Preparando la historia…</span>
+      <button type="button" data-nv="start-audio" hidden>♫ Escuchar desde el inicio</button>
       <div class="nv-topbar">
         <button type="button" data-nv="home">‹ Menú</button>
         <button type="button" data-nv="skip">Saltar historia ▸▸</button>
@@ -84,6 +87,7 @@
     const video=$('video'),canvas=$('canvas'),ctx=canvas.getContext('2d');
     const position=$('.nv-position'),clock=$('.nv-clock'),vol=$('.nv-volume'),qual=$('.nv-quality');
     const sub=$('.nv-subtitles'),buffer=$('.nv-buffer');
+    const audioPrompt=btn('start-audio');
     const listeners=[];
     function on(target,event,fn){target.addEventListener(event,fn);listeners.push(()=>target.removeEventListener(event,fn));}
     function status(text='',brief=false){
@@ -153,18 +157,30 @@
       vol.value=String(v);btn('mute').textContent=muted?'×♫':'♫';
       label(btn('mute'),muted?'Activar sonido':'Silenciar');
     }
-    function play(){
+    function play(allowMuted=true){
       if(!live)return;
+      const attempt=++requestNumber;
       playing=true;
       if(audio?.state==='suspended')audio.resume().catch(()=>{});
       const promise=video.play();
       promise?.catch(e=>{
-        if(!live||e.name==='AbortError'||!video.paused||video.error)return;
-        playing=false;status('Toca ▶ para reproducir con sonido.');controls();
+        if(!live||attempt!==requestNumber||!playing||e.name==='AbortError'||!video.paused||video.error)return;
+        // Some browsers grant inline autoplay only while muted. Keep the
+        // story moving with captions; a real tap can replay the opening bell.
+        if(e.name==='NotAllowedError'&&allowMuted&&!muted){
+          soundBlocked=true;muted=true;adjustVolume(false);
+          cc=true;btn('cc').setAttribute('aria-pressed','true');
+          audioPrompt.textContent='♫ Escuchar desde el inicio';
+          audioPrompt.hidden=false;
+          status();play(false);return;
+        }
+        playing=false;status();controls();
+        audioPrompt.textContent=soundBlocked?'▶ Ver historia con sonido':'▶ Reproducir historia';
+        audioPrompt.hidden=false;audioPrompt.focus({preventScroll:true});
       });
     }
     function pause(){
-      playing=false;video.pause();controls();
+      ++requestNumber;playing=false;video.pause();controls();
     }
     function load(target,at,autoplay){
       if(!live)return;
@@ -208,14 +224,24 @@
       if(!live)return;
       reveal();
       switch(a){
+        case 'start-audio':
+          audioPrompt.hidden=true;
+          if(soundBlocked){
+            soundBlocked=false;muted=false;adjustVolume(true);seek(0);
+          }
+          btn('toggle').focus({preventScroll:true});play();break;
         case 'toggle':
+          if(video.paused&&!audioPrompt.hidden){click('start-audio');break;}
           if(video.error){errors.clear();load(quality,video.currentTime||waitTarget,true);}
           else if(video.paused)play();else pause();break;
         case 'replay':seek(0);play();break;
         case 'skip':finish(false);break;
         case 'cc':cc=!cc;save({cc});btn('cc').setAttribute('aria-pressed',String(cc));paint(video.currentTime);break;
         case 'full':fullscreen();break;
-        case 'mute':muted=!muted;if(!muted&&!volume){volume=.8;save({volume});}adjustVolume(true);break;
+        case 'mute':
+          muted=!muted;
+          if(!muted&&!volume){volume=.8;save({volume});}
+          soundBlocked=false;audioPrompt.hidden=true;adjustVolume(true);break;
       }
     }
     function key(e){
@@ -231,9 +257,9 @@
       if(waitTarget!==null){const resume=waitTarget;waitTarget=null;if(resume>.01)video.currentTime=resume;}
     });
     on(video,'play',()=>{playing=true;controls();fallback();});
-    on(video,'playing',()=>{status();controls();fallback();});
+    on(video,'playing',()=>{if(!soundBlocked)audioPrompt.hidden=true;status();controls();fallback();});
     on(video,'pause',()=>{if(live){controls();paint(video.currentTime);}});
-    on(video,'loadeddata',()=>{if(video.paused)status('Pulsa ▶ para comenzar.',true);paint(video.currentTime);});
+    on(video,'loadeddata',()=>{if(video.paused&&audioPrompt.hidden)status('Pulsa ▶ para comenzar.',true);paint(video.currentTime);});
     on(video,'seeked',()=>{paint(video.currentTime);if(video.paused)status();fallback();});
     on(video,'waiting',()=>{if(!video.paused)status('Cargando…');});
     on(video,'ended',()=>{if(live)finish(true);});
@@ -242,10 +268,10 @@
       errors.add(quality);
       const smaller=['720','480'].find(q=>+q<+quality&&!errors.has(q));
       if(smaller){load(smaller,waitTarget??video.currentTime,playing);return;}
-      status('No se pudo cargar. Pulsa ▶ para reintentar o salta al mapa.');reveal();
+      audioPrompt.hidden=true;status('No se pudo cargar. Pulsa ▶ para reintentar o salta al mapa.');reveal();
     });
     on(position,'input',()=>seek(+position.value));
-    on(vol,'input',()=>{volume=+vol.value;muted=volume===0;adjustVolume(true);reveal();});
+    on(vol,'input',()=>{volume=+vol.value;muted=volume===0;soundBlocked=false;audioPrompt.hidden=true;adjustVolume(true);reveal();});
     on(vol,'change',()=>save({volume}));
     on(qual,'change',()=>{
       errors.clear();selected=qual.value;save({quality:selected});

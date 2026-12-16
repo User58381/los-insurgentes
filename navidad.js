@@ -22,6 +22,7 @@
     v=v||{};
     const stars=Number.isInteger(v.stars)&&v.stars>=0&&v.stars<=ALL?v.stars:0;
     return {stars,offered:v.offered===true,watched:v.watched===true,
+      filmStarted:v.filmStarted===true||v.watched===true,
       gold:stars===ALL&&v.gold===true,cc:v.cc!==false,
       volume:Number.isFinite(v.volume)?Math.min(1,Math.max(0,v.volume)):1,
       quality:['480','720','1080'].includes(v.quality)?v.quality:'auto'};
@@ -40,12 +41,26 @@
       const old=read(),next=normalize({...(ok?old:data),...patch});
       next.stars|=old.stars|data.stars;
       if(next.stars===ALL&&data.stars!==ALL&&old.stars!==ALL)next.gold=true;
-      for(const k of ['offered','watched'])next[k]=!!(next[k]||old[k]||data[k]);
+      for(const k of ['offered','filmStarted','watched'])next[k]=!!(next[k]||old[k]||data[k]);
       Object.assign(data,next);
       try{storage.setItem(key,JSON.stringify(data));ok=true;}catch{ok=false;}
       return ok;
     }
-    return {key,data,set,persistent:()=>ok};
+    function claimPremiere(){
+      if(data.filmStarted||read().filmStarted)return false;
+      // A skip counts as a choice. Only the natural end sets watched.
+      set({offered:true,filmStarted:true});
+      return true;
+    }
+    return {key,data,set,claimPremiere,persistent:()=>ok};
+  }
+  function arrival(profile,record,restored=false,now=new Date()){
+    if(!['3A','6B'].includes(profile?.group)||!record||!inSeason(now))return '';
+    if(profile.role && !['student','teacher'].includes(profile.role))return '';
+    // A technical session restore is not another sign-in.
+    if(restored&&record.filmStarted)return '';
+    // Temporary teacher previews don't write a permanent record on the cabinet.
+    return record.filmStarted||profile.temporary?'menu':'movie';
   }
   function create(){
     let hooks,record,grade=3,preview=false,eligible=false,pending=false,isCabinet=false;
@@ -75,15 +90,14 @@
         try{
           const other=normalize(JSON.parse(ev.newValue));
           record.data.stars|=other.stars;record.data.gold=other.gold&&record.data.stars===ALL;
-          for(const k of ['watched','offered'])record.data[k]||=other[k];
-          if(other.offered)pending=false;
+          for(const k of ['watched','filmStarted','offered'])record.data[k]||=other[k];
           sync();
           if(page==='map')map();
         }catch{}
       });
       document.addEventListener('visibilitychange',()=>{if(document.hidden)player?.pause();});
     }
-    function join(profileKey,profile,storage){
+    function join(profileKey,profile,storage,restored=false){
       leave();
       preview=profile?.role==='teacher';
       eligible=['3A','6B'].includes(profile?.group)&&(!profile.role||profile.role==='student'||preview);
@@ -91,7 +105,7 @@
       grade=profile.group==='6B'?6:3;
       record=openRecord(storage,profileKey);
       if(!record){eligible=false;return;}
-      pending=!preview&&inSeason()&&!record.data.offered&&!record.data.watched;
+      pending=arrival(profile,record.data,restored);
       sync();
     }
     function sync(){
@@ -123,6 +137,7 @@
         if(!b||b.disabled||!body.contains(b))return;
         const a=b.dataset.nv;
         if(a==='play')watch();
+        else if(a==='skip'&&!player)map(true);
         else if(a==='free'||a==='exit')close();
         else if(a==='map')map();
         else if(a==='home')intro();
@@ -156,14 +171,17 @@
       hooks.changed();
       if(focus)hooks.focus();
     }
-    function open(){
+    function open(automatic=false){
       if(!eligible||!record)return;
       pending=false;
       ensure();
       if(!dialog.open)dialog.showModal();
       hooks.changed();
-      intro();
-      set({offered:true});
+      if(automatic&&record.claimPremiere())watch(true);
+      else{
+        intro();
+        if(!record.data.offered)set({offered:true});
+      }
     }
     function intro(){
       if(!eligible)return;
@@ -188,8 +206,8 @@
               <button data-nv="free" class="nv-plain">🎮 SEGUIR JUGANDO LIBREMENTE</button>
             </div>
           </div>
-        </section>`,'[data-nv="play"]');
-      // JS only. No video element or film request exists until the play gesture.
+        </section>`,record.data.filmStarted?'[data-nv="map"]':'[data-nv="play"]');
+      // On later visits the invitation needs only artwork and controls.
       const openToken=token;
       script('navidad-actor.js','EstrellaActor').then(()=>{
         if(openToken!==token)return;
@@ -205,15 +223,15 @@
       const p=preview?{kind:'student',style:grade===6?'girl':'boy',groupCode:grade===6?'6B':'3A'}:s.actor;
       return window.EstrellaActor.fromGame(s.game,s.characters,s.images,p,s.day);
     }
-    function watch(){
+    function watch(automatic=false){
       if(!eligible||!record)return;
-      set({offered:true});
+      if(!record.data.filmStarted)set({offered:true,filmStarted:true});
       const begin=()=>{
         if(!eligible||!isOpen())return;
         panel('movie','<section class="nv-cinema"></section>');
         const ref=token;
         player=window.CineNavidad.mount(body.firstElementChild,{
-          grade,pose:playerRig(),asset,prefs:record.data,save:set,sound:hooks.sound(),cabinet:isCabinet,
+          grade,pose:playerRig(),asset,prefs:record.data,save:set,sound:hooks.sound(),cabinet:isCabinet,automatic,
           finish:watched=>{
             if(ref!==token||!eligible)return;
             if(watched)set({watched:true});
@@ -222,14 +240,15 @@
         });
       };
       if(window.CineNavidad&&window.EstrellaActor){begin();return;}
-      wait([script('navidad-actor.js','EstrellaActor'),script('navidad-cine.js','CineNavidad')],begin);
+      wait([script('navidad-actor.js','EstrellaActor'),script('navidad-cine.js','CineNavidad')],begin,true);
     }
-    function wait(promises,done){
-      panel('loading','<section class="nv-notice"><h2>Preparando las estrellas…</h2><button data-nv="home">Volver</button><button data-nv="free">Seguir jugando</button></section>');
+    function wait(promises,done,film=false){
+      const first=film?'<button data-nv="skip">Saltar historia ▸▸</button>':'<button data-nv="home">Volver</button>';
+      panel('loading','<section class="nv-notice"><h2>Preparando las estrellas…</h2>'+first+'<button data-nv="free">Seguir jugando</button></section>');
       const ref=token;
       Promise.all(promises).then(()=>{if(ref===token)done();}).catch(()=>{
         if(ref!==token)return;
-        panel('error','<section class="nv-notice"><h2>No se pudo cargar el evento</h2><p>Tu avance sigue guardado. Revisa tu conexión.</p><button data-nv="retry">Volver a intentar</button><button data-nv="free">Seguir jugando</button></section>');
+        panel('error','<section class="nv-notice"><h2>No se pudo cargar el evento</h2><p>Tu avance sigue guardado. Revisa tu conexión.</p><button data-nv="retry">Volver a intentar</button>'+(film?first:'')+'<button data-nv="free">Seguir jugando</button></section>');
       });
     }
     function header(title,home='home',label='Menú'){
@@ -360,7 +379,7 @@
       c.restore();return true;
     }
     return {init,join,leave,isOpen,key,pad,close,drawGold,
-      wantsIntro:()=>pending,offer:()=>{if(pending)open();},wearing:()=>canWear};
+      wantsIntro:()=>!!pending,offer:()=>{if(pending)open(pending==='movie');},wearing:()=>canWear};
   }
-  return {create,normalize,openRecord,inSeason,count};
+  return {create,normalize,openRecord,inSeason,arrival,count};
 });

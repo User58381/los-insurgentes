@@ -173,6 +173,19 @@
 #navidad .nv-cinema select{margin-left:auto;color:#fff;background-color:#12132a}
 #navidad .nv-cinema button[aria-pressed=true]{background:#ffdc79;color:#14162f}
 #navidad .nv-cinema [data-nv=full],#navidad .nv-cinema [data-nv=replay]{font-size:23px}
+/* A first visit always has a visible way to continue straight to the map. */
+#navidad .nv-premiere:not(.nv-visible) .nv-topbar{opacity:1;background:none}
+#navidad .nv-premiere:not(.nv-visible) [data-nv=home]{opacity:0}
+#navidad .nv-premiere:not(.nv-visible) [data-nv=skip]{pointer-events:auto;opacity:.8}
+#navidad .nv-cinema button[data-nv=start-audio]{
+  position:absolute;z-index:4;left:50%;transform:translateX(-50%);
+  top:max(11px,env(safe-area-inset-top));max-width:min(94%,310px);min-height:38px;
+  padding:7px 14px;color:#201435;background:linear-gradient(#fff2b0,#ffc14e);
+  font-size:clamp(13px,1.7cqw,17px);border:2px solid #fff5ce;box-shadow:0 3px 0 #7e3515,0 4px 14px #03032091;
+}
+@container (max-width:620px){
+  #navidad .nv-cinema button[data-nv=start-audio]{top:calc(48px + env(safe-area-inset-top));min-height:34px}
+}
 #navidad .nv-buffer{position:absolute;z-index:2;pointer-events:none;padding:9px 16px;border-radius:8px;background:#0b0a20ee;color:#fff5cc;text-align:center;max-width:82%;font-size:16px}
 
 @media(max-width:970px){

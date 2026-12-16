@@ -1,9 +1,18 @@
 'use strict';
-// Las pruebas del patio seleccionan la opción de juego libre cuando hay
-// invitación de temporada. La invitación nunca debe pedir una película.
+// Primer ingreso: salir del estreno. Regresos: elegir juego libre en el menú.
+// Fuera de temporada sigue disponible la bienvenida normal del director.
 const assert=require('node:assert/strict');
 module.exports=async function juegoLibre(frame){
-  await frame.waitForFunction(()=>window.SchoolNavidad&&!window.SchoolNavidad.wantsIntro());
+  await frame.waitForFunction(()=>window.SchoolSala?.authenticated()&&window.SchoolNavidad&&
+    !window.SchoolNavidad.wantsIntro()&&document.querySelector('#start-screen').hidden&&
+    !document.querySelector('#navidad[open][data-page=loading]'));
+  const welcome=frame.locator('#welcome-dialog[open]');
+  if(await welcome.isVisible())await frame.locator('#welcome-continue').click();
+  const movie=frame.locator('#navidad[open][data-page=movie]');
+  if(await movie.isVisible()){
+    assert.equal(await movie.locator('video').count(),1);
+    await movie.locator('[data-nv=home]').click();
+  }
   const invite=frame.locator('#navidad[open][data-page=intro]');
   if(await invite.isVisible()){
     assert.equal(await invite.locator('video').count(),0);

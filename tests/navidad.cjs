@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { inSeason, normalize, openRecord, count } = require('../navidad');
+const { inSeason, normalize, openRecord, count, arrival } = require('../navidad');
 const { timing } = require('../navidad-actor');
 const { places, track, questions } = require('../navidad-retos');
 const repo = file => path.resolve(__dirname, '..', file);
@@ -18,6 +18,49 @@ test('La invitación respeta los dos límites del horario local de Matamoros', (
     ['2026-12-15T05:59:59Z',false], ['2026-12-15T06:00:00Z',true],
     ['2027-01-11T05:59:59Z',true], ['2027-01-11T06:00:00Z',false]
   ]) assert.equal(inSeason(new Date(utc)),expected);
+});
+
+test('El primer ingreso reproduce una vez y los siguientes abren el menú incluso al saltar', () => {
+  const s=mem(),key='5'.repeat(64),day=new Date('2026-12-23T20:00:00Z');
+  const profile={group:'3A'};
+  const first=openRecord(s,key),second=openRecord(s,key);
+  assert.equal(arrival(profile,first.data,false,day),'movie');
+  assert.ok(first.claimPremiere());
+  assert.equal(first.data.watched,false);
+  assert.equal(second.claimPremiere(),false);
+  first.set({stars:5});
+  const back=openRecord(s,key);
+  assert.equal(arrival(profile,back.data,false,day),'menu');
+  assert.equal(arrival(profile,back.data,true,day),'');
+  assert.equal(back.data.stars,5);
+  assert.equal(back.claimPremiere(),false);
+  back.set({watched:true});
+  assert.equal(arrival(profile,openRecord(s,key).data,false,day),'menu');
+  assert.equal(arrival({group:'6B'},openRecord(s,'6'.repeat(64)).data,false,day),'movie');
+});
+
+test('Una invitación antigua no impide el estreno y nunca se repite una historia ya vista', () => {
+  const day=new Date('2026-12-26T16:00:00Z'),profile={group:'6B',role:'student'};
+  const s=mem(),key='b'.repeat(64),storageKey=openRecord(s,key).key;
+  s.setItem(storageKey,JSON.stringify({offered:true,stars:7,quality:'480'}));
+  const a=openRecord(s,key);
+  assert.equal(arrival(profile,a.data,false,day),'movie');
+  assert.ok(a.claimPremiere());
+  assert.equal(a.data.stars,7);
+  assert.equal(a.data.quality,'480');
+  s.setItem(storageKey,JSON.stringify({offered:true,watched:true,stars:4095,gold:true}));
+  const b=openRecord(s,key);
+  assert.equal(arrival(profile,b.data,false,day),'menu');
+  assert.equal(b.claimPremiere(),false);
+  assert.ok(b.data.gold);
+});
+
+test('El estreno respeta grupos, invitados, fin de temporada y vista docente temporal', () => {
+  const now=new Date('2026-12-25T12:00:00Z');
+  for(const profile of [null,{group:'G',role:'guest'},{group:'3A',role:'guest'},{group:'P',role:'staff'},{group:'4B'}])
+    assert.equal(arrival(profile,normalize(),false,now),'');
+  assert.equal(arrival({group:'6B',role:'teacher',temporary:true},normalize(),false,now),'menu');
+  assert.equal(arrival({group:'3A'},normalize(),false,new Date('2027-01-11T12:00:00Z')),'');
 });
 
 test('Los registros solo aceptan claves de perfil y no pisan el progreso escolar', () => {

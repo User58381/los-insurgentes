@@ -150,6 +150,7 @@ async function check(browser, sizes, touch) {
     await press('#start-button');
     await page.waitForFunction(()=>SchoolSala.authenticated());
     assert.deepEqual(logins,['ID00000001','ID00000001']);
+    await require('./juego-libre.cjs')(page.mainFrame());
     await press('#sala-hud-button');
     await press('[data-sala=leave]');
     await press('#forget-id');

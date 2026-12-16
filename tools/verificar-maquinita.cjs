@@ -299,6 +299,7 @@ async function run(browser) {
    await page.goto(base,{waitUntil:'domcontentloaded'});await homeReady(page,true);
    await $('#start-button').click();await page.waitForFunction(()=>SchoolSala.authenticated());
    assert.equal(joins.at(-1).name,home.displayName);
+   await freePlay(page);
    await checkSelfLabel(page,home);
    await homeLeave(page,true);
    await check('home shortcut still logs in original saved player');

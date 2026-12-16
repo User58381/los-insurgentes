@@ -22,6 +22,7 @@
   let progressStore=window.SchoolSala?null:Save.createStore(G,C,progressStorage);
   const recovered=progressStore?.load();if(recovered)Save.restore(G,C,state,recovered);
   let studentProfile=null,characterConfirmed=!!recovered,lastAutosave=0,saveNotice=false;
+  let holidayArrival=null;
   let camera={x:1034,y:1080}, mapOpen=false, toastTimer=0, animationHandle=0;
   const held=new Set(), touch=new Map(), images={};
   const heldSince=new Map(),quickSteps=new Map();
@@ -215,7 +216,7 @@
     $('adventure-save-status').textContent=progressStore?.status()||'';
     $('adventure-save-status').classList.remove('save-error');
   }
-  function loadStudentProfile(profileKey,student){
+  function loadStudentProfile(profileKey,student,restored=false){
     if(!profileKey)throw new Error('Falta el perfil de alumno.');
     // One guest pass can be shared. Never restore or write another person's adventure.
     // In a shared cabinet the teacher's local copy only lives for this turn.
@@ -228,10 +229,12 @@
     progressStore=nextStore;
     studentProfile=student;
     resetProfileState(progressStore?.load());
-    if(student?.role!=='guest'&&['3A','6B'].includes(student?.group))joinNavidad(profileKey,student,storage);
+    holidayArrival=student?.role!=='guest'&&['3A','6B'].includes(student?.group)
+      ?joinNavidad(profileKey,student,storage,restored):null;
     if(studentProfile)saveProgress();
   }
   function closeStudentProfile(){
+    holidayArrival=null;
     if(progressStore)saveProgress();
     progressStore=null;
     studentProfile=null;
@@ -460,9 +463,24 @@
       : studentProfile?.role==='staff'
         ? '¡Bienvenido, Alex! Cada vez que ganes puntos, la ruleta elegirá a qué grupo se los das, 3.º A o 6.º B. Tu aventura se guarda para la próxima vez que juegues.'
         : G.WELCOME_TEXT;
-    welcomeDialog.showModal();keyboard.focus($('welcome-continue'),false);
-    syncMusic();
-    void activateSound('start');
+    const profile=studentProfile;
+    function greet(){
+      if(studentProfile!==profile||state.phase!=='welcome'||welcomeDialog.open)return;
+      // The seasonal premiere takes the place of the director's initial click.
+      if(window.SchoolNavidad?.wantsIntro()){finishWelcome();return;}
+      welcomeDialog.showModal();keyboard.focus($('welcome-continue'),false);
+      syncMusic();
+      void activateSound('start');
+    }
+    if(holidayArrival){
+      if(window.SchoolSala?.enterCabinet)finishWelcome();
+      else{
+        // The normal welcome remains available if the optional script is slow.
+        const fallback=setTimeout(greet,1200);
+        holidayArrival.then(()=>{clearTimeout(fallback);greet();},greet);
+      }
+      void activateSound();
+    }else greet();
     syncUI();return G.snapshot(state);
   }
   function finishWelcome() {
@@ -1333,8 +1351,9 @@
     }
     if(sharedWorld&&loaded)window.SchoolWorld?.apply(state,G.canStand);
     if(!document.hidden&&windowActive&&loaded){
-      if(window.SchoolNavidad?.wantsIntro()&&sharedWorld&&state.phase==='play'&&!state.quiz&&!mapOpen&&!schoolEditorOpen&&!settingsOpen()&&!document.querySelector('dialog[open]')){
-        window.SchoolNavidad.offer();
+      if(window.SchoolNavidad?.wantsIntro()&&sharedWorld&&!state.quiz&&!mapOpen&&!schoolEditorOpen&&!settingsOpen()){
+        if(state.phase==='welcome'&&welcomeDialog.open&&!document.querySelector('dialog[open]:not(#welcome-dialog)'))finishWelcome();
+        if(state.phase==='play'&&!document.querySelector('dialog[open]'))window.SchoolNavidad.offer();
       }
       const controller=controllerInput(timestamp);
       if(settingsOpen()){}
@@ -1671,7 +1690,7 @@
   window.addEventListener('online',refreshMapScores);
   // The event never holds up startup, authentication or a return to play.
   let navidadLoading=null;
-  function joinNavidad(profileKey,student,storage){
+  function joinNavidad(profileKey,student,storage,restored=false){
     if(!navidadLoading){
       navidadLoading=window.SchoolAssets.load('navidad.js').then(()=>{
         window.SchoolNavidad.init({
@@ -1682,11 +1701,11 @@
         return window.SchoolNavidad;
       }).catch(()=>{navidadLoading=null;return null;});
     }
-    navidadLoading.then(event=>{
+    return navidadLoading.then(event=>{
       if(studentProfile!==student)return;
       const entry=$('map-navidad');
       entry.onclick=null;
-      if(event)event.join(profileKey,student,storage);
+      if(event)event.join(profileKey,student,storage,restored);
       else{
         entry.hidden=false;entry.textContent='★ Volver a cargar la misión navideña';
         entry.onclick=()=>{if(studentProfile===student)joinNavidad(profileKey,student,storage);};
@@ -1704,7 +1723,7 @@
     isPlaying:()=>state.phase==='play'&&!mapOpen&&!schoolEditorOpen&&!state.quiz&&!window.SchoolPartidas?.isOpen()&&!window.SchoolNavidad?.isOpen(),
     onResumeFailed(){ $('load-status').textContent='Ingresa con tu ID para continuar tu partida.'; },
     onJoined(profileKey, restored, student){
-      loadStudentProfile(profileKey,student);
+      loadStudentProfile(profileKey,student,restored);
       if(loaded)startGame();
       showToast(restored ? '¡Juego actualizado! Continúa tu aventura.' : 'Entraste a la sala como '+window.SchoolSala.identity()+'.');
     },

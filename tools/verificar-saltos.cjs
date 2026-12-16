@@ -49,7 +49,6 @@ async function enter(page,cabinet,scores){
   await page.locator('#start-button').tap();
   await page.locator('[data-sala=id]').fill('ID00000001');
   await page.locator('[data-sala=join]').tap();
-  await page.locator('#welcome-continue').tap();
   return require('./juego-libre.cjs')(page.mainFrame());
 }
 

@@ -71,7 +71,6 @@ async function measure(browser) {
   await page.locator('#start-button').tap();
   await page.locator('[data-sala=id]').fill('ID00000001');
   await page.locator('[data-sala=join]').tap();
-  await page.locator('#welcome-continue').tap();
   await require('./juego-libre.cjs')(page.mainFrame());
   await wait(1600);
   await page.keyboard.press('Enter');
