@@ -651,7 +651,7 @@
     if(mapOpen)return null;
     if(state.quiz){if(state.quiz.correct)nextQuestion();return null;}
     const target=nearbyAction()?.id;
-    if(target==='basket'||target==='colores'){window.SchoolRecreo?.open(target);return target;}
+    if(target==='basket'||target==='diez'){window.SchoolRecreo?.open(target);return target;}
     if(target==='scoreboard'&&window.SchoolRecreo?.canRank()){window.SchoolRecreo.open('tabla');return target;}
     if(target==='estrella'){window.SchoolNavidad.visitStar();return target;}
     if(target==='navidad'){window.SchoolNavidad.visitTree();return target;}

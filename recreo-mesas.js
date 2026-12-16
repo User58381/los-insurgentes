@@ -1,9 +1,9 @@
 // Mesas rápidas del recreo. La sala valida las jugadas y solo devuelve la mano del usuario.
 (()=>{
   'use strict';
-  const D=window.DosFaroles,R=window.Ajedrez.reglas;
-  const names={ajedrez:'Ajedrez',colores:'Dos faroles'};
-  const colors=['Rojo','Azul','Verde','Violeta'],marks=['Sol','Luna','Estrella','Flor','Gota'];
+  const D=window.CartasInsurgentes,R=window.Ajedrez.reglas;
+  const names={ajedrez:'Ajedrez',diez:'Insurgentes · ¡Me queda una!'};
+  const colors=['Rojo','Azul','Verde','Violeta','Naranja'];
   const stamps=[
     '<circle cx="16" cy="16" r="7"/><path d="M16 1v5m0 20v5M1 16h5m20 0h5M5 5l4 4m14 14 4 4M5 27l4-4M23 9l4-4" stroke="currentColor" stroke-width="3"/>',
     '<path d="M22 2A14 14 0 1 0 30 22Q9 24 22 2Z"/>',
@@ -12,20 +12,33 @@
     '<path d="M16 1Q5 14 5 19a11 11 0 0 0 22 0Q27 14 16 1ZM10 18q1 7 7 8-9 2-7-8" fill-rule="evenodd"/>'
   ];
   const safe=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+  const label=n=>D.number(n)+' · '+colors[D.color(n)]+(D.number(n)===8?' · Elige color':D.number(n)===2?' · Roba dos':'');
+  const stamp=c=>'<svg aria-hidden="true" viewBox="0 0 32 32" fill="currentColor">'+stamps[c]+'</svg>';
+  const paint=c=>'<span class="mc-chip ink-'+c+'">'+stamp(c)+colors[c]+'</span>';
   function card(n){
-    return '<span class="rec-ink ink-'+D.color(n)+'"><svg aria-hidden="true" viewBox="0 0 32 32" fill="currentColor">'+stamps[D.shape(n)]+'</svg><small>'+colors[D.color(n)]+'</small></span>';
+    const c=D.color(n),num=D.number(n);
+    return '<span aria-hidden="true" class="mc-face ink-'+c+'">'+stamp(c)+'<b>'+num+'</b>'+
+      '<small>'+colors[c]+'</small>'+(num===8?'<i>✦</i>':num===2?'<i>+2</i>':'')+'</span>';
   }
-  const label=n=>marks[D.shape(n)]+' · '+colors[D.color(n)];
+  function rules(){
+    return '<div class="mc-rules">'+
+      '<p><b>2</b> Tu rival roba dos.</p><p><b>8</b> Elige un color.</p><p><b>3 + 7</b> Si suman 10, repites.</p></div>';
+  }
+  function welcome(){
+    return '<div class="mc-welcome"><div class="mc-sample">'+card(2)+card(16)+card(37)+'</div>'+
+      '<p><strong>¡Vacía tu mano primero!</strong> Tira por color o número. También vale sumar 10 con la carta del centro. Si no puedes jugar, roba una y pasa.</p></div>'+rules();
+  }
   const result=m=>m.reason==='salida'?'Tu rival salió de la mesa.':m.reason==='tiempo'?'Se terminó el tiempo.':
-    (m.reason==='mate'?'Jaque mate · ':'')+(m.winner<0?'Empate':m.seat===m.winner?'¡Ganaste!':'Ganó tu rival');
+    (m.reason==='mate'?'Jaque mate · ':m.reason==='limite'?'Recuento · ':'')+(m.winner<0?'Empate':m.seat===m.winner?'¡Ganaste!':'Ganó tu rival');
   function create({body,hooks,style,focus,close,icon}){
     const S=window.SchoolSala;
     let mode='',current=null,pending=null,local=null,robot=0,selection=-1,choices=null;
     let list=[],status='',key='',abandon=false,lastPoll=0,openCount=0;
     const submitted=new WeakSet();
+    const online=()=>S.recess()&&(mode!=='diez'||S.cardTable?.());
     const opponent=m=>local?'Computadora':safe(S.tableName(m.seats[1-m.seat]));
-    const table=()=>local?{phase:local.winner===null?'play':'end',kind:'colores',cards:D.publicState(local,0),
-      seat:0,winner:local.winner}:current;
+    const table=()=>local?{phase:local.winner===null?'play':'end',kind:'diez',cards:D.publicState(local,0),
+      seat:0,winner:local.winner,reason:local.winner!==null&&local.hands.every(h=>h.length)?'limite':''}:current;
     function reset(){
       clearTimeout(robot);mode='';current=pending=local=choices=null;abandon=false;
       robot=lastPoll=openCount=0;selection=-1;list=[];key=status='';
@@ -84,53 +97,85 @@
     }
     function lobby(){
       const chess=mode==='ajedrez',tables=list.filter(row=>row[1]===mode),busy=!!pending||abandon;
-      return '<div class="rec-invite">'+icon(mode)+'<p>'+(chess?
-        'Abre una mesa para jugar con un compañero. Quien la abre juega con las piezas verdes y mueve primero.':
-        'Elige una carta y ponla en un farol del mismo color o símbolo. Si sirve para los dos, ganas dos luces. ¡Junta siete!')+'</p></div>'+
-        '<div class="rec-modes"><button data-act="create" class="rec-main" '+(busy||!S.recess()?'disabled':'')+'>'+(busy?(abandon?'Cerrando mesa…':'Conectando…'):'Abrir mesa en línea')+'</button>'+
+      const intro=chess?'<div class="rec-invite">'+icon(mode)+
+        '<p>Abre una mesa para jugar con un compañero. Quien la abre juega con las piezas verdes y mueve primero.</p></div>':welcome();
+      return intro+
+        '<div class="rec-modes"><button data-act="create" class="rec-main" '+(busy||!online()?'disabled':'')+'>'+(busy?(abandon?'Cerrando mesa…':'Conectando…'):'Abrir mesa en línea')+'</button>'+
         '<button data-act="solo" '+(busy?'disabled':'')+'>Jugar a solas</button></div>'+
         '<section class="rec-list"><h3>Mesas abiertas</h3>'+
         (tables.length?tables.map(([id,,pid])=>'<button data-act="join" '+(busy?'disabled ':'')+'data-id="'+safe(id)+'">Jugar con '+safe(S.tableName(pid))+' <span aria-hidden="true">→</span></button>').join(''):
-          '<p>'+(S.recess()?'Abre la primera y dile a un compañero que entre aquí.':'Conecta con la sala para jugar de dos.')+'</p>')+'</section>';
+          '<p>'+(online()?'Abre la primera y dile a un compañero que entre aquí.':'Conecta con la sala para jugar de dos.')+'</p>')+'</section>';
     }
     function waiting(){
       return '<div class="rec-invite">'+icon(mode)+'<p><b>Tu mesa está abierta.</b><br>En el otro celular, entren a Mapa → Recreo → '+names[mode]+' y elijan tu nombre.</p></div>'+
         '<p role="status">Esperando a un compañero…</p><button data-act="leave">Cerrar la mesa</button>';
     }
-    function options(m){
-      const s=m.cards;
-      return D.moves({...s,hands:[s.hand,s.hand]},m.seat);
-    }
-    function lightScore(name,n){
-      return '<div><strong>'+name+' · '+n+'</strong><span aria-hidden="true">'+
-        Array.from({length:7},(_,i)=>'<i class="'+(i<n?'lit':'')+'"></i>').join('')+'</span></div>';
+    function lastPlay(m){
+      const s=m.cards,last=s.last;
+      if(!last)return 'El 2 hace robar dos. El 8 cambia el color.';
+      const who=last.seat===m.seat?'Tú':opponent(m);
+      if(last.card<0)return last.seat===m.seat?(last.count?'Robaste una carta y pasaste.':'Pasaste el turno.'):
+        who+(last.count?' robó una carta y pasó.':' pasó el turno.');
+      const num=D.number(last.card),events=[];
+      if(last.extra&&m.phase!=='end')events.push(last.previous+' + '+num+' = 10 · Turno extra');
+      if(num===8&&m.phase!=='end')events.push('Cambio a '+colors[s.active].toLowerCase());
+      if(last.count)events.push((last.seat===m.seat?'Tu rival roba ':'Robas ')+last.count);
+      if(events.length)return who+' · '+events.join(' · ');
+      return (last.seat===m.seat?'Jugaste':who+' jugó')+' el '+num+' '+colors[D.color(last.card)].toLowerCase()+'.';
     }
     function cards(m){
-      const s=m.cards,mine=m.seat,allowed=options(m),end=m.phase==='end',play=!pending&&!end&&s.side===mine;
-      const note=end?result(m):!play?(pending?'Enviando…':'Turno de '+opponent(m)):!allowed.length?
-        'Sin coincidencias. Elige una carta para cambiarla y pasar.':selection<0?'Tu turno · Elige una carta.':'Ahora elige un farol iluminado.';
-      return '<div class="rec-cardgame"><div class="rec-lightbar">'+lightScore('Tú',s.points[mine])+lightScore(opponent(m),s.points[1-mine])+
-        '</div><p role="status" class="rec-turn">'+note+'</p><div class="rec-lamps">'+s.lanterns.map((n,i)=>{
-          const move=play&&allowed.find(a=>a.card===selection&&a.pile===i);
-          return '<button type="button" data-act="pile" data-n="'+i+'" aria-label="Farol '+(i+1)+' · '+label(n)+'" '+(move?'':'disabled')+'>'+
-            card(n)+'<b>'+(move?'+'+move.gain+(move.gain===1?' luz':' luces'):'Farol '+(i+1))+'</b></button>';
-        }).join('')+'</div><div class="rec-hand">'+s.hand.map(n=>{
-          const active=play&&(!allowed.length||allowed.some(a=>a.card===n));
-          return '<button data-act="card" data-n="'+n+'" aria-label="'+label(n)+'" aria-pressed="'+(selection===n)+'" '+(active?'':'disabled')+'>'+card(n)+'</button>';
-        }).join('')+'</div><div class="rec-note">'+(s.last?(s.last.seat===mine?'Tú':opponent(m))+
-          (s.last.gain?' · +'+s.last.gain+(s.last.gain===1?' luz':' luces')+' en el farol '+(s.last.pile+1):' · Cambio de carta'):'Mismo color o símbolo · Gana con 7 luces')+'</div></div>';
+      const s=m.cards,mine=m.seat,allowed=D.moves(s,mine),end=m.phase==='end';
+      const play=!pending&&!end&&s.side===mine,choosing=play&&selection>=0;
+      const draw=play&&!allowed.length,other=opponent(m),value=D.number(s.top),complement=10-value;
+      const large=s.hand.length>6;
+      const note=end?result(m):pending?'Enviando…':!play?'Turno de '+other:choosing?'Elige el siguiente color':
+        draw?(s.stock?'Roba una carta y pasa':'Pasa el turno'):'Tu turno · Toca una carta';
+      const tip=end?'Fin de la ronda':pending?'Enviando…':!play?'Espera tu turno':
+        draw?(s.stock?'Toca el mazo':'Toca Pasar'):
+        allowed.some(move=>move.extra)?'<strong>'+value+' + '+complement+' = 10</strong>Con el '+complement+' repites':
+        'Mismo color o número, o un 8';
+      const chooser=choosing?'<section class="mc-picker" role="group" aria-label="Elige el siguiente color">'+
+        colors.map((name,i)=>'<button type="button" data-act="choose" data-n="'+i+'" class="ink-'+i+'">'+stamp(i)+name+'</button>').join('')+
+        '<button type="button" data-act="cancelColor">Volver</button></section>':'';
+      const backs=Array.from({length:Math.min(s.otherCount,7)},()=>'<i></i>').join('');
+      const count=s.otherCount===1?'¡Me queda una!':s.otherCount+' cartas';
+      const cloth='<div class="mc-table">'+
+        '<button data-act="draw" type="button" class="mc-stock" aria-label="'+(s.stock?'Robar una y pasar':'Pasar el turno')+'" '+(draw?'':'disabled')+'>'+
+          '<span aria-hidden="true">✦</span><b>'+(s.stock?'Robar 1':'Pasar')+'</b></button>'+
+        '<div class="mc-discard" aria-label="Descarte '+label(s.top)+'">'+card(s.top)+'</div>'+
+        '<div class="mc-goal"><small>Color en juego</small>'+paint(s.active)+'<span>'+tip+'</span></div></div>';
+      const hand=s.hand.map(n=>{
+        const move=play&&!choosing&&allowed.find(opt=>opt.card===n);
+        return '<button type="button" data-act="card" data-n="'+n+'" aria-label="'+label(n)+(move?.extra?' · Suma diez, repites':'')+'" '+
+          (move?'':'disabled')+'>'+card(n)+(move?.extra?'<span aria-hidden="true" class="mc-ten">10</span>':'')+'</button>';
+      }).join('');
+      return '<article class="mc-game'+(end?' mc-ended':'')+(large?' mc-large':'')+'">'+
+        '<div class="mc-rival"><strong>'+other+'</strong><span class="mc-backs" aria-hidden="true">'+backs+'</span><b '+(s.otherCount===1?'class="mc-one"':'')+'>'+count+'</b></div>'+
+        '<div class="mc-area">'+(choosing?chooser:cloth)+'</div>'+
+        '<p class="mc-report">'+lastPlay(m)+'</p>'+
+        '<div class="mc-own"><strong class="mc-status" role="status">'+note+'</strong><b '+(s.hand.length===1?'class="mc-one"':'')+'>'+
+          (s.hand.length===1?'¡Me queda una!':'Tú · '+s.hand.length)+'</b></div>'+
+        '<div class="mc-hand" style="--slots:'+Math.max(1,Math.min(s.hand.length,6))+'">'+hand+'</div></article>';
     }
-    function playCard(card,pile){
+    function advanceRobot(){
+      clearTimeout(robot);
+      if(!local||local.side!==1||local.winner!==null)return;
+      robot=setTimeout(()=>{
+        if(!local||local.side!==1||local.winner!==null)return;
+        if(!D.play(local,1,D.robot(local)))return;
+        hooks.fx(local.winner===1?'try':local.last.extra?'star':'correct');render();
+        // Un complemento de diez puede encadenar más de un turno de la computadora.
+        advanceRobot();
+      },1090);
+    }
+    function playCard(card,choice){
       const m=table();
       if(!m?.cards||m.phase!=='play'||m.cards.side!==m.seat||pending)return;
-      const cmd={turn:m.cards.turn,card,pile};
+      const cmd={turn:m.cards.turn,card,...(choice!==undefined?{choice}:{})};
       if(local){
         if(!D.play(local,0,cmd))return;
-        hooks.fx(local.winner===0?'victory':'correct');
-        if(local.winner===null)robot=setTimeout(()=>{
-          if(!local||local.side!==1)return;
-          D.play(local,1,D.robot(local));hooks.fx(local.winner===1?'try':'correct');render();
-        },950);
+        hooks.fx(local.winner===0?'victory':local.last.extra?'star':'correct');
+        advanceRobot();
       }else send('move',{id:m.id,...cmd});
       selection=-1;render();
     }
@@ -174,7 +219,7 @@
     function render(squareFocus){
       if(!mode)return;
       const m=abandon?null:table();
-      const fingerprint=JSON.stringify([mode,m,m?null:list,selection,choices,!!pending,status,abandon,S.recess()]);
+      const fingerprint=JSON.stringify([mode,m,m?null:list,selection,choices,!!pending,status,abandon,online()]);
       if(key===fingerprint)return;
       key=fingerprint;
       const wait=m?.phase==='wait',chessboard=!!m?.board;
@@ -191,9 +236,10 @@
       else if(chessboard){
         const n=squareFocus??(old?.act==='square'?+old.n:m.seat?12:52);
         target=body.querySelector('[data-act=square][data-n="'+n+'"]:enabled');
-      }else if(m?.cards&&selection>=0)target=body.querySelector('[data-act=pile]:enabled');
+      }else if(m?.cards&&selection>=0)target=body.querySelector('[data-act=choose]:enabled');
       else if(old&&(!m||wait))target=Array.from(body.querySelectorAll('button:enabled')).find(b=>b.dataset.act===old.act&&b.dataset.id===old.id);
-      if(!target&&m?.cards)target=body.querySelector('[data-act=card]:enabled');
+      if(!target&&m?.cards)target=body.querySelector('[data-act=card]:enabled,[data-act=draw]:enabled');
+      if(m?.cards&&m.phase==='play'&&!target)target=document.getElementById('rec-back');
       focus(target);
     }
     function act(action,n,id){
@@ -209,18 +255,23 @@
         local=D.start();selection=-1;render();return;
       }
       if(action==='create'||action==='join'){
-        if(!S.recess()||current||local)return;
+        if(!online()||current||local)return;
         send(action,{kind:mode,...(id?{id}:{})});render();return;
       }
       if(action==='square')return square(n);
       if(action==='promote')return playMove(choices?.find(a=>a.promo===id));
+      if(action==='cancelColor'){selection=-1;render();return;}
+      if(action==='choose'&&selection>=0)return playCard(selection,n);
+      const m=table();
+      if(!m?.cards||m.phase!=='play'||m.cards.side!==m.seat||selection>=0)return;
+      const allowed=D.moves(m.cards,m.seat);
+      if(action==='draw'&&!allowed.length)return playCard(-1);
       if(action==='card'){
-        const m=table();
-        if(!m?.cards||m.phase==='end'||m.cards.side!==m.seat)return;
-        if(!options(m).length)return playCard(n,-1);
-        selection=n===selection?-1:n;render();return;
+        const move=allowed.find(a=>a.card===n);
+        if(!move)return;
+        if(!move.choose)return playCard(n);
+        selection=n;render();
       }
-      if(action==='pile'&&selection>=0)playCard(selection,n);
     }
     function arrow(dx,dy){
       const el=document.activeElement;

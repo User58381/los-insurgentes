@@ -3,7 +3,7 @@
   'use strict';
   const spots={
     outside:{id:'basket',x:312,y:169,label:'Tirar a la canasta'},
-    classroom6b:{id:'colores',x:937,y:581,label:'Dos faroles · Cartas'},
+    classroom6b:{id:'diez',x:937,y:581,label:'¡Me queda una! · Cartas'},
     classroom:{id:'scoreboard',x:938,y:581,label:'Puntos de mi grupo'}
   };
   const palette=['#fff6ce','#ff5264','#39d4ff','#ffc633','#dc89ff','#66efab'];
@@ -69,12 +69,12 @@
       }
       rect(c,-14,-31,28,5,'#932e19');rect(c,-14,-31,28,3,'#ff7639');
       dot(c,23,8,10,'#30303455',3);ball(c,23,reduced?0:-Math.abs(Math.sin(t*2.2))*6,8,.3);
-    }else if(a.rec==='colores'){
+    }else if(a.rec==='diez'){
       dot(c,0,-5,32,'#1f233859',7);
       for(let i=-1;i<=1;i++){
         c.save();c.translate(i*14,-14);c.rotate(i*.25);rect(c,-11,-14,22,30,ink);
         rect(c,-10,-13,20,27,paper);rect(c,-8,-11,16,23,['#ac455d','#2779aa','#278e68'][i+1]);
-        star(c,0,1,7,gold);c.restore();
+        c.font='bold 15px Trebuchet MS';c.textAlign='center';c.fillStyle=paper;c.fillText([3,7,8][i+1],0,6);c.restore();
       }
     }else{
       rect(c,-28,-31,56,28,ink);rect(c,-26,-29,52,24,'#126353');
@@ -83,8 +83,9 @@
     }
     const offset=a.rec==='basket'?-72:-47;
     c.font='bold 12px Trebuchet MS, sans-serif';c.textAlign='center';c.textBaseline='middle';
-    rect(c,-42,offset-10,84,20,ink);rect(c,-41,offset-9,82,1,gold);
-    c.fillStyle=paper;c.fillText({basket:'Básquet',colores:'Dos faroles',scoreboard:'Mi grupo'}[a.rec],0,offset+1);
+    const half=a.rec==='diez'?53:42;
+    rect(c,-half,offset-10,2*half,20,ink);rect(c,1-half,offset-9,2*half-2,1,gold);
+    c.fillStyle=paper;c.fillText({basket:'Básquet',diez:'¡Me queda una!',scoreboard:'Mi grupo'}[a.rec],0,offset+1);
     c.restore();
   }
   const ornaments=[[25,64],[18,74],[32,77],[14,88],[37,91],[22,105],[32,110],[16,119]];

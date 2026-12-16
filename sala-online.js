@@ -786,7 +786,7 @@
       }
       setClassmates(guest ? [] : data.classmates);
       session = {token:data.token, playerId:data.playerId, name:displayName(data), group:data.group,
-        recreo:data.recreo===1, goldRegistry:data.goldRegistry===1, goldCloud:data.goldCloud===1 && !!data.holiday,
+        recreo:data.recreo===1, cartasDiez:data.cartasDiez===1, goldRegistry:data.goldRegistry===1, goldCloud:data.goldCloud===1 && !!data.holiday,
         characterId:characterFor(data), live:data.transport==='ws', repeatScores:data.scoring===2, league:data.league===1,
         role:guest?'guest':teacher?'teacher':staff?'staff':'student'};
       if (data.staffGold===1 && staffSprite(session)) session.staffGold=true;
@@ -914,6 +914,7 @@
       updatePeers(data.players, current.playerId);
       applyOnline(data.online, retryDelay === 0);
       if (data.recreo===1)current.recreo=true;
+      if (data.cartasDiez===1)current.cartasDiez=true;
       window.SchoolRecreo?.receive(data.table,table);
       if (data.league===1) current.league = true;
       if (current.league) window.SchoolPartidas?.receive(data.match, sent, match);
@@ -1258,7 +1259,7 @@
   }
   window.SchoolSala = {
     honorKey,registerGold,wearingGold,saveHoliday,refreshOutfit,
-    greet,readyToSpeak:()=>Math.max(0,nextGreeting-Date.now()),recess:()=>!!session?.recreo,
+    greet,readyToSpeak:()=>Math.max(0,nextGreeting-Date.now()),recess:()=>!!session?.recreo,cardTable:()=>!!session?.cartasDiez,
     tableName:id=>online.get(id)?.label||'Compañero',
     closePanel(){if(dialog?.open)dialog.close();},
     async recessData(action,design){

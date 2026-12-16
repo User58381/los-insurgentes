@@ -4,7 +4,7 @@
   const S=window.SchoolSala,A=window.RecreoArte,T=window.RecreoRetos;
   const $=id=>document.getElementById(id);
   const titles={hub:'Recreo',chat:'Chat de frases',pino:'Decora tu pino',basket:'Básquet',tabla:'Mi grupo',
-    colores:'Dos faroles',ajedrez:'Ajedrez',tomatodo:'Tomatodo'};
+    diez:'Insurgentes · ¡Me queda una!',ajedrez:'Ajedrez',tomatodo:'Tomatodo'};
   const phrases={
   "hola": "¡Hola!",
   "como": "¿Cómo estás?",
@@ -21,7 +21,7 @@
 };
   const cues={"girl":{"hola":[0.065,0.8529],"como":[1.0829,1.1836],"bien":[2.4315,2.1889],"jugar":[4.7854,1.0422],"cancha":[5.9926,1.69],"pino":[7.8476,1.4665],"salon":[9.4791,1.308],"vamos":[10.9521,1.718],"luego":[12.8351,1.5065],"bravo":[14.5066,1.5407],"gracias":[16.2123,1.2585],"adios":[17.6358,1.2409]},"boy":{"hola":[0.065,0.8056],"como":[1.0356,1.0966],"bien":[2.2972,1.9412],"jugar":[4.4034,0.9795],"cancha":[5.5479,1.4976],"pino":[7.2105,1.3854],"salon":[8.7609,1.3417],"vamos":[10.2676,1.5557],"luego":[11.9883,1.4139],"bravo":[13.5672,1.5747],"gracias":[15.3068,1.1846],"adios":[16.6565,1.1533]}};
   const phrase=code=>typeof code==='string'&&Object.hasOwn(phrases,code)?phrases[code]:'';
-  const activeTable=()=>screen==='colores'||screen==='ajedrez';
+  const activeTable=()=>screen==='diez'||screen==='ajedrez';
   const available=()=>!!profile&&S.authenticated();
   const canRank=()=>available()&&S.recess()&&['3A','6B'].includes(profile.group)&&!['guest','staff'].includes(profile.role);
   const cloudPine=()=>canRank()&&(!profile.role||profile.role==='student');
@@ -204,17 +204,17 @@
     basket:'<circle cx="20" cy="20" r="17" fill="#ff9147"/><path fill="none" d="M20 3v34M3 20h34M10 6q13 13 0 28M30 6Q17 19 30 34"/>',
     pino:'<path d="M17 34h6v4h-6z" fill="#c98556"/><path fill="#50c08e" d="M20 3 9 17h4L6 26h5l-8 9h34l-8-9h5l-7-9h4Z"/><path fill="#ffd65b" d="m20 1 2 4 5 1-4 3 1 5-4-3-4 3 1-5-4-3 5-1Z"/><path d="M12 26q7 4 16-4" fill="none" stroke="#ffee93"/>',
     tabla:'<path fill="#ffc247" d="M13 5H4q0 13 12 13m11-13h9q0 13-12 13"/><path fill="#ffdb76" d="M10 3h20q0 17-8 20v6l7 5v2H11v-2l7-5v-6Q10 20 10 3Z"/><path d="m17 12 4-3v8m-3 0h5" fill="none"/>',
-    colores:'<path fill="#64caba" d="M2 9 21 3l8 26-19 6Z"/><path fill="#ef766d" d="m17 4 20 4-5 28-20-4Z"/><path fill="#fff0a0" d="m25 11 1 6 6 2-5 3v6l-4-4-5 2 2-6-3-4 6 1Z"/>',
+    diez:'<path fill="#64caba" d="M2 9 21 3l8 26-19 6Z"/><path fill="#ef766d" d="m17 4 20 4-5 28-20-4Z"/><path d="m21 12 10 2-9 13" fill="none" stroke="#fff6c2" stroke-width="3.5"/>',
     ajedrez:'<path fill="#fff4bb" d="M7 36v-5h3c3-9 12-9 10-15l-7 5-6-3L18 6V2q16 5 14 28l2 2v4Z"/><path d="M10 30h21M18 11h1"/>',
     tomatodo:'<path fill="#ffbe47" d="m17 3 6 0v7l11 5v11L20 38 6 26V15l11-5Z"/><path d="m6 15 14 5 14-5M20 20v18M6 26l14 4 14-4" fill="none"/>'
   };
   const icon=id=>'<svg viewBox="0 0 40 40" class="rec-icon" aria-hidden="true" stroke="#153d40" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.2">'+drawings[id]+'</svg>';
   function hub(){
     const hints={chat:'12 frases con voz',basket:'Cinco tiros',pino:pine?'¡Pino encendido!':'Misión navideña',tabla:'Puntos del juego',
-      colores:'Cartas · 1 o 2',ajedrez:'Mesa · 1 o 2',tomatodo:'Gira la pirinola'};
-    body.innerHTML='<div class="rec-grid">'+['basket','colores','ajedrez','tomatodo','pino','chat','tabla']
+      diez:'Insurgentes · Cartas',ajedrez:'Mesa · 1 o 2',tomatodo:'Gira la pirinola'};
+    body.innerHTML='<div class="rec-grid">'+['basket','diez','ajedrez','tomatodo','pino','chat','tabla']
       .filter(id=>id!=='tabla'||canRank()).map(id=>'<button data-act="go" data-id="'+id+'">'+icon(id)+
-        '<span>'+titles[id]+'<small>'+hints[id]+'</small></span></button>').join('')+'</div>'+
+        '<span>'+(id==='diez'?'¡Me queda una!':titles[id])+'<small>'+hints[id]+'</small></span></button>').join('')+'</div>'+
       '<p class="rec-foot">'+(tables.count()?'Hay mesas abiertas. Entra a jugar con tus compañeros.':'Para jugar de dos, abran el mismo juego en ambos dispositivos.')+'</p>';
     focus();
   }
@@ -241,6 +241,7 @@
     if(kind==='tomatodo'){close();window.MesasAula.open('tomatodo');return;}
     if(!Object.hasOwn(titles,kind)||kind==='tabla'&&!canRank())return;
     stop();screen=kind;style(kind);
+    dialog.dataset.activity=kind;
     $('rec-heading').textContent=titles[screen];$('rec-back').hidden=kind==='hub';
     body.replaceChildren();body.scrollTop=dialog.scrollTop=0;
     if(kind==='hub')hub();
