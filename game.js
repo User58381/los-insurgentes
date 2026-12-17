@@ -540,7 +540,6 @@
     const team=window.SchoolPartidas?.inTeam()==='saltos';
     if(team)$('arcade-pacman').disabled=true;
     window.SaltosArcade.open({
-      team,avatar:()=>({game:G,characters:C,images,actor:state.player,day:state.schoolDay,gold:avatarGold(state.player)}),
       selected,recordStore:studentProfile?.role==='guest'?null:progressStore,
       sound:playTone,music,playMaze:()=>openPacman(true),
       onClose(){
@@ -1375,9 +1374,7 @@
       gamepadButtons=pressed.slice();return {x:0,y:0,run:false};
     }
     if(window.SaltosArcade?.isOpen()){
-      window.SaltosArcade.pad({x,y,confirm:edge(0),jump:!!pressed[0],pause:edge(9),back:edge(1),timestamp,
-        lookX:controller.pad?.axes?.[2]||0,lookY:controller.pad?.axes?.[3]||0,place:edge(2)||edge(7),remove:edge(6),
-        fly:edge(3),camera:edge(11),down:!!pressed[10],prev:edge(4),next:edge(5),map:edge(8)});
+      window.SaltosArcade.pad({x,y,confirm:edge(0),jump:!!pressed[0],pause:edge(9),back:edge(1),timestamp});
       gamepadButtons=pressed.slice();return {x:0,y:0,run:false};
     }
     if(window.PacmanArcade.isOpen()){

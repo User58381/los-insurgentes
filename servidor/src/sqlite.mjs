@@ -77,11 +77,6 @@ const schema = [
      goal_at INTEGER NOT NULL, kicker_member TEXT, kicker_group TEXT, kicker_player TEXT,
      last_goal_at INTEGER NOT NULL DEFAULT 0, last_goal_player TEXT
    )`,
-  `CREATE TABLE IF NOT EXISTS sala_isla (
-     cell INTEGER PRIMARY KEY, kind INTEGER NOT NULL CHECK(kind BETWEEN 0 AND 32),
-     owner TEXT, rev INTEGER NOT NULL UNIQUE,
-     CHECK((kind=0 AND owner IS NULL) OR (kind>0 AND owner IS NOT NULL))
-   )`,
   `CREATE TABLE IF NOT EXISTS sala_shared_weather (
      slot INTEGER PRIMARY KEY CHECK (slot = 1), next_check INTEGER NOT NULL, observation TEXT
    )`

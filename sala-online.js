@@ -68,7 +68,6 @@
     if (!session?.live) return peers.size ? pollMs : 2400;
     if (!channelReady()) return httpPeriod();
     if (leaguePeriod()) return leaguePeriod();
-    if(window.SaltosArcade?.islandOpen?.())return socketPeriod();
     if(window.SchoolRecreo?.atTable()||window.PinoCancha?.editing())return Math.max(520,socketPeriod());
     if (!hooks.isPlaying() && !dialog.open) return 4500;
     return peers.size ? socketPeriod() : 1300;
@@ -610,7 +609,6 @@
 
   function resetSession(message, pagehide = false, leaving = false) {
     if (!pagehide) cancelUpdate();
-    window.SaltosArcade?.islandReset?.();
     const signedIn = session;
     const holiday=holidayPacket(signedIn);
     if(signedIn?.holidayTimer)clearTimeout(signedIn.holidayTimer);
@@ -788,7 +786,6 @@
       }
       setClassmates(guest ? [] : data.classmates);
       session = {token:data.token, playerId:data.playerId, name:displayName(data), group:data.group,
-        isla:data.isla===1, islandKey:guest?null:data.profileKey,
         recreo:data.recreo===1, cartasDiez:data.cartasDiez===1, courtTree:data.courtTree===1, goldRegistry:data.goldRegistry===1, goldCloud:data.goldCloud===1 && !!data.holiday,
         characterId:characterFor(data), live:data.transport==='ws', repeatScores:data.scoring===2, league:data.league===1,
         role:guest?'guest':teacher?'teacher':staff?'staff':'student'};
@@ -903,9 +900,8 @@
         window.SchoolNavidad?.activateHoliday && Date.now()>=(current.holidayCheck||0);
       if(ask)current.holidayCheck=Date.now()+30000;
       const courtRev=window.PinoCancha?.revision();
-      const island=window.SaltosArcade?.islandRequest?.();
       const data = await movement({action: 'sync', token: current.token, ...hooks.position(), ...outfit, ...worldRequest,
-        ...(Number.isSafeInteger(courtRev)?{courtRev}:{}), ...(island?{island}:{}),
+        ...(Number.isSafeInteger(courtRev)?{courtRev}:{}),
         ...(ask?{wantHoliday:1}:{}), ...(match?{match}:{}), ...(save?{save}:{}), ...(table?{table}:{}), ...(greeting ? {greeting} : {})});
       if (session !== current) return;
       if(save)window.SchoolCloud.acknowledge(save,data.saved);
@@ -923,8 +919,6 @@
       if (data.recreo===1)current.recreo=true;
       if (data.cartasDiez===1)current.cartasDiez=true;
       if (data.courtTree===1)current.courtTree=true;
-      if (data.isla===1)current.isla=true;
-      if(island)window.SaltosArcade?.islandReceive?.(data.island,island,id=>online.get(id));
       if (data.court)window.PinoCancha?.receive(data.court);
       window.SchoolRecreo?.receive(data.table,table);
       if (data.league===1) current.league = true;
@@ -1276,14 +1270,6 @@
     greet,readyToSpeak:()=>Math.max(0,nextGreeting-Date.now()),recess:()=>!!session?.recreo,cardTable:()=>!!session?.cartasDiez,
     tableName:id=>online.get(id)?.label||'Compañero',
     closePanel(){if(dialog?.open)dialog.close();},
-    islandSlot:()=>session?.islandKey||null,
-    async editIsland(edits){
-      const owner=session;
-      if(!owner?.isla||owner.role==='guest')throw Error('Se necesita un perfil escolar');
-      const data=await post({action:'islandEdit',token:owner.token,edits},true);
-      if(owner!==session)throw Error('Cambió la sesión');
-      return data;
-    },
     async editCourtTree(changes){
       const owner=session;
       if(!owner?.courtTree||owner.role==='guest')throw Error('Se necesita un perfil escolar');
