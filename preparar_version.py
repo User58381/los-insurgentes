@@ -17,7 +17,9 @@ index=ROOT/'index.html'
 html=index.read_text(encoding='utf-8')
 normalized=re.sub(r'data-version="[^"]+"','data-version="BUILD"',html)
 normalized=re.sub(r'\?v=[A-Za-z0-9._-]+','?v=BUILD',normalized)
-assets={}
+# La isla comparte el terreno inmutable con el servidor.
+island='servidor/src/isla-base.mjs'
+assets={island:hashlib.sha256((ROOT/island).read_bytes()).hexdigest()[:20]}
 for path in sorted(ROOT.rglob('*')):
     relative=path.relative_to(ROOT).as_posix()
     if not path.is_file() or relative.startswith(('.', 'tests/', 'tools/')):continue

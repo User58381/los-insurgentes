@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es" data-version="v26-c653d047af7d2d4d">
+<html lang="es" data-version="v26-d55198a9114e7e52">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
@@ -26,8 +26,9 @@
   <link id="memoramas-style" rel="stylesheet" href="memoramas.css?v=a61c8d4cc726854c2f23">
   <link id="partidas-style" rel="stylesheet" href="partidas.css?v=aabf0b698e3ba7bcb613">
   <link id="navidad-style" rel="stylesheet" href="navidad.css?v=8dd3bdae05251b1a1e3a">
+  <link id="isla-style" rel="stylesheet" href="isla.css?v=2fcc44c24d8714ceb96d">
   <link id="recreo-style" rel="stylesheet" href="recreo.css?v=880519b5e9f5f4abae9c">
-  <script defer src="bootstrap.js?v=v26-c653d047af7d2d4d"></script>
+  <script defer src="bootstrap.js?v=v26-d55198a9114e7e52"></script>
 </head>
 <body>
   <dialog id="memo-dialog" data-juego="" aria-labelledby="memo-title" aria-describedby="memo-tip">
@@ -224,7 +225,7 @@
         <button type="button" id="map-recreo">Recreo · Juegos y retos</button>
         <button type="button" id="map-ranking">Mi grupo</button>
       </div>
-      <button class="uniform-button" type="button" id="map-arcade">★ Maquinita · Mario 1 y Pac-Man</button>
+      <button class="uniform-button" type="button" id="map-arcade">★ Maquinita · Isla y más</button>
       <div class="map-layout">
         <div class="map-image-wrap"><img id="overview-image" alt="Mapa del juego con tu posición, los tres retos y las entradas a los salones."><span id="map-player" aria-label="Tu posición"></span><span class="map-pin pin-fountain">1</span><span class="map-pin pin-room">2</span><span class="map-pin pin-field">3</span><button id="map-court-tree" type="button" aria-label="Decorar el pino de todos en la cancha" title="Pino de la cancha" hidden><canvas width="160" height="178" aria-hidden="true"></canvas><b>Pino</b></button><span id="map-emilio-pin" class="map-pin" title="Salón de sexto">6B</span></div>
         <div class="map-guide"><p>Consigue una estrella en cada lugar. Puedes hacerlo en el orden que prefieras.</p><ol><li><b>La fuente</b><span>Resuelve dos sumas aquí o con el maestro Emilio en la explanada y en 6.º B.</span></li><li><b id="map-classroom-name">Salón 3.º A</b><span>Entra por la puerta azul y lee en el pizarrón. La mesa de la derecha muestra los puntos de tu grupo.</span></li><li><b>La cancha</b><span>Descubre números y patea el balón con Enter o A. Busca la canasta arriba a la izquierda y el pino de todos arriba al centro. Acércate al pino y pulsa A para decorarlo.</span></li></ol><p><b>Salón de sexto.</b> Busca la puerta de 6.º B. Abajo encontrarás el ajedrez en el centro y las cartas de Insurgentes · ¡Me queda una! a la derecha. Su pizarrón y el cartel de la explanada muestran los puntos ganados en el juego. Los puntos de alumnos van a su grupo. Con pase de invitado, cada premio se sortea entre 3.º A y 6.º B a partes iguales.</p><p id="map-group-scores" aria-live="polite"></p>
@@ -273,6 +274,10 @@
         <button id="arcade-pacman" type="button">
           <canvas id="pac-cover" width="256" height="132" aria-hidden="true"></canvas>
           <span><strong>Pac-Man</strong><small>Atrapa la respuesta</small></span>
+        </button>
+        <button id="arcade-isla" type="button">
+          <canvas id="isla-cover" width="256" height="132" aria-hidden="true"></canvas>
+          <span><strong>Isla Insurgente</strong><small>Construyan juntos en 3D</small></span>
         </button>
       </div>
       <p id="arcade-notice" role="status">Flechas para elegir · Enter o A para jugar</p>

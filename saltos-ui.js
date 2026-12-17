@@ -76,7 +76,39 @@
       waiting=false;text('arcade-notice','No cargó Mario. Toca su tarjeta para reintentar.');
     });
   }
+  let island=null,entering=false;
+  const moduleFor=async path=>import(new URL(window.SchoolAssets.url(path),document.baseURI).href);
+  const islandOpen=()=>phase==='island';
+  function islandReset(){
+    if(!island)return;
+    if(islandOpen()){island.close();phase='menu';}
+    island.dispose();island=null;
+  }
+  async function enterIsland(){
+    if(phase!=='menu'||callbacks.team||entering)return;
+    const id=++launch;
+    entering=true;waiting=false;
+    text('arcade-notice','Preparando la isla…');
+    try{
+      if(!island){
+        const [game,...parts]=await Promise.all(['isla-juego.js','servidor/src/isla-base.mjs','isla-motor.js',
+          'isla-arte.js','isla-graficos.js','isla-personas.js','isla-red.js'].map(moduleFor));
+        if(id!==launch||phase!=='menu')return;
+        island=game.create(...parts);
+      }
+      if(id!==launch||phase!=='menu')return;
+      clear();menu.close();phase='island';
+      island.open({...callbacks,exit:back});
+    }catch(err){
+      if(id!==launch)return;
+      islandReset();phase='menu';if(!menu.open)menu.showModal();
+      text('arcade-notice',err.message?.includes('WebGL')?err.message:'No cargó la isla. Toca para volver a intentar.');
+      console.warn('Isla',err);
+    }finally{entering=false;}
+  }
   function showMenu(selected){
+    $('arcade-isla').disabled=!!callbacks.team;
+    if(!callbacks.team)moduleFor('isla-arte.js').then(a=>a.cover($('isla-cover'))).catch(()=>{});
     sound()?.stop();clear();phase='menu';s=null;waiting=false;resetFx();callbacks.music.stopVoices();
     if(dialog.open)dialog.close();
     menu.showModal();keyboard.focus($('arcade-'+selected),false);
@@ -88,6 +120,7 @@
   }
   function close(maze=false){
     if(!phase)return;
+    if(islandOpen())island.close();
     sound()?.stop();launch++;save();clear();phase='';s=null;waiting=false;resetFx();
     if(dialog.open)dialog.close();if(menu.open)menu.close();
     window.SaltosEscena?.clear();
@@ -96,6 +129,7 @@
   }
   function back(){
     if(phase==='menu'){close();return;}
+    if(islandOpen()){island.close();showMenu('isla');return;}
     if(!s)return;
     save();showMenu('mario');
   }
@@ -310,6 +344,7 @@
     canvas.focus({preventScroll:true});
   }
   function tick(dt){
+    if(islandOpen())return island.tick(dt);
     if(phase!=='playing'){
       if(callbacks&&(!callbacks.music.enabled||callbacks.music.paused))sound()?.mute();
       return;
@@ -331,11 +366,14 @@
   }
 
   function key(event){
+    if(islandOpen())return island.key(event);
     const k=event.key.toLowerCase();
     if(k==='escape'||phase==='menu'&&k===' '){if(!event.repeat)back();return true;}
     if(phase==='menu'){
       if(k==='arrowleft'||k==='arrowright'){
-        keyboard.focus($(document.activeElement===$('arcade-mario')?'arcade-pacman':'arcade-mario'),false);
+        const games=['mario','pacman','isla'].map(n=>$('arcade-'+n)).filter(b=>!b.disabled);
+        const idx=games.indexOf(document.activeElement);
+        keyboard.focus(games[(idx+(k==='arrowright'?1:-1)+games.length)%games.length],false);
         return true;
       }
       return keyboard.key(event,menu,{defaultTarget:$('arcade-mario')});
@@ -362,11 +400,13 @@
     return true;
   }
   function release(k){
+    if(islandOpen())return island.release(k);
     keys.delete(k);
     if((k==='arrowdown'||k==='s')&&selection!==-1)selectNone();
   }
   function selectNone(){selection=-1;for(const b of answers)b.classList.remove('selected');}
   function pad({x=0,y=0,confirm:go=false,jump=false,back:leave=false,pause:stop=false}={}){
+    if(islandOpen())return island.pad(arguments[0]||{});
     if(leave){back();return;}
     const dx=Math.abs(x)>.4?Math.sign(x):0,dy=Math.abs(y)>.5?Math.sign(y):0;
     if(phase!=='playing'){
@@ -465,6 +505,7 @@
   menu.addEventListener('cancel',e=>{e.preventDefault();back();});
   dialog.addEventListener('cancel',e=>{e.preventDefault();back();});
   $('arcade-mario').addEventListener('click',()=>{if(!waiting)prepare(true);});
+  $('arcade-isla').addEventListener('click',enterIsland);
   $('arcade-pacman').addEventListener('click',()=>close(true));
   $('arcade-exit').addEventListener('click',()=>close());
   $('saltos-back').addEventListener('click',back);
@@ -478,6 +519,7 @@
     });
   });
   function snapshot(){
+    if(islandOpen())return island.snapshot();
     if(!s)return phase?{phase}:null;
     const q=s.challenge;
     return {phase,level:s.level,score:s.score,correct:s.correct,lives:s.lives,coins:s.coins,
@@ -486,5 +528,8 @@
   }
   window.addEventListener('pagehide',()=>sound()?.stop());
   window.SaltosArcade={open,isOpen,close,key,release,pad,tick,snapshot,
-    suspend(){clear();if(phase==='playing')pause();}};
+    islandOpen,islandReset,
+    islandRequest:()=>islandOpen()?island.request():null,
+    islandReceive:(...args)=>{if(islandOpen())island.receive(...args);},
+    suspend(){clear();if(islandOpen())island.suspend();if(phase==='playing')pause();}};
 })();
