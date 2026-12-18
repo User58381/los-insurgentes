@@ -86,6 +86,8 @@
   const ARCADE={name:'Maquinita de Pac-Man',scene:'classroom',x:872,y:245,reach:72,
     frame:[207,76,610,1381],width:72,height:163,bounds:[838,222,68,23]};
   const THEATER={name:'Teatro · Ensayo con el maestro Ángel',scene:'outside',x:335,y:820,reach:70};
+  // La rampa de Usos Múltiples da al pasillo entre Criss y la reja.
+  const POSADA={id:'posada',label:'¿Quieres tocar en la posada?',x:946,y:887,reach:35};
   const ROOM_RECTS = [[113,60,116,218],[188,198,168,92],[263,108,64,91],[1048,74,113,168]];
   for (const x of [226,537,845]) for (const y of [267,390,514]) ROOM_RECTS.push([x, y, 200, 95]);
   const ANGEL_ROOM_RECTS = [...ROOM_RECTS, ARCADE.bounds];
@@ -410,6 +412,7 @@ const STUDENT_FRAMES = [[[65,27,117,213,57,213],[279,25,138,215,57,215],[501,27,
     }
     if (distance(p,state.ball) < 47 && p.y < 505) return {id:'ball',label:'Patear el balón',x:state.ball.x,y:state.ball.y};
     const challenge=challengeActors(state).filter(actor=>distance(p,actor)<49).sort((a,b)=>distance(p,a)-distance(p,b))[0];
+    if(p.y>857&&p.x>913&&distance(p,POSADA)<POSADA.reach&&(!challenge||distance(p,POSADA)<distance(p,challenge)))return POSADA;
     if(challenge){const labels={daniel:'Atajar los tiros de Daniel',alexis:'Atajar los tiros de Alexis',joaquin:'Marcar goles a Joaquín',dalila:'Saltar la cuerda con Dalila',criss:'Hablar con Criss · Limpiar la explanada'};return {id:'challenge-'+challenge.id,label:labels[challenge.id],x:challenge.x,y:challenge.y};}
     const romina=classmateAnchor(state,'romina');
     if(romina&&distance(p,romina)<55)return {id:'romina',label:romina.station?'Jugar a las escondidas':'Hablar con Romina · Jugar a las escondidas',x:romina.x,y:romina.y};
@@ -453,6 +456,7 @@ const STUDENT_FRAMES = [[[65,27,117,213,57,213],[279,25,138,215,57,215],[501,27,
       case 'emilio': emilioSums(state);break;
       case 'scoreboard': emit(state,'scoreboard'); break;
       case 'arcade': p.walking=false;emit(state,'arcade',{name:ARCADE.name});break;
+      case 'posada': state.phase='theater';p.walking=false;emit(state,'theater-open',{venue:'posada'});break;
       case 'theater': state.phase='theater';p.walking=false;emit(state,'theater-open');break;
       case 'fountain': case 'classroom': case 'field':
         state.quiz={station:target.id,index:0,feedback:'',correct:false,awarded:state.completed[target.id]};
@@ -584,5 +588,5 @@ const STUDENT_FRAMES = [[[65,27,117,213,57,213],[279,25,138,215,57,215],[501,27,
   function snapshot(state) {
     return {phase:state.phase,scene:state.scene,player:{id:state.player.id,name:state.player.name,style:state.player.style},position:{x:Math.round(state.player.x),y:Math.round(state.player.y)},stars:Object.values(state.completed).filter(Boolean).length,points:state.points,goals:state.goals,completed:{...state.completed},objective:objective(state),nearby:nearby(state)?.label||null,question:state.quiz?{station:state.quiz.station,index:state.quiz.index,correct:state.quiz.correct,feedback:state.quiz.feedback}:null,trompo:state.trompo?{round:state.trompo.round,stage:state.trompo.stage,power:Math.round(state.trompo.power*100),wins:state.trompo.wins,oliverWins:state.trompo.oliverWins}:null,classmates:STUDENTS.length,schoolDay:UNIFORM_DAYS[state.schoolDay].name,uniform:uniformDays(state.player.groupCode)[state.schoolDay].uniform,automaticDay:state.dayMode==='auto',teachers:teachersInScene(state).map(teacher=>({name:teacher.name,group:teacher.group}))};
   }
-  return {GAME_TITLE,WELCOME_TEXT,ASSET_PATHS,TOP_FRAMES,WORLD,QUESTIONS,STATIONS,CLASSROOM_DOOR,EMILIO_DOOR,SCOREBOARD,roomEntrance,MAP_LABELS,buildingEntrance,setClassroomBuilding,classroomLabel,LAYOUT_REVISION,ORGANIZATION_REVISION,FRAME_BOUNDS,OUTSIDE_RECTS,OUTSIDE_CIRCLES,FENCE_SEGMENTS,MURAL,ROOM_RECTS:ANGEL_ROOM_RECTS,ARCADE,THEATER,CHALLENGE_ACTORS,classmateAnchor,challengeActors,TEACHER_MISSIONS,nearbyTeacherMission,STUDENTS,TEACHERS,teachersInScene,UNIFORM_DAYS,GROUP_UNIFORMS,uniformDays,STUDENT_FRAMES,schoolDay,setSchoolDay,refreshSchoolDay,studentUniformColumn,classmatesInScene,updateClassmates,createState,start,finishWelcome,openUniformGuide,closeUniformGuide,move,canStand,nearby,interact,emilioSums,answer,nextQuestion,cancelQuiz,trompoAction,leaveTrompo,tick,objective,snapshot};
+  return {GAME_TITLE,WELCOME_TEXT,ASSET_PATHS,TOP_FRAMES,WORLD,QUESTIONS,STATIONS,CLASSROOM_DOOR,EMILIO_DOOR,SCOREBOARD,roomEntrance,MAP_LABELS,buildingEntrance,setClassroomBuilding,classroomLabel,LAYOUT_REVISION,ORGANIZATION_REVISION,FRAME_BOUNDS,OUTSIDE_RECTS,OUTSIDE_CIRCLES,FENCE_SEGMENTS,MURAL,ROOM_RECTS:ANGEL_ROOM_RECTS,ARCADE,THEATER,POSADA,CHALLENGE_ACTORS,classmateAnchor,challengeActors,TEACHER_MISSIONS,nearbyTeacherMission,STUDENTS,TEACHERS,teachersInScene,UNIFORM_DAYS,GROUP_UNIFORMS,uniformDays,STUDENT_FRAMES,schoolDay,setSchoolDay,refreshSchoolDay,studentUniformColumn,classmatesInScene,updateClassmates,createState,start,finishWelcome,openUniformGuide,closeUniformGuide,move,canStand,nearby,interact,emilioSums,answer,nextQuestion,cancelQuiz,trompoAction,leaveTrompo,tick,objective,snapshot};
 });

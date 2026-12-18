@@ -1,82 +1,57 @@
-# Ensayo en el teatro con el maestro Ángel
+# Música en el teatro y la posada
 
-Versión `20261012-ensayo-teatro-1`.
+## Dónde tocar
 
-## Cómo jugar
+- **Mapa → Posada · Usos Múltiples** abre «¿Quieres tocar en la posada?». También puedes tocar el letrero rojo o acercarte a la rampa junto a Criss y pulsar **A**.
+- **Mapa → Teatro** permite elegir entre **Ensayo con Ángel** y **Feliz Navidad**. Las escaleras al oeste de la explanada mantienen el acceso al ensayo y a sus opciones de grupo.
+- En **Feliz Navidad**, Vannia toca el ukelele y el maestro Ángel toca la guitarra. En Usos Múltiples el coro se coloca en dos filas. Si eres Vannia o Ángel, tomas tu lugar en la banda. El resto de los jugadores se incorpora al coro. El juego reconoce al personaje por la clave del perfil, sin comparar nombres entre grupos.
+- Las ilustraciones y los personajes se dibujan por separado. El fondo de Usos Múltiples se carga al entrar. El video y las fotos de referencia quedan fuera de la distribución.
 
-Acércate a las escaleras del teatro, al oeste de la explanada. El marcador de
-música señala la entrada al ensayo. Pulsa **Enter o A** para ver la invitación:
-“¿Quieres ensayar una canción en el teatro con el maestro Ángel?”.
+## Controles
 
-El alumno que estás controlando canta en el coro. Hay **seis alumnos cantando**,
-**21 alumnos como público**, el maestro Ángel tocando la guitarra, y los otros
-16 personajes del personal reunidos en la explanada, incluido el director José
-Guadalupe. Los alumnos conservan el uniforme del día y su identidad en la lista.
+Pulsa al coincidir el centro de la flecha en movimiento con el de su silueta de arriba. Toca una vez por flecha. Fallar permite seguir con la canción.
 
-- **Flechas**: toca cuando la flecha móvil coincida con su marca de arriba.
-- **Enter / A**: empezar y confirmar; conserva el acceso a opciones durante la canción.
-- **E / START**: pausar o continuar. **Espacio / B**: volver a la explanada.
-- **En pausa**: flechas para elegir continuar o regresar; Enter para confirmar.
-- **Xbox**: cruceta o joystick para las cuatro flechas; A para confirmar,
-  START para pausa y B para volver a la explanada.
-- **Teléfono**: cuatro botones de flechas, Pausa y Explanada.
-- **WASD**, **P** y **Esc** también funcionan.
+- **Celular**. Toca el botón de color o cualquier punto de su columna. El símbolo de música controla el sonido.
+- **Teclado**. Usa las flechas o A, S, W y D para izquierda, abajo, arriba y derecha. Enter confirma. E o P pausa y continúa. Espacio o Esc regresa.
+- **Mando**. Usa la cruceta o la palanca para tocar, A para confirmar, START para pausar y B para volver.
+- **Ajuste del ritmo**. Si oyes la nota después de ver coincidir las flechas, prueba «Después» en pasos de 50 ms. Si la oyes antes, elige «Antes». El límite es 250 ms en cada dirección. Puedes cambiarlo desde la pausa. La velocidad y afinación de los MP3 se mantienen.
 
-“Ensayo tranquilo” tiene 168 flechas y “Reto del ritmo” tiene 335. El ensayo dura
-los **2 minutos y 36 segundos completos** de la canción enviada. No se corta al
-fallar. Al terminar muestra aciertos, precisión, puntuación y mejor racha.
+## Dos melodías, un solo reloj
 
-Si escuchas con Bluetooth y notas retraso, cambia **Ajuste del ritmo** antes de
-empezar o desde la pausa. Izquierda y derecha modifican el ajuste en pasos de
-50 ms, hasta 250 ms antes o después. No cambia la velocidad de la música.
+| Canción | Duración de audio | Notas de la guía | Primer toque | Último toque |
+| --- | --- | --- | --- | --- |
+| Ensayo con el maestro Ángel | 2 min 36 s | 609 | 2.874 s | 153.504 s |
+| Feliz Navidad · Gameboy | 2 min 49.6 s | 649 | 2.614 s | 168.014 s |
 
-## Audio y sincronización
+Los dos archivos son instrumentales. La transcripción sigue al instrumento principal y sus respuestas. En el ensayo se estimó una base cercana a 99 pulsos por minuto con tiempos locales. En Feliz Navidad la referencia es de unos 148. Se revisaron las alturas, las entradas y las duraciones en cada mezcla. La separación de adornos y octavas superpuestas es una interpretación musical.
 
-El MP3 suministrado se copió **sin conversión ni recortes** a
-`assets/audio/ensayo-teatro.mp3` (3,595,402 bytes). El audio decodificado dura
-156 segundos; el contenedor declara 156.024 segundos.
+`theater-song.js` comparte la línea de notas con los MIDI. Cada fila de `lead` contiene inicio en milisegundos, altura MIDI, duración en milisegundos y los carriles de Tranquilo y Reto. El cero deja esa nota a la banda. Los valores del 1 al 4 activan las columnas de izquierda a derecha. Se seleccionaron ataques reales de la melodía para que el juego resulte tocable. Las rutas de las dos dificultades pueden variar.
 
-El mapa de pulsos proviene del análisis de los ataques de la propia grabación.
-Se calculó flujo espectral en tres bandas, autocorrelación y un ajuste de tempo
-y fase a lo largo de toda la canción; cada pulso se acercó al ataque detectado.
-El pulso de referencia estimado es de aproximadamente 131.93 BPM. El mapa tiene
-336 pulsos; el juego comienza a pedir flechas después de los primeros 3 segundos.
-No se afirma que sea una transcripción musical manual.
+El MP3 de ensayo conserva su archivo original. El MP3 navideño conserva los datos de audio de la grabación y omite la carátula y etiquetas ajenas al juego. No se reproduce un sintetizador encima de los MP3.
 
-Las flechas y los aciertos usan `audio.currentTime` como reloj. El tiempo no se
-acumula a partir de los cuadros de animación, por lo que una bajada de FPS no
-provoca una deriva de la canción. La pausa detiene el MP3 y los juicios. Al cambiar
-de pestaña se pausa y se requiere continuar explícitamente. Al cargar lento,
-las flechas esperan al audio. La pantalla final espera el evento `ended` real.
+`theater-engine.js` usa tiempos absolutos para dibujar y calificar. `theater-ui.js` lee `audio.currentTime`. El avance se detiene durante pausas y esperas de red. Al salir del juego se reanuda el sonido del patio. La canción termina con el evento `ended`. Las poses de la banda se actualizan hasta 30 veces por segundo y los controles siguen el reloj de audio por separado.
 
-El modo tranquilo admite 250 ms de margen; el reto, 190 ms. Los grados de acierto
-son Perfecto, Muy bien y Bien. Una tecla mantenida no repite golpes; un toque
-no puede consumir una misma nota dos veces. No hay flechas simultáneas ni vidas
-que interrumpan el ensayo. Los mensajes de acierto se dibujan sobre las marcas,
-sin cubrir flechas entrantes.
+## Puntuación y pruebas
 
-Mientras está abierto el teatro, se detiene la música del patio. Al salir se
-reanuda y el alumno sigue en el mismo lugar. El ensayo tiene récords por modo y
-ajuste propio en `insurgentes-theater-record-v1`. Los guardados de etiquetas y
-maestros, estrellas y puntos de la aventura se conservan.
+Se conservan el registro `insurgentes-theater-record-v1`, el ajuste personal y el récord por dificultad compartido entre canciones.
 
-## Archivos nuevos
+| Nivel | Flechas por canción | Margen | Tiempo de viaje |
+| --- | --- | --- | --- |
+| Ensayo tranquilo | 168 | ±250 ms | 2.40 s |
+| Reto del ritmo | 335 | ±190 ms | 1.94 s |
 
-- `theater-song.js`: mapa de pulsos, archivo de canción y coordenadas del atlas.
-- `theater-engine.js`: juicios, puntuación, pausa y dibujo de las flechas.
-- `theater-ui.js`: reproducción, controles y escena del coro y espectadores.
-- `assets/angel-guitarra.png`: cuatro poses con fondo transparente.
-- `assets/teatro-ensayo.png`: fondo del teatro vacío, con escalones a la derecha.
-- `assets/audio/ensayo-teatro.mp3`: canción completa proporcionada.
+Cada acierto se juzga una vez. Se conserva el sistema de puntos y bonos de la escuela. En cuentas con premios repetibles, cada diez aciertos dan 5 puntos de juego y al final se obtiene un solo bono de 10, 20 o 30 puntos al alcanzar el 50 %, 75 % o 90 % de precisión.
 
-El resto del mapa, las fotos/sprites anteriores y las canciones anteriores no
-se sustituyen. El teatro se distingue del reto de Oliver por la distancia al
-personaje o a las escaleras.
+`node --test tests/posada.cjs tests/integracion.cjs tests/acciones-puntos.cjs` verifica la huella de cada audio, los ataques, el recorrido, los cambios de canción, los controles, los premios y el reparto.
 
-## Arte y prompts
+## Arte
+
+El salón de la posada se generó con la herramienta de imágenes integrada de ChatGPT a partir de una descripción del espacio y del montaje navideño. La escena utiliza `assets/posada-usos-multiples.webp`. La silla de Vannia, su ukelele, el suéter, los adornos, el vestuario del coro y el movimiento se dibujan en Canvas sobre los personajes del juego.
+
+### Material original del teatro
 
 Se usó la herramienta integrada **imagegen**, con referencias locales del
-maestro Ángel y del mapa. Se copiaron las salidas a los nombres anteriores,
+maestro Ángel y del mapa. Se conservaron los archivos de fondo y guitarra,
 conservando el alfa de la hoja de guitarra. El juego recorta cada pose con sus
 coordenadas y la alinea por los pies. Los alumnos y profesores se dibujan usando
 sus atlas existentes. Las notas musicales, flechas y efectos son gráficos de

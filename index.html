@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es" data-version="v26-140691fbe296b648">
+<html lang="es" data-version="v26-a707212416d764e4">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
@@ -19,7 +19,7 @@
   <link id="pantallas-style" rel="stylesheet" href="pantallas.css?v=bd562b3b7dc37f51840f">
   <link id="arcade-style" rel="stylesheet" href="arcade.css?v=c8edf037ee59a3397e13">
   <link id="patio-responsive-style" rel="stylesheet" href="patio-responsive.css?v=ddcdb2eb12196cefd102">
-  <link id="ritmo-responsive-style" rel="stylesheet" href="ritmo-responsive.css?v=08fe190b89670d3dd54d">
+  <link id="ritmo-responsive-style" rel="stylesheet" href="ritmo-responsive.css?v=cad58288fd03cc8db994">
   <link id="misiones-responsive-style" rel="stylesheet" href="misiones-responsive.css?v=c435b062fcbb4531ce3e">
   <link id="menus-responsive-style" rel="stylesheet" href="menus-responsive.css?v=2ab671dad703cb0c37df">
   <link id="saltos-style" rel="stylesheet" href="saltos.css?v=70d1006a9679122e8c1a">
@@ -27,7 +27,7 @@
   <link id="partidas-style" rel="stylesheet" href="partidas.css?v=aabf0b698e3ba7bcb613">
   <link id="navidad-style" rel="stylesheet" href="navidad.css?v=76091f3b11c823ee4604">
   <link id="recreo-style" rel="stylesheet" href="recreo.css?v=880519b5e9f5f4abae9c">
-  <script defer src="bootstrap.js?v=v26-140691fbe296b648"></script>
+  <script defer src="bootstrap.js?v=v26-a707212416d764e4"></script>
 </head>
 <body>
   <dialog id="memo-dialog" data-juego="" aria-labelledby="memo-title" aria-describedby="memo-tip">
@@ -161,14 +161,26 @@
       <p class="trompo-help">Enter / A · Lanzar o continuar &nbsp; E / START · Pausa &nbsp; Espacio / B · Patio. Gana el trompo que gira más tiempo.</p>
     </dialog>
     <dialog id="theater-dialog" data-juego="" aria-labelledby="theater-title">
-      <header class="theater-header"><div><p id="theater-player" class="theater-player"></p><h2 id="theater-title">El teatro de Los Insurgentes</h2></div><div class="theater-top-buttons"><button id="theater-sound" type="button" aria-label="Silenciar ensayo" aria-pressed="true">♫</button><button id="theater-pause" type="button">Ⅱ Pausa</button><button id="theater-close" type="button">✕ Explanada</button></div></header>
-      <div class="theater-stats"><div><small>PUNTOS</small><strong id="theater-score">0</strong></div><div><small>RÉCORD</small><strong id="theater-record">0</strong></div><div><small>RACHA</small><strong id="theater-combo">0</strong></div><div><small>PRECISIÓN</small><strong id="theater-accuracy">—</strong></div></div>
+      <header class="theater-header"><div><p id="theater-player" class="theater-player"></p><h2 id="theater-title">El teatro de Los Insurgentes</h2></div><div class="theater-top-buttons"><button id="theater-sound" type="button" aria-label="Silenciar ensayo" aria-pressed="true">♫</button><span id="theater-location" aria-hidden="true">Teatro</span><button id="theater-pause" type="button">Ⅱ Pausa</button><button id="theater-close" type="button">✕ Volver</button></div></header>
+      <div class="theater-stats"><div><small>PUNTOS</small><strong id="theater-score">0</strong></div><div><small title="Mejor puntaje de este nivel en las dos canciones">RÉCORD</small><strong id="theater-record">0</strong></div><div><small>RACHA</small><strong id="theater-combo">0</strong></div><div><small>PRECISIÓN</small><strong id="theater-accuracy">—</strong></div></div>
       <div class="theater-timeline"><progress id="theater-progress" value="0" max="156" aria-label="Avance de la canción"></progress><span id="theater-time">0:00 / 2:36</span></div>
       <div class="theater-layout">
-        <figure class="theater-stage-panel"><div class="theater-scene-wrap"><canvas id="theater-scene" width="960" height="640" aria-label="El maestro toca la guitarra, seis alumnos cantan con notas musicales y el resto de los alumnos, los profes y el director observan desde la explanada"></canvas></div><figcaption><strong>Tu escuela, haciendo música</strong><span>Maestro en la guitarra · Coro de compañeros · Profes y director en el público</span></figcaption></figure>
+        <figure class="theater-stage-panel"><div class="theater-scene-wrap"><canvas id="theater-scene" width="960" height="640" aria-label="El maestro toca la guitarra, seis alumnos cantan con notas musicales y el resto de los alumnos, los profes y el director observan desde la explanada"></canvas></div><figcaption><strong id="theater-stage-title">Tu escuela, haciendo música</strong><span id="theater-stage-copy">Maestro en la guitarra · Coro de compañeros · Profes y director en el público</span></figcaption></figure>
         <section class="theater-rhythm-panel" aria-label="Sigue las flechas al ritmo de la canción">
           <div class="theater-board"><canvas id="theater-lanes" tabindex="0" width="360" height="420" aria-label="Juego de ritmo: pulsa izquierda, abajo, arriba o derecha cuando la flecha llegue a la marca superior; E para pausar"></canvas>
-            <div id="theater-overlay" class="theater-overlay"><div><p class="theater-kicker">ENSAYO CON EL MAESTRO</p><h3 id="theater-overlay-title">¡La escuela hace música!</h3><p id="theater-overlay-copy"></p><label id="theater-mode-row" class="theater-select">Cómo quieres ensayar<select id="theater-mode"><option value="easy">Ensayo tranquilo · menos flechas</option><option value="hard">Reto del ritmo · más flechas</option></select></label><label id="theater-offset-row" class="theater-select">Ajuste del ritmo<select id="theater-offset"><option value="-250">Antes · 250 ms</option><option value="-200">Antes · 200 ms</option><option value="-150">Antes · 150 ms</option><option value="-100">Antes · 100 ms</option><option value="-50">Antes · 50 ms</option><option value="0">Al ritmo · normal</option><option value="50">Después · 50 ms</option><option value="100">Después · 100 ms</option><option value="150">Después · 150 ms</option><option value="200">Después · 200 ms</option><option value="250">Después · 250 ms</option></select></label><button id="theater-play" class="theater-play" type="button">Enter / A · Sí, ensayar</button><p class="theater-menu-help">↑ ↓ · Elegir &nbsp; ← → · Cambiar &nbsp; Enter · Confirmar<br>Si usas audio Bluetooth, puedes ajustar el ritmo.</p></div></div>
+            <div id="theater-overlay" class="theater-overlay"><div>
+              <p class="theater-kicker" id="theater-kicker">ENSAYO CON EL MAESTRO</p>
+              <h3 id="theater-overlay-title">¡La escuela hace música!</h3>
+              <div id="theater-songs" role="group" aria-label="Elige una canción">
+                <button type="button" id="theater-ensayo" aria-pressed="true">Ensayo con Ángel <small>2:36</small></button>
+                <button type="button" id="theater-feliz" aria-pressed="false">Feliz Navidad <small>2:50</small></button>
+              </div>
+              <div class="theater-example" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+              <p id="theater-overlay-copy"></p>
+              <label id="theater-mode-row" class="theater-select">Nivel<select id="theater-mode"><option value="easy">Tranquilo · 168 flechas</option><option value="hard">Reto · 335 flechas</option></select></label>
+              <label id="theater-offset-row" class="theater-select">Ajuste del ritmo<select id="theater-offset"><option value="-250">Antes · 250 ms</option><option value="-200">Antes · 200 ms</option><option value="-150">Antes · 150 ms</option><option value="-100">Antes · 100 ms</option><option value="-50">Antes · 50 ms</option><option value="0">Al ritmo · normal</option><option value="50">Después · 50 ms</option><option value="100">Después · 100 ms</option><option value="150">Después · 150 ms</option><option value="200">Después · 200 ms</option><option value="250">Después · 250 ms</option></select></label>
+              <button id="theater-play" class="theater-play" type="button">Enter / A · Sí, ensayar</button>
+              <p class="theater-menu-help">↑ ↓ · Elegir &nbsp; ← → · Cambiar &nbsp; Enter · Confirmar<br>Si usas audio Bluetooth, puedes ajustar el ritmo.</p></div></div>
           </div>
           <p id="theater-now" class="theater-now" role="status" aria-live="polite">Pulsa la flecha cuando llegue a la marca</p>
           <div class="theater-dpad" aria-label="Flechas del ensayo"><button type="button" data-theater-direction="0" aria-label="Tocar flecha izquierda">←</button><button type="button" data-theater-direction="1" aria-label="Tocar flecha abajo">↓</button><button type="button" data-theater-direction="2" aria-label="Tocar flecha arriba">↑</button><button type="button" data-theater-direction="3" aria-label="Tocar flecha derecha">→</button></div>
@@ -225,6 +237,10 @@
         <button type="button" id="map-ranking">Mi grupo</button>
       </div>
       <button class="uniform-button" type="button" id="map-arcade">★ Maquinita · Copa 3D, Mario 1 y Pac-Man</button>
+      <div class="map-music">
+        <button class="uniform-button" type="button" id="map-teatro">♫ Teatro <small>2 canciones</small></button>
+        <button class="uniform-button" type="button" id="map-posada">★ Posada <small>Usos Múltiples</small></button>
+      </div>
       <div class="map-layout">
         <div class="map-image-wrap"><img id="overview-image" alt="Mapa del juego con tu posición, los tres retos y las entradas a los salones."><span id="map-player" aria-label="Tu posición"></span><span class="map-pin pin-fountain">1</span><span class="map-pin pin-room">2</span><span class="map-pin pin-field">3</span><button id="map-court-tree" type="button" aria-label="Decorar el pino de todos en la cancha" title="Pino de la cancha" hidden><canvas width="160" height="178" aria-hidden="true"></canvas><b>Pino</b></button><span id="map-emilio-pin" class="map-pin" title="Salón de sexto">6B</span></div>
         <div class="map-guide"><p>Consigue una estrella en cada lugar. Puedes hacerlo en el orden que prefieras.</p><ol><li><b>La fuente</b><span>Resuelve dos sumas aquí o con el maestro Emilio en la explanada y en 6.º B.</span></li><li><b id="map-classroom-name">Salón 3.º A</b><span>Entra por la puerta azul y lee en el pizarrón. La mesa de la derecha muestra los puntos de tu grupo.</span></li><li><b>La cancha</b><span>Descubre números y patea el balón con Enter o A. Busca la canasta arriba a la izquierda y el pino de todos arriba al centro. Acércate al pino y pulsa A para decorarlo.</span></li></ol><p><b>Salón de sexto.</b> Busca la puerta de 6.º B. Abajo encontrarás el ajedrez en el centro y las cartas de Insurgentes · ¡Me queda una! a la derecha. Su pizarrón y el cartel de la explanada muestran los puntos ganados en el juego. Los puntos de alumnos van a su grupo. Con pase de invitado, cada premio se sortea entre 3.º A y 6.º B a partes iguales.</p><p id="map-group-scores" aria-live="polite"></p>

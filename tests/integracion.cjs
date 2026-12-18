@@ -221,6 +221,28 @@ test('teclado: los cinco retos usan Enter/A, E/START y espacio/B sin disparar ac
   tap(r,' ');assert.equal(w.PlaygroundGames.isOpen(),false,id);assert.equal(T.getState().phase,'play');assert.equal(w.__music.scene,'outside');
  }
 });
+test('Posada y teatro comparten Feliz Navidad con Vannia al ukelele, sin duplicar personajes',async()=>{
+ const r=await runtime(),w=r.window,T=w.__test,game=w.SchoolGame;
+ beginAdventure(r);
+ const app=w.TheaterRehearsal,s=T.getState();
+ const button=id=>r.document.getElementById(id).click();
+ for(const actor of [game.STUDENTS.find(u=>u.id==='vannia'),game.STUDENTS.find(u=>u.id!=='vannia'),game.TEACHERS.find(u=>u.id==='angel')]){
+  Object.assign(s.player,{id:actor.id,name:actor.name,style:actor.style||'boy',x:game.POSADA.x,y:game.POSADA.y});
+  T.interact();const snap=app.snapshot();
+  assert.equal(snap.venue,'posada');assert.equal(snap.song,'feliz');assert.equal(snap.roster.ukulele,'vannia');
+  const artists=[snap.roster.guitarist,snap.roster.ukulele,...snap.roster.choir,...snap.roster.audience];
+  assert.equal(new Set(artists).size,artists.length);assert(artists.includes(actor.id));
+  button('theater-ensayo');assert.equal(app.snapshot().song,'feliz');
+  app.close();assert.equal(s.phase,'play');
+ }
+ T.openMap();button('map-teatro');
+ assert.equal(app.snapshot().song,'ensayo');assert.equal(app.snapshot().roster.ukulele,null);
+ button('theater-feliz');assert.equal(app.snapshot().roster.ukulele,'vannia');
+ tap(r,'Enter');assert.equal(app.snapshot().phase,'playing');tap(r,'P');assert.equal(app.snapshot().phase,'paused');
+ button('theater-ensayo');assert.equal(app.snapshot().song,'feliz');app.close();
+ T.openMap();button('map-posada');assert.equal(app.snapshot().venue,'posada');app.close();
+ assert.equal(s.phase,'play');assert.equal(w.__music.scene,'outside');
+});
 test('teclado: E pausa Pac-Man y teatro; espacio sale y recupera la música',async()=>{
  const r=await runtime(),w=r.window,T=w.__test;beginAdventure(r);
  T.openPacman();tap(r,'Enter');assert.notEqual(w.PacmanArcade.snapshot().phase,'intro');tap(r,'E');assert.equal(w.PacmanArcade.snapshot().phase,'paused');tap(r,'e');assert.notEqual(w.PacmanArcade.snapshot().phase,'paused');tap(r,' ');assert.equal(w.PacmanArcade.isOpen(),false);

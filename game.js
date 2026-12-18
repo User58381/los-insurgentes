@@ -564,16 +564,16 @@
         showToast(report.score?'Puntaje de Pac-Man · '+report.score+' · '+report.correct+' '+(report.correct===1?'suma resuelta':'sumas resueltas'):'Volviste al salón. ¡La aventura continúa!');}
     });syncMusic();syncUI();
   }
-  function openTheater(){
+  function openTheater(venue='teatro',direct=false){
     if(window.TheaterRehearsal.isOpen())return;
-    if(offerTeam('theater',openTheater))return;
+    if(venue!=='posada'&&!direct&&offerTeam('theater',openTheater))return;
     clearInput();state.phase='theater';enableWorldControls(false);
-    window.TheaterRehearsal.open({recordStore:progressStore,player:state.player,group:studentProfile?.groupLabel||classroomLabel(),students:G.STUDENTS,teachers:G.TEACHERS,images,enabled:soundOn,
+    window.TheaterRehearsal.open({venue,recordStore:progressStore,player:state.player,group:studentProfile?.groupLabel||classroomLabel(),students:G.STUDENTS,teachers:G.TEACHERS,images,enabled:soundOn,
       drawStudent:(context,student,row,x,y,height)=>C.draw(context,G,images,student,state.schoolDay,x,y,height,['down','left','right','up'][row],{gold:avatarGold(student)}),
       studentFrame:(student,row)=>G.STUDENT_FRAMES[row][G.studentUniformColumn(student,state.schoolDay)],sound:playTone,onSoundChange:setSound,
       onClose(report){music.stopVoices();state.phase='play';clearInput();enableWorldControls(true);resumeWorldMusic();syncUI();canvas.focus({preventScroll:true});
         finishTeam('theater');
-        showToast(report.completed?'Puntaje del teatro · '+report.score+' · '+report.accuracy+'% de precisión.':'Volviste a la explanada. Puedes ensayar cuando quieras.');}
+        showToast(report.completed?report.title+' · '+report.score+' · '+report.accuracy+'% de precisión.':'Puedes volver a tocar desde el mapa.');}
     });syncMusic();syncUI();
   }
   function restart() {
@@ -630,7 +630,7 @@
       if(event.type==='criss-talk')openCrissDialogue();
       if(event.type==='playground-open')openPlayground(event.id);
       if(event.type==='arcade')openArcade();
-      if(event.type==='theater-open')openTheater();
+      if(event.type==='theater-open')openTheater(event.venue);
       if(['correct','try','kick'].includes(event.type))playTone(event.type==='correct'?'start':event.type);
       if(event.type==='trompo-open'){
         clearInput();renderTrompo();if(!trompoDialog.open)trompoDialog.showModal();
@@ -869,6 +869,33 @@
     const weatherBadge=$('weather-badge');
     if(weatherBadge)setHidden(weatherBadge,!playing||settingsOpen()||window.CharacterSelect.isOpen());
     if(state.trompo)renderTrompo();
+  }
+  // El letrero queda justo encima de la rampa. Se puede tocar a cualquier
+  // escala del mapa, o usar el botón de acción a pie de la fachada.
+  const posadaSign={x:1035,y:868};
+  function drawPosadaSign(view,time){
+    const {x,y}=posadaSign;
+    if(!onScreen(view,x,y,46,28,28))return;
+    ctx.save();ctx.translate(x,y);
+    ctx.fillStyle='#452034';ctx.fillRect(-41,-13,82,29);
+    ctx.fillStyle='#ffd482';ctx.fillRect(-40,-14,80,27);
+    ctx.fillStyle='#a1253b';ctx.fillRect(-38,-12,76,23);
+    ctx.fillStyle='#ffebae';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.font='20px NvPixel, sans-serif';ctx.fillText('Posada',7,0,49);
+    ctx.fillRect(-30,-4,3,10);ctx.fillRect(-30,-5,8,3);ctx.fillRect(-34,3,7,5);
+    for(let i=0;i<8;i++){
+      ctx.fillStyle=['#ffe981','#6ff0bc','#fffbd7','#ff928a'][(i+(media.matches?0:Math.floor(time*2)))%4];
+      ctx.fillRect(-36+i*10,-15,4,3);
+    }
+    ctx.fillStyle='#ffd482';ctx.fillRect(-4,13,9,3);ctx.fillRect(-2,16,5,3);ctx.fillRect(0,19,1,2);
+    ctx.restore();
+  }
+  function posadaSignHit(e){
+    if(!loaded||state.scene!=='outside'||state.phase!=='play'||mapOpen||state.quiz)return false;
+    const rect=canvas.getBoundingClientRect();
+    const x=camera.x+((e.clientX-rect.left)/rect.width-.5)*width/scale;
+    const y=camera.y+((e.clientY-rect.top)/rect.height-.5)*height/scale;
+    return Math.abs(x-posadaSign.x)<=44&&Math.abs(y-posadaSign.y)<=21;
   }
   function drawStar(x,y,color,size=12) {
     ctx.save();ctx.translate(x,y);ctx.fillStyle=color;ctx.strokeStyle='#173d3a';ctx.lineWidth=2;
@@ -1151,6 +1178,7 @@
       window.RecreoArte?.floor(ctx,view);
       drawMapLabels(view);
       window.SchoolHonor.draw(ctx,view);
+      drawPosadaSign(view,time);
       if(onScreen(view,Dir.door.x,Dir.door.y,48,16,38))Dir.entry(ctx,time,media.matches);
       if(onScreen(view,G.SCOREBOARD.x,G.SCOREBOARD.y-37,106,95,5))drawScoreboard(G.SCOREBOARD.x,G.SCOREBOARD.y-37);
       for(const actor of G.challengeActors(state)){
@@ -1526,6 +1554,19 @@
   $('sound-button').addEventListener('click',()=>setSound(!soundOn));
   $('map-sound').addEventListener('click',()=>setSound(!soundOn));
   $('map-arcade').addEventListener('click',()=>openArcade());
+  for(const venue of ['teatro','posada']){
+    $('map-'+venue).addEventListener('click',()=>{
+      if(!mapOpen||state.phase!=='play'||state.quiz)return;
+      closeMap();openTheater(venue,true);
+    });
+  }
+  canvas.addEventListener('click',event=>{
+    if(!event.defaultPrevented&&event.button===0&&posadaSignHit(event)&&treeAvailable())openTheater('posada');
+  });
+  canvas.addEventListener('pointermove',event=>{
+    if(event.pointerType==='mouse')canvas.classList.toggle('posada-hover',posadaSignHit(event));
+  });
+  canvas.addEventListener('pointerleave',()=>canvas.classList.remove('posada-hover'));
   $('map-run').addEventListener('click',()=>{
     keyboardRun=!keyboardRun;$('map-run').setAttribute('aria-pressed',String(keyboardRun));
     $('map-run').textContent=keyboardRun?'Paso: correr':'Paso: caminar';
