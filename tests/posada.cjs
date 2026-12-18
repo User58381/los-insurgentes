@@ -41,10 +41,28 @@ test('Feliz Navidad conserva las cinco entradas del motivo en los seis regresos 
 
 test('El ensayo sigue las síncopas de la melodía y descansa aunque siga el acompañamiento',()=>{
   const song=songs.ensayo,chart=R.makeChart(song,'hard');
-  assert.deepEqual(chart.slice(0,4).map(n=>[n.time,n.pitch]),[[2.874,60],[3.174,59],[3.629,55],[3.929,50]]);
+  assert.deepEqual(chart.slice(0,4).map(n=>[n.time,n.pitch]),[[2.730,60],[3.174,59],[3.629,55],[3.929,50]]);
   assert.deepEqual([chart.at(-1).time,chart.at(-1).pitch],[153.504,55]);
   assert(!R.musicAt(song,155.6).sounding);
   assert.notEqual(R.musicAt(song,3).index,R.musicAt(song,4).index);
+});
+
+test('El ensayo conserva los 29 ataques revisados y sus botones en ambos niveles',()=>{
+  // Índice de la melodía, ataque en ms, botón de Tranquilo y botón de Reto.
+  const ataques=[
+    [15,2730,4,4],[26,5679,0,1],[55,10093,3,3],[60,12345,0,4],[65,13553,2,3],
+    [81,17192,3,4],[103,22631,4,4],[123,28247,0,3],[127,29309,2,2],[132,30667,0,2],
+    [141,33115,4,4],[150,35543,0,4],[169,40384,4,2],[171,41307,2,3],[185,45259,0,4],
+    [256,61037,3,3],[261,63318,0,4],[266,64512,1,1],[269,65309,3,2],[331,78111,3,3],
+    [332,79618,0,1],[417,101167,0,3],[426,103600,4,2],[435,106020,0,2],[453,110899,3,3],
+    [469,115754,2,3],[475,118181,0,3],[515,130292,3,3],[531,135151,0,3],
+  ];
+  assert.equal(ataques.length,29);
+  assert.equal(ataques.filter(a=>a[2]).length,17);
+  for(const [index,ms,easy,hard] of ataques){
+    const [start,,,a,b]=songs.ensayo.lead[index];
+    assert.deepEqual([start,a,b],[ms,easy,hard]);
+  }
 });
 
 for(const name of ['feliz','ensayo']){
@@ -59,7 +77,11 @@ for(const name of ['feliz','ensayo']){
         const previous=Array(4).fill(-Infinity);
         let last=-Infinity;
         for(const n of state.notes){
-          assert(n.time-last>=(mode==='hard'?.19:.59));
+          if(name==='ensayo'&&mode==='easy'&&n.time===22.631){
+            // La melodía se adelanta al acompañamiento. Quedan 42 ms entre ventanas.
+            assert.equal(last,22.089);
+            assert(n.time-last>2*state.settings.window);
+          }else assert(n.time-last>=(mode==='hard'?.19:.59));
           assert(n.time-previous[n.lane]>=.56);
           last=previous[n.lane]=n.time;
           const t=n.time+offsetMs/1000;

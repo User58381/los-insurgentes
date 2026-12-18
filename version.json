@@ -1,5 +1,5 @@
 {
-  "version": "v26-a707212416d764e4",
+  "version": "v26-b25a35fb1a186e1e",
   "assets": {
     "adventure-save.js": "15479788d8374b36f029",
     "ajedrez.css": "e1dec18c39da8f547196",
@@ -185,7 +185,7 @@
     "servidor/src/copa-partida.mjs": "49187cb9cdc2ab55d55f",
     "style.css": "20d4c8834adb3a01d8dd",
     "theater-engine.js": "2882e996c92fa2f05c2c",
-    "theater-song.js": "4aa5ecbbb033e274c391",
+    "theater-song.js": "060ca100311d476e7bb7",
     "theater-ui.js": "c02ce4ce72c47a50b0bb",
     "tomatodo.css": "16841ff21e98b51c3437",
     "tomatodo.js": "891f3dbb58b5a74ec123",

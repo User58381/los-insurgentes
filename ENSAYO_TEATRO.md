@@ -20,7 +20,7 @@ Pulsa al coincidir el centro de la flecha en movimiento con el de su silueta de 
 
 | Canción | Duración de audio | Notas de la guía | Primer toque | Último toque |
 | --- | --- | --- | --- | --- |
-| Ensayo con el maestro Ángel | 2 min 36 s | 609 | 2.874 s | 153.504 s |
+| Ensayo con el maestro Ángel | 2 min 36 s | 609 | 2.730 s | 153.504 s |
 | Feliz Navidad · Gameboy | 2 min 49.6 s | 649 | 2.614 s | 168.014 s |
 
 Los dos archivos son instrumentales. La transcripción sigue al instrumento principal y sus respuestas. En el ensayo se estimó una base cercana a 99 pulsos por minuto con tiempos locales. En Feliz Navidad la referencia es de unos 148. Se revisaron las alturas, las entradas y las duraciones en cada mezcla. La separación de adornos y octavas superpuestas es una interpretación musical.
