@@ -31,6 +31,10 @@ const schema = [
      slot INTEGER PRIMARY KEY CHECK (slot=1), rev INTEGER NOT NULL CHECK (rev>=0),
      pieces TEXT NOT NULL, stamps TEXT NOT NULL
    )`,
+  // Una marca por cuenta. No se guardan nombres, horarios ni reproducciones.
+  `CREATE TABLE IF NOT EXISTS sala_copa_estreno_2026 (
+     member_hash TEXT PRIMARY KEY
+   ) WITHOUT ROWID`,
   `CREATE TABLE IF NOT EXISTS sala_holiday_2026 (
      member_hash TEXT PRIMARY KEY, stars INTEGER NOT NULL CHECK (stars BETWEEN 1 AND 4095),
      gold INTEGER NOT NULL CHECK (gold IN (0,1)), rev INTEGER NOT NULL,

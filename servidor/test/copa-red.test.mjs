@@ -315,3 +315,37 @@ test('El oro ganado también se puede llevar y quitar con el regalo de Navidad',
   assert.equal(off.wallet.gold,false);assert.ok(off.wallet.canGold);assert.equal(off.wallet.gear,'noel');
   assert.equal(off.wallet.spent,0);
 });
+
+test('El estreno de la Copa se marca por cuenta, no por celular, sin premios ni cambios del otro evento',async t=>{
+  const {env,send}=school(t);
+  const enter=i=>send({action:'join',studentId:i===8?teacher:student(i)});
+  const a=await enter(0);
+  assert.equal(a.cupFilmSeen,false);
+  const resume=token=>send({action:'resume',token});
+  assert.equal((await resume(a.token)).cupFilmSeen,false);
+  const mark={action:'cupFilm',token:a.token};
+  await send(mark,403,'https://example.net');
+  await send({...mark,member_hash:'otra'},400);
+  assert.equal((await resume(a.token)).cupFilmSeen,false);
+  assert.equal((await send(mark)).cupFilmSeen,true);
+  assert.equal((await send(mark)).cupFilmSeen,true);
+  const again=await resume(a.token);
+  assert.equal(again.cupFilmSeen,true);
+  assert.deepEqual(again.holiday,a.holiday);
+  assert.deepEqual(again.cloud,a.cloud);
+  const other=await enter(1);
+  assert.equal(other.cupFilmSeen,false);
+  assert.equal((await enter(0)).cupFilmSeen,true);
+  await send(mark,401);
+  assert.equal(env.DB.prepare('SELECT COUNT(*) AS n FROM sala_copa_estreno_2026').first().n,1);
+  for(const table of ['sala_holiday_2026','sala_gold_2026','sala_awards','copa_compras_v1']){
+    assert.equal(env.DB.prepare('SELECT COUNT(*) AS n FROM '+table).first().n,0,table);
+  }
+  const prof=await enter(8);
+  assert.equal(prof.cupFilmSeen,false);
+  await send({action:'cupFilm',token:prof.token});
+  assert.equal((await enter(8)).cupFilmSeen,true);
+  const pass=await send({action:'join',studentId:guest,avatar:'boy'});
+  assert.equal(pass.cupFilmSeen,undefined);
+  await send({action:'cupFilm',token:pass.token},403);
+});

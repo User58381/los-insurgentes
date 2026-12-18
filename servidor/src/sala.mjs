@@ -340,8 +340,11 @@ function sessionResponse(env, identity, peers, groupsScore, personal, guestPoint
   const guest = identity.group === 'G';
   const holiday = member && GROUPS.includes(identity.group) && (!identity.role || identity.role === 'student')
     ? readHoliday(env.DB, member, identity.playerId) : undefined;
+  const cupFilmSeen = member && GROUPS.includes(identity.group)
+    ? !!env.DB.prepare('SELECT 1 AS viewed FROM sala_copa_estreno_2026 WHERE member_hash=?').bind(member).first()
+    : undefined;
   return {
-    goldCloud:1, holiday,
+    goldCloud:1, holiday, cupFilmSeen,
     ...identity, copa:1, scoring:2, league:1, goldOutfit:1, goldRegistry:1, staffGold:1, recreo:1, cartasDiez:1, courtTree:1, ...courtView(env), transport:'ws', classmates:guest ? [] : classmates(env),
     personalPoints: guest ? guestPoints : personal.results[0].points, cloud:guest ? null : cloudFrom(personal.results[0]),
     ...onlineList(visiblePeers(peers.results, guest)),
@@ -920,7 +923,7 @@ export default {
       if (report && (url.search || url.hash || request.headers.has('Upgrade'))) fail('invalid_request');
       if (!report && !['/', '/api/sala'].includes(path)) fail('not_found');
       if (request.method === 'OPTIONS') return response(request, null, 204);
-      if (request.method === 'GET' && path === '/') return response(request, { ok: true, servicio: 'Sala Los Insurgentes', copa:1, scoring:2, league:1, goldOutfit:1, goldRegistry:1, goldCloud:1, staffGold:1, recreo:1, cartasDiez:1, courtTree:1 }, 200);
+      if (request.method === 'GET' && path === '/') return response(request, { ok: true, servicio: 'Sala Los Insurgentes', copa:1, cupFilm:1, scoring:2, league:1, goldOutfit:1, goldRegistry:1, goldCloud:1, staffGold:1, recreo:1, cartasDiez:1, courtTree:1 }, 200);
       if (request.method !== 'POST') fail('invalid_request');
       if (Number(request.headers.get('Content-Length')) > 2048) fail('invalid_request');
       const text = await request.text();
@@ -940,6 +943,16 @@ export default {
           if(path!=='/api/sala'||origin!==ORIGIN)fail('forbidden');
           result=await copa(env,input);
           break;
+        case 'cupFilm': {
+          if(path!=='/api/sala'||origin!==ORIGIN)fail('forbidden');
+          if(Object.keys(input).some(k=>k!=='action'&&k!=='token'))fail('invalid_request');
+          const {active}=authenticated(env,await sessionHash(input.token),Date.now());
+          if(!GROUPS.includes(active.group_id))fail('forbidden');
+          env.DB.prepare('INSERT OR IGNORE INTO sala_copa_estreno_2026(member_hash) VALUES (?)')
+            .bind(active.member_hash).run();
+          result={cupFilmSeen:true};
+          break;
+        }
         case 'courtTree':
           if(path!=='/api/sala'||origin!==ORIGIN)fail('forbidden');
           result=await editCourtTree(env,input);
