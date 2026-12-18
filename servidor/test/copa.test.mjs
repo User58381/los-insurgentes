@@ -3,6 +3,12 @@ import assert from 'node:assert/strict';
 import * as M from '../src/copa-motor.mjs';
 
 const press=(x=0,f=0,jump=false)=>({x,f,jump});
+const agility=p=>{
+  const h=M.challenges[p.gate];
+  if(!h||h.kind==='pad')return false;
+  const d=h.s+p.z;
+  return d>1&&d<(h.kind==='bridge'?1.64:2.34);
+};
 const cross=(p,t,answer)=>M.stepRace(p,press(0,1),t,{answer});
 test('Puerta individual y rescate de 1.50 s sin arrastrar al compañero',()=>{
   const a=M.racePlayer(),b=M.racePlayer();
@@ -180,7 +186,7 @@ test('Copa completa contra CPU con reingreso, sin premios de práctica y límite
     while(m.phase!=='done'&&m.elapsed<duration('cup','flash')){
       if(m.stage===0&&m.phase==='play'){
         const {p,q}=me,delta=(p.gate===5?0:M.center(q.answer))-p.x;
-        const hop=M.pencils.some(n=>n+p.z<2.3&&n+p.z>1)||M.FINISH+p.z<2.65;
+        const hop=agility(p)||M.pencils.some(n=>n+p.z<2.3&&n+p.z>1)||M.FINISH+p.z<2.65;
         me.input=press(M.clamp(delta,-1,1),1,p.on&&hop);
         if(p.gate>count){
           assert.ok(m.t-stamp>=4000&&m.t-stamp<=6000);
@@ -213,7 +219,7 @@ test('Ver resultado en tres momentos conserva supervivencia, precisión, podio y
       const {p,q}=m.rows[0];
       if(!m.stage){
         const x=(p.gate===5?0:M.center(q.answer))-p.x;
-        m.rows[0].input=press(M.clamp(x,-1,1),1,p.on&&M.FINISH+p.z<2.53);
+        m.rows[0].input=press(M.clamp(x,-1,1),1,p.on&&(agility(p)||M.FINISH+p.z<2.53));
       }else if(m.stage===1)m.rows[0].input=press(m.t<820?1:0,0);
       else if(m.t===380)m.rows[0].input=press(0,0,true);
       rules.advance(m);
@@ -360,4 +366,87 @@ test('El grado en el piso lo fijan los alumnos reales y las CPU no lo bajan. Una
       assert.deepEqual(r.q.options.map(Number),m.board.cells);
     }
   }
+});
+
+const saved=(gate,lane=1)=>{
+  const cp=[0,28+M.DOOR_EXIT,64,94,122,144+M.DOOR_EXIT][gate];
+  return {...M.racePlayer(),gate,route:lane,correct:gate,tries:gate,cp,maxS:cp,x:M.center(lane),z:-cp};
+};
+test('Sin saltar se cae en el rodillo, puente, molino y valla. Vuelve al último acierto, incluso con escudo',()=>{
+  for(const gate of [1,2,4,5])for(const lane of [0,1,2]){
+    const p=saved(gate,lane);
+    for(let t=20,n=0;n<2;n++){
+      p.shield=1e6;
+      while(!p.fx&&t<15000){cross(p,t,1);t+=M.STEP;}
+      assert.equal(p.fx?.mode,'void');
+      assert.equal(p.event.reason,M.challenges[gate].kind);
+      const start=p.fx.t;
+      while(p.fx&&t<15000){cross(p,t,1);t+=M.STEP;}
+      assert.equal(p.event.at-start,1060);
+      assert.equal(p.gate,gate);assert.equal(p.tries,gate);assert.equal(p.correct,gate);
+      assert.equal(-p.z,p.cp);assert.equal(p.x,gate===1||gate===5?M.center(lane):0);
+      assert.equal(p.on,true);assert.equal(M.raceFloor(p.x,p.z),0);
+      assert.equal(p.finish,0);
+    }
+  }
+});
+test('Un salto a tiempo libra cada mecanismo en los tres carriles con las mismas colisiones en el cliente',()=>{
+  for(const gate of [1,2,4,5])for(const lane of [0,1,2])for(let offset=0;offset<3000;offset+=100){
+    const p=saved(gate,lane),local=structuredClone(p);
+    const h=M.challenges[gate];
+    let jumps=0;
+    for(let t=20;t<=3400;t+=M.STEP){
+      const hop=p.on&&agility(p);
+      if(hop){assert.equal(M.raceCue(p)?.jump,true);jumps++;}
+      const u=press(0,1,hop);
+      M.stepRace(p,u,t+offset,{answer:lane});M.stepRace(local,u,t+offset,null);
+      assert.ok(!p.fx&&!local.fx);
+      assert.equal(local.z,p.z);assert.equal(local.y,p.y);
+      if(-p.z>h.s+2.1&&p.on)break;
+    }
+    assert.equal(jumps,1);assert.ok(-p.z>h.s+2.1);assert.ok(p.on);
+    assert.equal(p.gate,gate);assert.equal(p.tries,gate);
+  }
+  assert.ok(M.struck(1.22,.4,M.MILLS,0)!==M.struck(1.22,.4,M.MILLS,720));
+});
+test('El puente tiene vacío real. Cada trampolín de estrella cruza el segundo hueco sin contestar por ti',()=>{
+  for(const x of [-6,-2.2,0,2.2,6]){
+    assert.equal(M.raceFloor(x,-71),-Infinity);assert.equal(M.raceFloor(x,-103),-Infinity);
+  }
+  for(const lane of [0,1,2]){
+    const p=saved(3,lane);
+    let high=0,launch=0;
+    for(let t=20;t<3000;t+=20){
+      cross(p,t,0);high=Math.max(high,p.y);
+      if(p.fx){assert.equal(p.fx.mode,'pad');launch=p.fx.t;}
+      if(launch&&!p.fx){
+        assert.equal(-p.z,M.PADS[3]);assert.equal(t-launch,1040);break;
+      }
+    }
+    assert.ok(launch>0&&high>3&&p.on);assert.equal(p.x,M.center(lane));
+    assert.equal(p.tries,3);assert.equal(p.gate,3);assert.equal(p.correct,3);
+  }
+  const gap={...saved(3),x:2.2};
+  for(let t=20;t<=3200;t+=20){
+    cross(gap,t,1);
+    if(gap.event?.type==='return')break;
+  }
+  assert.equal(gap.event?.type,'return');assert.equal(gap.z,-94);assert.equal(gap.gate,3);
+});
+test('La pregunta siguiente se conserva tras caer y no se cobra de nuevo el acierto de la puerta',()=>{
+  const rules=createRules(M,A);
+  const m=rules.newGame({seed:5,game:'race',format:'normal',profiles:[{group:'3A'}]});
+  const r=m.rows[0],lane=r.q.answer;
+  Object.assign(r.p,{x:M.center(lane),z:-26.87,vz:-4,cp:22});
+  let q=null,falls=0;
+  for(let i=0;i<640;i++){
+    r.input=press(0,1);rules.advance(m);
+    if(r.p.gate===1){
+      if(!q)q=r.q;
+      assert.equal(r.q,q);assert.equal(r.q.index,1);
+      assert.equal(r.p.correct,1);assert.equal(r.p.tries,1);
+      if(r.p.event?.at===m.t&&r.p.event?.type==='return'&&++falls===2)break;
+    }
+  }
+  assert.equal(falls,2);assert.equal(r.p.gate,1);assert.equal(r.points,0);
 });

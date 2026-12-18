@@ -3,7 +3,7 @@
 export const LIMIT=12;
 export const GAMES=['race','floor','roller'];
 export const TITLES=['La carrera de la corona','¡Piso o plop!','El rodillo desatado'];
-export const HINTS=['¡Corre hacia la respuesta y alcanza la corona!','¡Busca el resultado y quédate encima!','¡Salta y resuelve para frenar el rodillo!'];
+export const HINTS=['¡Elige la respuesta, salta los obstáculos y toca la corona!','¡Busca el resultado y quédate encima!','¡Salta y resuelve para frenar el rodillo!'];
 export const INTRO=3000,INTERMISSION=3000,FINAL=4000;
 const plans={
   normal:{race:85000,floor:[7000,6500,6000,5500,5000,4500],roller:56000},
@@ -102,13 +102,17 @@ export function createRules(M,A){
     if(m.stage===0){
       const s=-p.z,target=GATES[p.gate]??FINISH,left=target-s;
       const free=left>13?Math.sin(s*.172+slot*2.39996)*3.97+b.offset:0;
-      const goal=p.gate===5?0:(left>13?free:center(b.aim)+b.offset);
+      const h=M.challenges[p.gate],dist=h?h.s-s:Infinity;
+      const runup=h&&dist<5.8&&dist>(h.kind==='bridge'?-2.1:-1.68);
+      const goal=p.gate===5?0:runup?h.kind==='pad'?center(M.lane(p.x)):p.x:
+        left>13?free:center(b.aim)+b.offset;
       if(t<b.lag||(p.gate<5&&left>7&&left<8.2&&b.pause>0)){b.pause-=STEP;return idle;}
       const dx=goal-p.x,d=Math.abs(dx);
       let jump=false;
       for(let i=0;i<M.pencils.length;i++)if(M.pencils[i]-s>1.2&&M.pencils[i]-s<2.2&&b.brave)jump=true;
+      if(runup&&h.kind!=='pad'&&dist<=(h.kind==='bridge'?1.56:2.39)&&dist>.64)jump=true;
       if(p.gate===5&&left<2.5&&d<1.7)jump=true;
-      const f=left<2.9&&d>1.05?.09:b.speed;
+      const f=runup?1:left<2.9&&d>1.05?.09:b.speed;
       return {x:clamp(dx*.93,-.95,.95),f,jump:p.on&&jump};
     }
     if(m.stage===1){

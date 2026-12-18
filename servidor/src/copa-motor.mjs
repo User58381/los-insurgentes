@@ -73,17 +73,68 @@ function walkThrough(p,t,authority){
   if(!authority||k<1||!p.on)return;
   if(!p.mistakes)p.correct++;
   notice(p,t,p.assist?'help':'right',{gate:p.gate,pick:d.pick});
-  p.route=d.pick;p.passed=t;p.boost=t+850;p.door=null;
+  p.route=d.pick;p.passed=t;p.boost=t+(p.gate===4?280:850);p.door=null;
   p.gate++;p.cp=line+DOOR_EXIT;p.maxS=Math.max(p.maxS,p.cp);
   p.assist=false;p.mistakes=0;
 }
 export const mix=(a,b,k)=>a+(b-a)*k;
 export const smooth=k=>k*k*(3-2*k);
 export const ramp=s=>Math.max(0,Math.min(1.15,(s-3)*.23,(16-s)*.23));
+// Cinco tramos de agilidad. Cada reto vive entre una respuesta ya resuelta
+// y la próxima elección. El reloj de la sala anima y mueve las mismas piezas.
+export const GEAR=39,BRIDGE=[66,70,72,75],PADS=[99,101,105,106.4],MILLS=130,FENCE=151;
+export const challenges=[
+  null,
+  {kind:'gear',s:GEAR,early:3.15,late:1.43},
+  {kind:'bridge',s:BRIDGE[1],early:2.28,late:.3},
+  {kind:'pad',s:PADS[0]},
+  {kind:'mill',s:MILLS,early:3,late:2.08},
+  {kind:'fence',s:FENCE,early:3.12,late:1.14}
+];
+export const gearAngle=t=>t*.00235;
+export const millAngle=(i,t)=>i*1.73+(i===1?-1:1)*t*.00218;
+export const padLane=x=>Math.abs(x-center(lane(x)))<=1.99?lane(x):-1;
+export function raceCue(p){
+  if(p.finish||p.fx||p.door)return null;
+  const h=challenges[p.gate];
+  if(h){
+    const d=h.s+p.z;
+    if(d<8.9&&d>(h.kind==='pad'?-2:h.kind==='bridge'?-.16:-.38)){
+      return {kind:h.kind,jump:p.on&&d<=h.early&&d>=h.late};
+    }
+  }
+  if(p.gate===5&&FINISH+p.z<4.95){
+    return {kind:'crown',jump:p.on&&FINISH+p.z<2.9&&Math.abs(p.x)<1.94};
+  }
+  return null;
+}
+export function struck(x,y,s,t){
+  // Barril con tres ruedas dentadas y un eje acolchado continuo.
+  if(Math.abs(s-GEAR)<.92){
+    if(Math.abs(s-GEAR)<.54&&y<.72)return 'gear';
+    if(Math.abs(x-center(lane(x)))<.84){
+      const a=gearAngle(t);
+      for(let i=0;i<6;i++){
+        const angle=a+i*TAU/6;
+        if(Math.abs(GEAR-s-.48*Math.sin(angle))<.38&&y<.56+.48*Math.cos(angle))return 'gear';
+      }
+    }
+  }
+  if(Math.abs(s-MILLS)<1.78&&y<.73){
+    const i=lane(x),dx=x-center(i),dz=MILLS-s;
+    if(dx*dx+dz*dz<.69**2)return 'mill';
+    const a=millAngle(i,t),c=Math.cos(a),u=Math.sin(a);
+    // Ejes locales del aspa. El corredor aporta 22 cm de radio.
+    if(y<.61&&Math.abs(dx*c+dz*u)<1.65&&Math.abs(dz*c-dx*u)<.46)return 'mill';
+  }
+  if(Math.abs(s-FENCE)<.43&&y<.68)return 'fence';
+  return '';
+}
 export function raceFloor(x,z){
   const s=-z;
   if(Math.abs(x)>6.78||s< -6||s>FINISH+4)return -Infinity;
   if(s>57&&s<64&&Math.abs(x-center(lane(x)))>1.85)return -Infinity;
+  if(s>BRIDGE[1]&&s<BRIDGE[2]||s>PADS[1]&&s<PADS[2])return -Infinity;
   if(s>86&&s<94){
     const dx=x-center(lane(x)),ds=Math.min(Math.abs(s-87.99),Math.abs(s-91.94));
     if(dx*dx+ds*ds>2.14**2)return -Infinity;
@@ -111,9 +162,10 @@ function bounce(p,t){
     p.x=mix(e.ox,e.x,Math.sin(k*Math.PI));
     p.z=e.oz-8*k;p.y=.13+Math.abs(Math.sin(3*k*Math.PI))*1.24;
     p.vy=Math.cos(3*k*Math.PI)*4;p.dir=Math.sin(k*TAU)*.9;
-  }else if(e.mode==='spring'){
+  }else if(e.mode==='spring'||e.mode==='pad'){
     p.x=mix(e.ox,e.x,smooth(k));p.z=mix(e.oz,-e.s,k);
-    p.y=from*(1-k)+Math.sin(k*Math.PI)*4.15;p.vy=11*Math.cos(k*Math.PI);
+    const h=e.mode==='pad'?3.16:4.15;
+    p.y=from*(1-k)+Math.sin(k*Math.PI)*h;p.vy=h*Math.PI*1000/e.duration*Math.cos(k*Math.PI);
     p.spin=TAU*smooth(k);
   }else{
     const fall=e.mode==='void',bump=e.mode==='bump';
@@ -129,12 +181,19 @@ function bounce(p,t){
   Object.assign(p,runner(x,-e.s,ramp(e.s)),{land:1,fx:null,shield:t+1460});
   if(e.mode==='void'||e.mode==='wrong')notice(p,t,'return');
 }
-export const pencils=[10,18,74,80];
+export const pencils=[10,18,76,81];
 export function hazard(i,t){
   const dir=i%2?-1:1,v=Math.sin(t*(.0023+i*.00017)+i*2.33);
   const s=pencils[i],y=ramp(s);
   if(i<2)return {s,x:dir*(3.54+2.5*v),y,half:1.16,tilt:.48*v*dir};
   return {s,x:dir*(5.93+1.95*v),y,half:2.63,tilt:0};
+}
+function retry(p,t,reason){
+  const last=p.gate-1,through=isDoor(last)&&Math.abs(p.cp-GATES[last]-DOOR_EXIT)<.01;
+  // El siguiente ejercicio ya está activo. Ni el rescate ni la animación
+  // vuelven a evaluar la puerta ni cambian sus aciertos o sus intentos.
+  const x=through&&p.route>=0?center(p.route):0;
+  notice(p,t,'void',{reason});rescue(p,t,'void',1060,p.cp,x);
 }
 export function stepRace(p,u,t,q){
   if(p.finish){
@@ -163,7 +222,18 @@ export function stepRace(p,u,t,q){
     dx=clamp((center(p.route)-p.x)*2.33,-1,1);
   }
   const jump=move(p,dx,df,u.jump,raceFloor,p.boost>t?7.3:5.45);
-  if(jump){notice(p,t,'jump');p.effort++;}
+  if(jump){
+    // La franja de flechas ante las aspas permite sobrevolar el barrido
+    // completo, incluso al cambiar de carril un poco antes del despegue.
+    if(g===4&&old>=MILLS-3.35&&old<MILLS){p.vy+=1.62;p.y+=1.62*DT;}
+    notice(p,t,'jump');p.effort++;
+  }
+  // En la tabla de salida, conservar impulso al saltar en diagonal.
+  // No se inicia un salto sin pulsar el botón.
+  if(!p.on&&p.y>=0&&df>.48){
+    if(g===2&&old>BRIDGE[1]-2.8&&old<BRIDGE[2])p.vz=Math.min(p.vz,-5.65);
+    if(g===4&&old>=MILLS-3.35&&old<MILLS+1.8)p.vz=Math.min(p.vz,-5.65);
+  }
   if(Math.hypot(u.x,u.f)>.2)p.effort++;
   p.z=Math.min(p.z,p.cp>0?-Math.min(old,p.cp):3.8);
   if(last)p.z=Math.max(p.z,-FINISH);
@@ -177,7 +247,13 @@ export function stepRace(p,u,t,q){
   if(last&&s>FINISH-5)p.x=clamp(p.x,-3.65,3.65);
   if(p.on&&s>=0)p.maxS=Math.max(p.maxS,Math.min(line||FINISH,s));
   if(p.y< -1.1){
-    notice(p,t,'void');rescue(p,t,'void',1060,p.cp,0);return;
+    retry(p,t,g===2?'bridge':g===3?'pad':'edge');return;
+  }
+  const hit=struck(p.x,p.y,s,t);
+  if(hit){retry(p,t,hit);return;}
+  if(g===3&&s>=PADS[0]&&s<=PADS[1]&&p.on&&df>.1&&padLane(p.x)>=0){
+    notice(p,t,'pad');
+    rescue(p,t,'pad',1040,PADS[3],center(padLane(p.x)));return;
   }
   if(p.shield<=t&&(p.on||p.y<2.3)){
     for(let i=0;i<pencils.length;i++){
