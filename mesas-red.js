@@ -219,7 +219,7 @@
 
   function receive(next, sent, req) {
     incoming=next?.phase==='lobby'&&next.host!==self()&&Array.isArray(next.roster)&&
-      !next.roster.some(row=>row[0]===self())?next.id:'';
+      !next.roster.some(row=>row[0]===self())?next.id:!next?base.invitedCup?.()||'':'';
     const ours = !!pending && req === pending;
     if (ours) pending = null;
     const prior = room;

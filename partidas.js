@@ -41,7 +41,20 @@
   if(typeof module==='object' && module.exports){module.exports={games,clock,ropeTurn,direction};return;}
 
   const K=window.SchoolKeyboard;
-  let hooks, dialog, invite, launch, ui, canvas, ctx;
+  let hooks, dialog, invite, launch, ui, canvas, ctx, cup=null, skippedCup='';
+  const availableCup=()=>!!(cup&&cup.id!==skippedCup&&cup.until>performance.now()&&!match&&!pending&&!round);
+  function cupInvite(note){
+    cup=note&&Number.isFinite(note.starts)&&Number.isFinite(note.now)
+      ?{...note,until:performance.now()+Math.max(0,note.starts-note.now)}:null;
+  }
+  function goCup(){
+    if(pending||round||own())return;
+    const entry=availableCup()?{invite:cup}:{friends:true};
+    if(cup)skippedCup=cup.id;
+    if(isOpen())dismiss();
+    if(hooks.menu.open)hooks.menu.close();
+    invite.hidden=true;hooks.openCup?.(entry);
+  }
   let match=null, myRow=null, pending=null, chosen='', solo=null, bypass=false;
   let screen='', dismissed='', pendingLeave=false, engaged=false, round=null;
   let frame=0, offset=null, lastReceipt=0, pulse=0, result=null, lastHint='', people=new Map(), narration=null;
@@ -141,8 +154,12 @@
       small.textContent=game==='rope'?'Último en pie':game==='football'?'Partido en vivo':'Por equipos';
       btn.append(small);btn.addEventListener('click',()=>open(game));ui.list.append(btn);
     }
-    invite.children[1].addEventListener('click',()=>open());
-    invite.children[2].addEventListener('click',()=>{dismissed=match?.id;invite.hidden=true;});
+    const cupButton=document.createElement('button');
+    cupButton.type='button';cupButton.dataset.game='copa';
+    cupButton.innerHTML='Copa Insurgente 3D<small>Hasta 12 en línea</small>';
+    cupButton.addEventListener('click',goCup);ui.list.prepend(cupButton);
+    invite.children[1].addEventListener('click',()=>availableCup()?goCup():open());
+    invite.children[2].addEventListener('click',()=>{if(availableCup())skippedCup=cup.id;else dismissed=match?.id;invite.hidden=true;});
     ui.go.addEventListener('click',confirm);
     ui.read.addEventListener('click',readRules);
     ui.solo.addEventListener('click',()=>{
@@ -175,8 +192,10 @@
   }
   function showInvite(show=true){
     if(!invite)return;
-    const display=Boolean(show&&match?.phase==='lobby'&&!myRow&&match.id!==dismissed&&
-      !isOpen()&&ready()&&hooks.canInvite()&&now()<match.endAt);
+    const isCup=availableCup();
+    const display=Boolean(show&&(isCup||match?.phase==='lobby'&&!myRow&&match.id!==dismissed&&now()<match.endAt)&&
+      !isOpen()&&(isCup||ready())&&hooks.canInvite());
+    if(display&&isCup)write(invite.children[0],'Copa Insurgente 3D · '+cup.count+' de '+cup.slots+' · '+Math.ceil((cup.until-performance.now())/1000)+' s');
     hide(invite,!display);
   }
   function syncInvite(){
@@ -305,7 +324,7 @@
     pending=match=myRow=solo=result=offset=null;people.clear();
     chosen=dismissed='';pendingLeave=engaged=false;
     lastReceipt=jumpAt=sentTurn=lastGoal=lastShot=0;
-    launch.hidden=invite.hidden=true;
+    cup=null;skippedCup='';launch.hidden=invite.hidden=true;
     invite.children[0].textContent=ui.roster.textContent=ui.sign.textContent=ui.note.textContent='';
   }
 
@@ -719,7 +738,7 @@
     hide(ui.message,!message);write(ui.message,message);
   }
   window.SchoolPartidas={
-    init,request,receive,showInvite,reset,period,close,open,offer,key,pad,isOpen,canPlay:ready,
+    cupInvite,invitedCup:()=>availableCup()?cup.id:'',init,request,receive,showInvite,reset,period,close,open,offer,key,pad,isOpen,canPlay:ready,
     inTeam:()=>round?.open?round.game:null,score,
     add(points=0,done=false){if(round?.open)score(round.points+points,done);}
   };

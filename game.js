@@ -532,20 +532,22 @@
     trompoPaused=!trompoPaused;clearInput();renderTrompo();syncMusic();
     keyboard.focus($('trompo-action').disabled?$('trompo-pause'):$('trompo-action'),false);
   }
-  function openArcade(selected='mario'){
+  function openArcade(selected='mario',cupEntry=null){
     if(state.phase!=='play'||state.quiz||window.SaltosArcade.isOpen())return;
     if(mapOpen)closeMap();
     clearInput();state.phase='arcade';enableWorldControls(false);
     window.PacmanArcade.warm(music);
     const team=window.SchoolPartidas?.inTeam()==='saltos';
     if(team)$('arcade-pacman').disabled=true;
+    $('arcade-copa').disabled=team;
     window.SaltosArcade.open({
-      selected,recordStore:studentProfile?.role==='guest'?null:progressStore,
+      selected,cupEntry,cupSource:()=>({characters:C,game:G,images,actor:state.player,day:state.schoolDay}),
+      recordStore:studentProfile?.role==='guest'?null:progressStore,
       sound:playTone,music,playMaze:()=>openPacman(true),
       onClose(){
         music.stopVoices();state.phase='play';clearInput();enableWorldControls(true);
         resumeWorldMusic();syncUI();canvas.focus({preventScroll:true});
-        if(team){$('arcade-pacman').disabled=false;finishTeam('saltos');}
+        if(team){$('arcade-pacman').disabled=false;$('arcade-copa').disabled=false;finishTeam('saltos');}
       }
     });
     syncMusic();syncUI();
@@ -1374,7 +1376,7 @@
       gamepadButtons=pressed.slice();return {x:0,y:0,run:false};
     }
     if(window.SaltosArcade?.isOpen()){
-      window.SaltosArcade.pad({x,y,confirm:edge(0),jump:!!pressed[0],pause:edge(9),back:edge(1),timestamp});
+      window.SaltosArcade.pad({x,y,confirm:edge(0),jump:!!pressed[0],select:edge(2),next:edge(5),previous:edge(4),pause:edge(9),back:edge(1),timestamp});
       gamepadButtons=pressed.slice();return {x:0,y:0,run:false};
     }
     if(window.PacmanArcade.isOpen()){
@@ -1826,7 +1828,7 @@
       return {room:scene,x:Math.round(player.x),y:Math.round(player.y),dir:player.facing,avatar:player.style==='girl'?'girl':'boy'};
     },
     sound:playTone,drawLeagueSprite:drawStudentSprite,
-    onTeamGame:startTeamGame,onTeamEnd:endTeamGame,
+    onTeamGame:startTeamGame,onTeamEnd:endTeamGame,onCup:entry=>openArcade('copa',entry),
     onModalChange:settingsVisibility,
     isPlaying:()=>state.phase==='play'&&!mapOpen&&!schoolEditorOpen&&!state.quiz&&!window.SchoolRecreo?.isOpen()&&!window.SchoolPartidas?.isOpen()&&!window.SchoolNavidad?.isOpen(),
     onResumeFailed(){ $('load-status').textContent='Ingresa con tu ID para continuar tu partida.'; },

@@ -900,7 +900,7 @@
         window.SchoolNavidad?.activateHoliday && Date.now()>=(current.holidayCheck||0);
       if(ask)current.holidayCheck=Date.now()+30000;
       const courtRev=window.PinoCancha?.revision();
-      const data = await movement({action: 'sync', token: current.token, ...hooks.position(), ...outfit, ...worldRequest,
+      const data = await movement({action: 'sync', token: current.token, copa:1, ...hooks.position(), ...outfit, ...worldRequest,
         ...(Number.isSafeInteger(courtRev)?{courtRev}:{}),
         ...(ask?{wantHoliday:1}:{}), ...(match?{match}:{}), ...(save?{save}:{}), ...(table?{table}:{}), ...(greeting ? {greeting} : {})});
       if (session !== current) return;
@@ -922,7 +922,10 @@
       if (data.court)window.PinoCancha?.receive(data.court);
       window.SchoolRecreo?.receive(data.table,table);
       if (data.league===1) current.league = true;
-      if (current.league) window.SchoolPartidas?.receive(data.match, sent, match);
+      if(current.league){
+        window.SchoolPartidas?.cupInvite?.(data.invite||null);
+        window.SchoolPartidas?.receive(data.match,sent,match);
+      }
       applyScore(data);
       lastResponse = Date.now();
       retryDelay = 0;
@@ -1162,7 +1165,7 @@
     for(const button of [ui.hudGold,ui.mapGold,ui.staffGold])button?.addEventListener('click',toggleOutfit);
     window.SchoolPartidas?.init({
       menu: dialog, insertBefore: ui.greet, onModalChange: hooks.onModalChange,
-      startGame: hooks.onTeamGame, endGame: hooks.onTeamEnd,
+      openCup: hooks.onCup, startGame: hooks.onTeamGame, endGame: hooks.onTeamEnd,
       sprite: hooks.drawLeagueSprite, sound: hooks.sound, notify: hooks.notify,
       self: () => session?.playerId, online: () => online.size,
       ready: () => Boolean(session?.league && channelReady()),
@@ -1265,7 +1268,78 @@
     if(owner!==session || !/^[a-f0-9]{64}$/.test(key))throw new Error('Sesión cerrada.');
     return crypto.subtle.importKey('raw',Uint8Array.from(key.match(/../g),h=>parseInt(h,16)),'AES-GCM',false,['decrypt']);
   }
+  // Sesión escolar existente, canal independiente para que una sincronización
+  // del patio no retrase el salto. Solo viajan intenciones, en orden y sin URL
+  // con credenciales. El contexto de sesión queda dentro de este cierre.
+  function cupLink(){
+    const owner=session;
+    if(!owner)return null;
+    let socket=null,retry=0,closed=false,controller;
+    function cut(){
+      const old=socket;socket=null;
+      if(old){
+        clearTimeout(old.timer);
+        for(const req of old.queue||[]){
+          clearTimeout(req.timer);req.reject(Error('Se perdió la conexión.'));
+        }
+        old.queue=[];
+        old.onopen=old.onmessage=old.onerror=old.onclose=null;
+        try{old.close(1000);}catch{}
+      }
+      controller?.abort();controller=null;
+    }
+    function connect(){
+      if(!owner.live||!window.WebSocket||performance.now()<retry||socket)return;
+      try{
+        const url=new URL(endpoint(),location.href);
+        if(url.protocol!=='https:')return;
+        url.protocol='wss:';
+        const ws=socket=new WebSocket(url.href);
+        // WebSocket entrega en orden. Un salto puede adelantarse al acuse
+        // pendiente del movimiento anterior, con una cola máxima de dos.
+        ws.queue=[];
+        ws.onmessage=e=>{
+          const req=ws.queue.shift();
+          if(!req)return;
+          clearTimeout(req.timer);
+          try{req.resolve(JSON.parse(e.data));}catch{req.reject(Error('Paquete incompleto'));cut();}
+        };
+        ws.timer=setTimeout(()=>{if(socket===ws)cut();},5500);
+        ws.onopen=()=>clearTimeout(ws.timer);
+        ws.onerror=ws.onclose=()=>{if(ws===socket){retry=performance.now()+2400;cut();}};
+      }catch{retry=performance.now()+3100;cut();}
+    }
+    async function call(cmd){
+      const op=cmd.op;
+      if(closed||session!==owner&&op!=='leave')throw Error('Cambió la sesión');
+      const packet={...cmd,token:owner.token,action:'copa'};
+      if(op==='frame')connect();
+      const ws=socket;
+      let data;
+      if(op==='frame'&&ws?.readyState===1){
+        data=await new Promise((resolve,reject)=>{
+          if(ws.queue.length>1)return reject(Error('Hay otra entrada en curso.'));
+          const timer=setTimeout(()=>{if(ws===socket)cut();},2100);
+          ws.queue.push({resolve,reject,timer});
+          try{ws.send(JSON.stringify(packet));}catch{cut();}
+        });
+      }else if(op==='frame'){
+        const abort=controller=new AbortController();
+        const timer=setTimeout(()=>abort.abort(),2200);
+        try{
+          const res=await fetch(endpoint(),{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},
+            body:JSON.stringify(packet),signal:abort.signal,credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store'});
+          data=await res.json();
+        }finally{clearTimeout(timer);if(controller===abort)controller=null;}
+      }else data=await post(packet,op==='leave');
+      if(closed||session!==owner||!data?.ok||!data?.cup)throw Error('Copa no disponible');
+      return data.cup;
+    }
+    return {call,cut,close(){closed=true;cut();},isFast:()=>socket?.readyState===1,
+      group:owner.group,role:owner.role};
+  }
   window.SchoolSala = {
+    cupLink,
     honorKey,registerGold,wearingGold,saveHoliday,refreshOutfit,
     greet,readyToSpeak:()=>Math.max(0,nextGreeting-Date.now()),recess:()=>!!session?.recreo,cardTable:()=>!!session?.cartasDiez,
     tableName:id=>online.get(id)?.label||'Compañero',

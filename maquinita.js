@@ -344,6 +344,13 @@
     clearInterval(timer);clearTimeout(durationTimer);
     game=null;scanner.limpiar();hint();show('cargando','Preparando la escuela…');
     pass?.close();
+    // Una llamada del mismo documento solo puede leer los milisegundos.
+    // La referencia queda invalidada al cambiar de ventana, turno o sesión.
+    w.schoolTurnLeft=source=>{
+      if(source!==w||frame.contentWindow!==w||frame.contentDocument!==doc||
+        w.location.origin!==location.origin||game!==w.SchoolSala||state()!=='jugando')return 0;
+      return Math.max(0,Math.floor(remaining()));
+    };
     w.addEventListener('maquinita-fin',onClosed);
     w.addEventListener('keydown',onKey,true);
     w.addEventListener('keyup',onKeyUp,true);

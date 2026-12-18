@@ -76,18 +76,48 @@
       waiting=false;text('arcade-notice','No cargó Mario. Toca su tarjeta para reintentar.');
     });
   }
+  let cup=null;
+  async function startCup(entry={}){
+    if(phase!=='menu'||$('arcade-copa').disabled)return;
+    const id=++launch;
+    waiting=true;phase='copa-load';text('arcade-notice','Preparando la Copa 3D…');
+    callbacks.music.activate?.();
+    try{
+      const path=window.SchoolAssets.url('copa-inicio.js');
+      const module=await import(new URL(path,document.baseURI).href);
+      const all=await module.load();
+      if(id!==launch||phase!=='copa-load')return;
+      menu.close();phase='copa';
+      cup=module.open(all,{
+        source:callbacks.cupSource(),music:callbacks.music,link:window.SchoolSala?.cupLink?.(),entry,
+        cabinet:window.frameElement?.dataset?.maquinita==='escolar',
+        onClose(toGames){
+          cup=null;
+          if(toGames)showMenu('copa');else close();
+        }
+      });
+    }catch{
+      if(id!==launch)return;
+      waiting=false;phase='menu';
+      if(!menu.open)menu.showModal();
+      text('arcade-notice','No cargó la Copa. Toca la tarjeta para reintentar.');
+    }
+  }
   function showMenu(selected){
     sound()?.stop();clear();phase='menu';s=null;waiting=false;resetFx();callbacks.music.stopVoices();
     if(dialog.open)dialog.close();
     menu.showModal();keyboard.focus($('arcade-'+selected),false);
+    if(!$('copa-cover').getAttribute('src'))$('copa-cover').src=window.SchoolAssets.url('assets/copa-portada.webp');
     text('arcade-notice',neutral);mazeCover();prepare(false);
   }
   function open(options){
     if(phase)return;
     callbacks=options;unlocked=1;best=0;records();showMenu(options.selected||'mario');
+    if(options.cupEntry)void startCup(options.cupEntry);
   }
   function close(maze=false){
     if(!phase)return;
+    cup?.dispose();cup=null;
     sound()?.stop();launch++;save();clear();phase='';s=null;waiting=false;resetFx();
     if(dialog.open)dialog.close();if(menu.open)menu.close();
     window.SaltosEscena?.clear();
@@ -95,7 +125,8 @@
     if(maze)out.playMaze();else out.onClose();
   }
   function back(){
-    if(phase==='menu'){close();return;}
+    if(phase==='copa'){cup?.back();return;}
+    if(phase==='menu'||phase==='copa-load'){close();return;}
     if(!s)return;
     save();showMenu('mario');
   }
@@ -310,6 +341,7 @@
     canvas.focus({preventScroll:true});
   }
   function tick(dt){
+    if(phase==='copa'){cup?.tick(dt);return;}
     if(phase!=='playing'){
       if(callbacks&&(!callbacks.music.enabled||callbacks.music.paused))sound()?.mute();
       return;
@@ -331,11 +363,14 @@
   }
 
   function key(event){
+    if(phase==='copa')return cup?.key(event)??true;
     const k=event.key.toLowerCase();
     if(k==='escape'||phase==='menu'&&k===' '){if(!event.repeat)back();return true;}
     if(phase==='menu'){
       if(k==='arrowleft'||k==='arrowright'){
-        keyboard.focus($(document.activeElement===$('arcade-mario')?'arcade-pacman':'arcade-mario'),false);
+        const cards=Array.from(menu.querySelectorAll('.arcade-options button:not(:disabled)'));
+        const next=(cards.indexOf(document.activeElement)+(k==='arrowleft'?-1:1)+cards.length)%cards.length;
+        keyboard.focus(cards[next],false);
         return true;
       }
       return keyboard.key(event,menu,{defaultTarget:$('arcade-mario')});
@@ -362,11 +397,14 @@
     return true;
   }
   function release(k){
+    if(phase==='copa'){cup?.release(k);return;}
     keys.delete(k);
     if((k==='arrowdown'||k==='s')&&selection!==-1)selectNone();
   }
   function selectNone(){selection=-1;for(const b of answers)b.classList.remove('selected');}
-  function pad({x=0,y=0,confirm:go=false,jump=false,back:leave=false,pause:stop=false}={}){
+  function pad(input={}){
+    if(phase==='copa'){cup?.pad(input);return;}
+    const {x=0,y=0,confirm:go=false,jump=false,back:leave=false,pause:stop=false}=input;
     if(leave){back();return;}
     const dx=Math.abs(x)>.4?Math.sign(x):0,dy=Math.abs(y)>.5?Math.sign(y):0;
     if(phase!=='playing'){
@@ -466,6 +504,7 @@
   dialog.addEventListener('cancel',e=>{e.preventDefault();back();});
   $('arcade-mario').addEventListener('click',()=>{if(!waiting)prepare(true);});
   $('arcade-pacman').addEventListener('click',()=>close(true));
+  $('arcade-copa').addEventListener('click',()=>startCup());
   $('arcade-exit').addEventListener('click',()=>close());
   $('saltos-back').addEventListener('click',back);
   $('saltos-start').addEventListener('click',()=>confirm());
@@ -486,5 +525,5 @@
   }
   window.addEventListener('pagehide',()=>sound()?.stop());
   window.SaltosArcade={open,isOpen,close,key,release,pad,tick,snapshot,
-    suspend(){clear();if(phase==='playing')pause();}};
+    suspend(){cup?.suspend();clear();if(phase==='playing')pause();}};
 })();

@@ -321,3 +321,27 @@ html.tactil #saltos-dialog #saltos-jump {font-size:clamp(17px,calc(20px * var(--
   html.tactil #arcade-dialog :is(.arcade-options small,#arcade-notice){font-size:calc(13px * var(--touch-scale))}
   html.tactil #arcade-dialog #arcade-exit{min-height:calc(45px * var(--touch-scale));font-size:calc(16px * var(--touch-scale))}
 }
+
+/* La tarjeta de la Copa es solo una miniatura hasta que se elige. */
+#arcade-dialog #arcade-copa{background:#2d205a;border-color:#fdcb5c}
+#arcade-dialog #copa-cover{display:block;width:100%;height:auto;max-height:33dvh;object-fit:cover;background:#6ce0ee}
+#arcade-dialog #arcade-copa strong{font-size:clamp(16px,2.85vmin,24px)}
+#arcade-dialog #arcade-copa:disabled{opacity:.42}
+@media(min-width:621px),(orientation:landscape){
+  html #arcade-dialog,html.tactil #arcade-dialog{width:min(970px,calc(100vw - 22px))}
+  html #arcade-dialog .arcade-options,html.tactil #arcade-dialog .arcade-options{grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(8px,1.6vw,18px)}
+  #arcade-dialog .arcade-options button{display:flex;flex-direction:column;align-items:stretch}
+  #arcade-dialog .arcade-options span{margin:auto}
+}
+@media(max-width:620px) and (orientation:portrait){
+  html.tactil #arcade-dialog .arcade-options,#arcade-dialog .arcade-options{grid-template-columns:1fr;gap:10px;margin:10px 0}
+  #arcade-dialog .arcade-options :is(canvas,#copa-cover){height:clamp(65px,13dvh,126px);object-fit:cover}
+  #arcade-dialog .arcade-options span{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px}
+  #arcade-dialog .arcade-options strong,#arcade-dialog #arcade-copa strong{font-size:clamp(15px,4.8vw,21px)}
+  #arcade-dialog .arcade-options small{font-size:12px;text-align:right;margin:0}
+}
+@media(max-height:520px) and (orientation:landscape){
+  #arcade-dialog #copa-cover{height:min(32dvh,106px)}
+  #arcade-dialog #arcade-copa strong{font-size:clamp(14px,3.3vmin,18px)}
+  #arcade-dialog #arcade-exit{min-height:48px}
+}
