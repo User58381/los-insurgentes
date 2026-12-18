@@ -47,7 +47,7 @@ test('Grado y oro de la sesión, permisos de docente, invitado sin cartera, sin 
   await send({action:'copa',op:'info'},401);
   assert.equal((await a.cup('settings',{settings:{range:20}})).issue,'teacher');
   const settings=await prof.cup('settings',{group:'6B',settings:{range:20,divide:true}});
-  assert.equal(settings.settings['3A'].range,20);assert.equal(settings.settings['6B'].range,999);
+  assert.equal(settings.settings['3A'].range,20);assert.equal(settings.settings['6B'].range,99);
   assert.equal((await prof.cup('info')).wallet.gold,true);
   assert.equal((await g.cup('info')).wallet.saving,false);
   assert.equal((await g.cup('buy',{item:'stars'})).issue,'guest');
@@ -243,4 +243,47 @@ test('Si el organizador pierde red, hay relevo y vence su plaza sin detener al i
   assert.equal((await b.cup('skip')).phase,'play');
   assert.equal((await b.cup('leave')).left,true);
   assert.equal((await b.frame()).issue,'closed');
+});
+
+test('Sala con dos grados. Una puerta se abre al acierto y la vecina frena al que falló',async t=>{
+  const {join,tick}=school(t),a=await join(0),b=await join(1);
+  const id=(await a.cup('create',{...config,slots:2,game:'race',level:'6B'})).id;
+  await b.cup('join',{id,level:'3A'});
+  let left=await a.cup('start'),right=await b.frame();
+  assert.equal(left.group,'3A');assert.equal(right.group,'6B');
+  function safe(s){
+    const [one,two]=s.q.text.split(' + ').map(Number);
+    assert.ok(one+two<=(s.group==='3A'?10:50));
+    return s.q.options.indexOf(String(one+two));
+  }
+  const correct=safe(left),bad=(correct+1)%3;
+  assert.equal(safe(right),correct);
+  function input(p,j){
+    const s=-p.z,dx=(s<18.82?0:M.center(j))-p.x-p.vx*.145;
+    return {x:Math.abs(dx)>.25?Math.sign(dx):0,f:1,jump:s>24&&s<24.37,
+      pick:j,correct:99,gate:5,door:{pick:j}};
+  }
+  let open=false,bounce=false,seen=false;
+  for(let n=0;n<320;n++){
+    tick(40);
+    left=await a.frame(input(left.p,correct));right=await b.frame(input(right.p,bad));
+    assert.equal(left.t,right.t);
+    if(left.p.door){
+      open=true;assert.equal(left.p.door.pick,correct);
+      assert.equal(right.moves[0][11],left.p.door.at);
+      assert.equal(right.moves[0].length,12);
+    }
+    if(right.p.fx?.mode==='wrong'){
+      bounce=true;
+      assert.equal(right.feedback.right,false);
+      assert.equal(right.help,correct);
+      assert.equal(right.p.gate,0);assert.equal(right.p.correct,0);
+      assert.ok(-right.p.z<=M.GATES[0]-M.DOOR_FACE);
+    }
+    if(left.p.gate===1){seen=true;assert.equal(left.p.route,correct);assert.equal(left.p.correct,1);}
+    if(open&&bounce&&seen)break;
+  }
+  assert.ok(open&&bounce&&seen);assert.equal(right.p.gate,0);
+  assert.equal(left.q.index,1);assert.match(left.q.text,/ − /);
+  assert.equal(right.q.index,0);assert.equal(left.help,undefined);
 });

@@ -56,7 +56,9 @@ export function createRules(M,A){
     m.stage=m.stages[m.round];m.phase='intro';m.t=0;
     m.limit=stageTime(m.stage,m.format);m.ring=M.roller();m.angle=m.ring.angle;
     m.index=0;m.cycles=0;m.locked=false;m.since=0;m.factorNote=0;m.announce=0;
-    m.board=m.stage===1?floorBoard(m.seed,0,m.settings):null;
+    // Los invitados CPU no bajan el nivel de una sala de puro sexto.
+    m.floorGroup=m.rows.some(r=>!r.left&&!r.cpu&&r.group==='3A')?'3A':'6B';
+    m.board=m.stage===1?floorBoard(m.seed,0,m.settings,m.floorGroup,m.mixed):null;
     m.end=m.stage===0?m.limit:cycleAt(m.stage,m.format,0).length;
     for(const r of m.rows){
       r.p=m.stage===0?M.racePlayer(r.slot):M.arenaPlayer(r.slot,m.rows.length,m.stage===2);
@@ -65,7 +67,8 @@ export function createRules(M,A){
     }
   }
   function ask(m,r,index){
-    r.q=question({seed:m.seed,slot:r.slot,stage:m.stage,index,group:r.group,mixed:m.mixed,
+    const group=m.stage===1&&r.cpu?m.floorGroup:r.group;
+    r.q=question({seed:m.seed,slot:r.slot,stage:m.stage,index,group,mixed:m.mixed,
       plans:m.settings,board:m.board,repeat:r.miss});
     r.q.index=index;r.miss='';r.brain={};
   }
@@ -77,7 +80,7 @@ export function createRules(M,A){
   }
   function bot(m,r){
     const {p,slot,q}=r,t=m.t,b=r.brain;
-    if(p.out||p.finish||p.fx)return idle;
+    if(p.out||p.finish||p.fx||p.door)return idle;
     if(b.stamp!==p.tries){
       b.stamp=p.tries;
       const dice=random(hash(m.seed,slot,m.stage,q.index,p.tries));
@@ -105,7 +108,7 @@ export function createRules(M,A){
       let jump=false;
       for(let i=0;i<M.pencils.length;i++)if(M.pencils[i]-s>1.2&&M.pencils[i]-s<2.2&&b.brave)jump=true;
       if(p.gate===5&&left<2.5&&d<1.7)jump=true;
-      const f=left<2.3&&d>1.35?.09:b.speed;
+      const f=left<2.9&&d>1.05?.09:b.speed;
       return {x:clamp(dx*.93,-.95,.95),f,jump:p.on&&jump};
     }
     if(m.stage===1){
@@ -213,7 +216,7 @@ export function createRules(M,A){
         else{
           m.locked=false;m.since=t;m.index++;
           m.end+=cycleAt(1,m.format,m.index).length;
-          m.board=floorBoard(m.seed,m.index,m.settings);
+          m.board=floorBoard(m.seed,m.index,m.settings,m.floorGroup,m.mixed);
           for(const r of rows)ask(m,r,m.index);
         }
       }
@@ -255,6 +258,7 @@ export function createRules(M,A){
   return {newGame,advance,skip};
 }
 
+/** @type {ReadonlyArray<[string,string,number]>} */
 export const CATALOG=Object.freeze([
   ['stars','Lentes de estrella',30],['rocket','Mochilita de cohete',50],
   ['frog','Capucha de ranita',80],['owl','Búho Tiza',120],

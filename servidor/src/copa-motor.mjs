@@ -43,6 +43,40 @@ export function move(p,side,front,jump,height,speed=5.45){
 export const GATES=[28,57,86,115,144],FINISH=156,LANE=4.4;
 export const lane=x=>clamp(Math.floor(x/LANE+1.5),0,2);
 export const center=i=>(i-1)*LANE;
+// El borde de contacto queda delante de las hojas, incluyendo el cuerpo.
+// El hueco central es más estrecho que la distancia entre postes. Un pie
+// en un poste no elige la puerta contigua, ni siquiera durante un salto.
+export const DOOR_FACE=1.12,DOOR_EXIT=1.22,OPEN_MS=160,CROSS_MS=320;
+export const isDoor=g=>g===0||g===4;
+export function doorway(x){
+  const l=lane(x);
+  return Math.abs(x-center(l))<=1.29?l:-1;
+}
+export function atPost(p){
+  return isDoor(p.gate)&&!p.door&&!p.fx&&GATES[p.gate]+p.z<=DOOR_FACE+.04&&doorway(p.x)<0;
+}
+function walkThrough(p,t,authority){
+  const d=p.door,line=GATES[p.gate];
+  if(!p.on){
+    // Si tocó la puerta saltando, cae delante del dintel antes de entrar.
+    move(p,0,0,false,raceFloor);
+    if(t>=d.go)p.door={...d,go:t+STEP};
+  }
+  const k=clamp((t-d.go)/CROSS_MS,0,1);
+  p.dir+=Math.atan2(-Math.sin(p.dir),Math.cos(p.dir))*.32;
+  p.x=mix(d.from,center(d.pick),smooth(clamp((t-d.at)/310,0,1)));
+  p.z=-line+DOOR_FACE-(DOOR_FACE+DOOR_EXIT)*k;
+  p.vx=0;p.vz=k>0?-(DOOR_EXIT+DOOR_FACE)*1000/CROSS_MS:0;
+  p.walk=approach(p.walk,k>0?1:0,.21);p.pace+=DT*Math.abs(p.vz)*2.32;
+  p.land=Math.max(0,p.land-DT*6);
+  // Solo el servidor o la partida de ensayo pueden cambiar de pregunta.
+  if(!authority||k<1||!p.on)return;
+  if(!p.mistakes)p.correct++;
+  notice(p,t,p.assist?'help':'right',{gate:p.gate,pick:d.pick});
+  p.route=d.pick;p.passed=t;p.boost=t+850;p.door=null;
+  p.gate++;p.cp=line+DOOR_EXIT;p.maxS=Math.max(p.maxS,p.cp);
+  p.assist=false;p.mistakes=0;
+}
 export const mix=(a,b,k)=>a+(b-a)*k;
 export const smooth=k=>k*k*(3-2*k);
 export const ramp=s=>Math.max(0,Math.min(1.15,(s-3)*.23,(16-s)*.23));
@@ -60,7 +94,7 @@ export function raceFloor(x,z){
 export function racePlayer(index=0){
   return {...runner(index?((index%4)-1.5)*2.18:0,index?1+Math.floor((index-1)/4)*1.18:0),
     gate:0,mistakes:0,cp:0,shield:0,boost:0,route:-1,correct:0,effort:0,passed:0,
-    maxS:0,finish:0,fx:null,event:null,tries:0,assist:false};
+    maxS:0,finish:0,door:null,fx:null,event:null,tries:0,assist:false};
 }
 export function notice(p,at,type,data={}){
   p.event={at,type,...data};
@@ -110,13 +144,14 @@ export function stepRace(p,u,t,q){
     return;
   }
   if(p.fx){bounce(p,t);return;}
+  if(p.door){walkThrough(p,t,!!q);return;}
   const g=p.gate,line=GATES[g],last=g===GATES.length;
-  const old=-p.z;
+  const old=-p.z,oldX=p.x;
   if(!q&&p.assist)return; // En red la ayuda también la conduce el servidor.
   let dx=u.x,df=u.f;
   if(p.assist&&old>=line-6.4&&df>0){
     dx=clamp((center(q.answer)-p.x)*1.25,-1,1);
-    df=Math.abs(center(q.answer)-p.x)>1.75?.32:1;
+    df=Math.abs(center(q.answer)-p.x)>1.08?0:1;
   }
   if(g===2&&old>=57&&old<64){
     // La regla elegida se acerca al centro del carril y sirve de guía.
@@ -132,7 +167,13 @@ export function stepRace(p,u,t,q){
   if(Math.hypot(u.x,u.f)>.2)p.effort++;
   p.z=Math.min(p.z,p.cp>0?-Math.min(old,p.cp):3.8);
   if(last)p.z=Math.max(p.z,-FINISH);
-  const s=-p.z;
+  let s=-p.z;
+  const face=isDoor(g)?line-DOOR_FACE:line;
+  if(isDoor(g)&&s>=face){
+    // Recorta el paso al plano de contacto, también al predecir con mala red.
+    if(old<face&&s>old)p.x=mix(oldX,p.x,(face-old)/(s-old));
+    p.z=-face;p.vz=0;s=face;
+  }
   if(last&&s>FINISH-5)p.x=clamp(p.x,-3.65,3.65);
   if(p.on&&s>=0)p.maxS=Math.max(p.maxS,Math.min(line||FINISH,s));
   if(p.y< -1.1){
@@ -157,12 +198,24 @@ export function stepRace(p,u,t,q){
     p.cp=line-6;
     if(!p.mistakes)notice(p,t,'checkpoint');
   }
-  if(s<line)return;
-  if(!q){p.z=-line+.01;return;}
-  if(Math.abs(p.x)>6.78||p.y<-.25){p.z=-line+.01;return;}
-  const pick=lane(p.x),right=pick===q.answer;
+  if(s<face)return;
+  if(!q||Math.abs(p.x)>6.78||p.y<-.25){
+    if(!isDoor(g))p.z=-line+.01;
+    return;
+  }
+  if(isDoor(g)&&df<.12)return;
+  const pick=isDoor(g)?doorway(p.x):lane(p.x);
+  if(pick<0||!Number.isInteger(q.answer)||q.answer<0||q.answer>2)return;
+  const right=pick===q.answer;
+  // La ayuda orienta al alumno, pero jamás cambia el carril validado.
+  if(p.assist&&!right){p.z=-face;p.vz=0;return;}
   p.tries++;p.cp=line-6;
-  if(!right&&!p.assist){
+  if(isDoor(g)&&right){
+    p.vx=p.vz=p.buffer=0;
+    p.door={at:t,go:t+OPEN_MS,from:p.x,pick};
+    return;
+  }
+  if(!right){
     p.mistakes++;p.assist=p.mistakes>=2;
     notice(p,t,'wrong',{gate:g,pick});
     if(g!==2){rescue(p,t,'wrong',1500,p.cp,clamp(p.x,-4.4,4.4));return;}

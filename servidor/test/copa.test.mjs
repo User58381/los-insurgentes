@@ -6,9 +6,12 @@ const press=(x=0,f=0,jump=false)=>({x,f,jump});
 const cross=(p,t,answer)=>M.stepRace(p,press(0,1),t,{answer});
 test('Puerta individual y rescate de 1.50 s sin arrastrar al compañero',()=>{
   const a=M.racePlayer(),b=M.racePlayer();
-  for(const p of [a,b]){p.z=-27.99;p.vz=-5;p.cp=22;}
+  for(const p of [a,b]){p.z=-(28-M.DOOR_FACE-.01);p.vz=-5;p.cp=22;}
   cross(a,1000,0);cross(b,1000,1);
-  assert.equal(a.event.type,'wrong');assert.equal(b.event.type,'right');
+  assert.equal(a.event.type,'wrong');assert.equal(b.door.pick,1);
+  assert.equal(b.gate,0);
+  for(let t=1020;t<=1000+M.OPEN_MS+M.CROSS_MS;t+=M.STEP)cross(b,t,1);
+  assert.equal(b.event.type,'right');
   assert.equal(b.gate,1);assert.equal(b.correct,1);
   for(let t=1020;t<=2500;t+=20)cross(a,t,0);
   assert.equal(a.fx,null);assert.equal(a.z,-22);assert.equal(a.gate,0);assert.ok(a.shield>2500);
@@ -44,7 +47,7 @@ test('8,000 operaciones por grado, distribución de carriles y piso común con y
       const opts={seed,slot:seed%12,stage:seed%2?0:2,index,group,mixed:seed%3!==0};
       const q=question(opts);seen.add(q.kind);dist[q.answer]++;
       checkQuestion(q,null,group);
-      if(!opts.mixed)assert.ok(['sum','missing'].includes(q.kind));
+      if(!opts.mixed)assert.ok(['sum','minus'].includes(q.kind));
       if(group==='3A'&&!index)assert.ok(q.value<=20&&q.kind==='sum');
       checkQuestion(question({...opts,board,stage:1}),board,group);
     }
@@ -54,13 +57,13 @@ test('8,000 operaciones por grado, distribución de carriles y piso común con y
 });
 test('Nivel inicial configurable, cambios no permitidos se ignoran',()=>{
   const a=teaching('3A',{range:1000,decimal:true,divide:true,carry:false});
-  assert.equal(a.range,99);assert.equal(a.decimal,false);assert.equal(a.divide,false);
+  assert.equal(a.range,20);assert.equal(a.decimal,false);assert.equal(a.divide,false);
   const plans={'3A':a,'6B':teaching('6B',{range:99,carry:false})};
   for(let seed=1;seed<1500;seed++){
     const index=seed%6;
     for(const group of ['3A','6B']){
       const q=question({seed,index,slot:0,stage:0,group,plans});
-      assert.ok(q.a%10+q.b%10<10);
+      assert.ok(q.kind==='minus'?q.a%10>=q.b%10:q.a%10+q.b%10<10);
     }
   }
 });
@@ -117,8 +120,13 @@ import * as A from '../src/copa-mates.mjs';
 test('Las cinco decisiones, vuelo y retorno, regla con huecos, atajos y salto final',()=>{
   for(let gate=0;gate<5;gate++)for(let correct=0;correct<3;correct++)for(let pick=0;pick<3;pick++){
     const s=M.GATES[gate],p=M.racePlayer();
-    Object.assign(p,{x:M.center(pick),z:-s+.014,vz:-4,gate,cp:s-6});
+    Object.assign(p,{x:M.center(pick),z:-s+.014+(M.isDoor(gate)?M.DOOR_FACE:0),vz:-4,gate,cp:s-6});
     cross(p,2000,correct);
+    if(M.isDoor(gate)&&pick===correct){
+      assert.equal(p.gate,gate);
+      assert.equal(p.door.pick,pick);
+      for(let t=2020;t<=2000+M.OPEN_MS+M.CROSS_MS;t+=M.STEP)cross(p,t,correct);
+    }
     assert.equal(p.correct,Number(pick===correct));
     assert.equal(p.gate,gate+Number(pick===correct||gate===2));
     if(pick!==correct)assert.equal(p.fx.mode,gate===2?'disc':'wrong');
@@ -235,5 +243,121 @@ test('Cruce de discos con borde real, impulso y salida sin caer en la junta',()=
     }
     assert.ok(-p.z>=94);
     assert.equal(p.gate,3);
+  }
+});
+
+test('Un poste, la orilla o un salto no eligen una puerta por el alumno',()=>{
+  for(const gate of [0,4]){
+    const face=M.GATES[gate]-M.DOOR_FACE;
+    for(const x of [-6.54,-2.25,-2.2,-2.15,2.15,2.2,2.25,6.54]){
+      const p={...M.racePlayer(),gate,x,z:-face+.05,vz:-5.45,cp:face-4};
+      for(let t=20;t<4000;t+=20){
+        M.stepRace(p,press(0,1,t%900===20),t,{answer:M.lane(x)});
+        assert.ok(-p.z<=face+1e-8);
+        assert.equal(p.gate,gate);assert.equal(p.tries,0);
+        assert.ok(!p.door&&!p.fx);
+      }
+      assert.equal(M.atPost(p),true);
+      // Al apartarse de lado para elegir número, todavía puede cambiar de idea.
+      for(let t=4000;t<=4500;t+=20)M.stepRace(p,press(-Math.sign(x),0),t,{answer:1});
+      assert.equal(p.tries,0);
+    }
+    for(let pick=0;pick<3;pick++){
+      const p={...M.racePlayer(),gate,x:M.center(pick),z:-face+.07,vz:-5.45,cp:face-4};
+      M.stepRace(p,press(0,1,true),20,{answer:(pick+1)%3});
+      assert.equal(p.fx.mode,'wrong');assert.equal(p.event.pick,pick);
+      for(let t=40;t<=1520;t+=20){
+        M.stepRace(p,press(1,1,true),t,{answer:(pick+1)%3});
+        assert.ok(-p.z<=face+1e-8);assert.equal(p.gate,gate);
+      }
+      assert.equal(p.fx,null);assert.equal(p.correct,0);
+    }
+  }
+});
+
+test('La hoja abre antes del paso, el carril queda fijado y no se puede retroceder por la puerta',()=>{
+  for(const gate of [0,4])for(const pick of [0,1,2])for(const jump of [true,false]){
+    const line=M.GATES[gate],face=line-M.DOOR_FACE;
+    const p={...M.racePlayer(),gate,x:M.center(pick)+1.14,z:-face+.03,vz:-5,cp:line-6};
+    M.stepRace(p,press(0,1,jump),20,{answer:pick});
+    assert.equal(p.door.pick,pick);
+    for(let t=40;t<2400&&p.gate===gate;t+=20){
+      M.stepRace(p,press(-1,-1,true),t,{answer:pick});
+      assert.equal(M.doorway(p.x),pick);
+      if(t<=20+M.OPEN_MS||!p.on)assert.equal(-p.z,face);
+      if(-p.z>face)assert.ok(p.on);
+    }
+    assert.equal(p.gate,gate+1);assert.equal(p.correct,1);assert.equal(p.door,null);
+    assert.equal(p.route,pick);assert.equal(p.tries,1);
+    for(let t=2400;t<3300;t+=20)M.stepRace(p,press(0,-1),t,{answer:pick});
+    assert.ok(-p.z>=line+M.DOOR_EXIT-1e-8);assert.equal(p.tries,1);
+  }
+});
+
+test('Sin veredicto se espera frente a la puerta. La ayuda recorre la distancia de extremo a extremo',()=>{
+  for(const gate of [0,4])for(const pick of [0,2]){
+    const line=M.GATES[gate],face=line-M.DOOR_FACE,x=M.center(2-pick);
+    const p={...M.racePlayer(),gate,x,z:-face+.05,vz:-5.45,cp:line-6};
+    for(let t=20;t<600;t+=20)M.stepRace(p,press(0,1),t,null);
+    assert.equal(-p.z,face);assert.equal(p.tries,0);assert.equal(p.gate,gate);
+    Object.assign(p,{assist:true,mistakes:2,tries:2});
+    for(let t=600;t<4600&&p.gate===gate;t+=20){
+      const prev=p.x;
+      M.stepRace(p,press(Math.sign(x),1),t,{answer:pick});
+      assert.ok(Math.abs(p.x-prev)<.151);
+      if(M.doorway(p.x)!==pick)assert.ok(-p.z<=face);
+      if(p.door)assert.equal(p.door.pick,pick);
+    }
+    assert.equal(p.gate,gate+1);assert.equal(p.correct,0);assert.equal(p.tries,3);
+    assert.equal(p.event.type,'help');assert.equal(p.event.pick,pick);assert.equal(p.route,pick);
+  }
+});
+
+test('Los doce ven el mismo paso correcto con opciones privadas. El próximo no se determina por el grado',()=>{
+  const slots=new Set(),ops=new Set();
+  for(let seed=0;seed<150;seed++)for(let index=0;index<5;index++){
+    const safe=A.raceLane(seed,index);slots.add(safe);
+    for(let slot=0;slot<12;slot++){
+      const q=question({seed,index,slot,stage:0,group:slot%2?'6B':'3A',mixed:!!(seed%2)});
+      assert.equal(q.answer,safe);assert.equal(Number(q.options[safe]),q.value/q.unit);ops.add(q.text);
+    }
+    if(index>=2&&safe===A.raceLane(seed,index-1))assert.notEqual(safe,A.raceLane(seed,index-2));
+  }
+  assert.equal(slots.size,3);assert.ok(ops.size>150);
+});
+
+test('En normal 3.º hasta 20 y 6.º hasta 99, también con rangos antiguos. Solo sumas y restas sencillas',()=>{
+  for(const carry of [false,true])for(const group of ['3A','6B']){
+    const junior=group==='3A',cap=junior?20:99;
+    const plans={'3A':teaching('3A',{range:99,carry}),'6B':teaching('6B',{range:999,carry})};
+    const kinds=new Set();
+    for(let seed=0;seed<3000;seed++){
+      const index=seed%5,stage=seed%3;
+      const board=stage===1?floorBoard(seed,index,plans,junior||seed%2?'3A':'6B'):null;
+      const q=question({seed,index,stage,group,slot:seed%12,board,plans});
+      checkQuestion(q,board,group);kinds.add(q.kind);
+      assert.ok(q.a>0&&q.b>0&&q.a<=cap&&q.b<=(junior?10:30));
+      assert.ok(q.options.every(n=>Number(n)<=cap&&Number.isInteger(Number(n))));
+      assert.match(q.text,/^\d{1,2} [−+] \d{1,2}$/);
+      if(junior&&index===0)assert.ok(q.a<=9&&q.b<=9&&q.value<=10);
+      if(!carry)assert.ok(q.kind==='minus'?q.a%10>=q.b%10:q.a%10+q.b%10<10);
+    }
+    assert.deepEqual([...kinds].sort(),['minus','sum']);
+    plans[group].subtract=false;
+    for(let index=0;index<6;index++)assert.equal(question({plans,group,index,slot:1,stage:2,seed:10}).kind,'sum');
+  }
+});
+
+test('El grado en el piso lo fijan los alumnos reales y las CPU no lo bajan. Una sola solución compartida',()=>{
+  const rules=createRules(M,A);
+  for(let seed=0;seed<180;seed++){
+    const six=rules.newGame({seed,game:'floor',profiles:[{group:'6B'},{group:'3A',cpu:true}]});
+    assert.ok(six.board.value>=18&&six.board.value<=50);
+    const both=rules.newGame({seed,game:'floor',profiles:[{group:'6B'},{group:'3A'}]});
+    assert.ok(both.board.value<=10);
+    for(const m of [six,both])for(const r of m.rows){
+      assert.equal(r.q.value,m.board.value);
+      assert.deepEqual(r.q.options.map(Number),m.board.cells);
+    }
   }
 });

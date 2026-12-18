@@ -126,7 +126,7 @@ function motion(r){
   const p=r.p;
   return [quant(p.x),quant(p.y),quant(p.z),quant(p.dir),quant(p.vy),
     (p.on?1:0)|(p.out?2:0)|(p.finish?4:0)|(!r.connected?8:0),quant(p.walk),quant(p.pace),quant(p.spin),quant(p.land),
-    ...(p.out?[p.out]:[])];
+    ...(p.door?[0,p.door.at]:p.out?[p.out]:[])];
 }
 function mine(p){
   const own={};
