@@ -315,6 +315,23 @@
     } finally { clearTimeout(timeout); }
   }
 
+  // La marca de estreno se asocia al mismo acceso que abrió el corto.
+  // Sigue siendo válida al cambiar de dispositivo. No mueve puntos ni premios.
+  async function markCupFilm(retry=0) {
+    const owner=session;
+    if(!owner?.cupFilmCloud || owner.cupFilmSeen || owner.cupFilmSending)return;
+    owner.cupFilmSending=true;
+    try{
+      const saved=await post({action:'cupFilm',token:owner.token},true);
+      if(owner===session && saved.cupFilmSeen===true)owner.cupFilmSeen=true;
+    }catch(error){
+      // Si se cerró la sesión, el próximo ingreso conciliará el registro local.
+      if(session===owner && retry<2 && (!error.status||error.status>=500)){
+        setTimeout(()=>{if(session===owner)void markCupFilm(retry+1);},1500*(retry+1));
+      }
+    }finally{owner.cupFilmSending=false;}
+  }
+
   // Only changed stars or an explicit clothing choice. No writes on walks.
   // This queue belongs to one login, even on a shared phone or cabinet.
   function holidayPacket(owner) {
@@ -787,6 +804,7 @@
       setClassmates(guest ? [] : data.classmates);
       session = {token:data.token, playerId:data.playerId, name:displayName(data), group:data.group,
         recreo:data.recreo===1, cartasDiez:data.cartasDiez===1, courtTree:data.courtTree===1, goldRegistry:data.goldRegistry===1, goldCloud:data.goldCloud===1 && !!data.holiday,
+        cupFilmCloud:typeof data.cupFilmSeen==='boolean', cupFilmSeen:data.cupFilmSeen===true,
         characterId:characterFor(data), live:data.transport==='ws', repeatScores:data.scoring===2, league:data.league===1,
         role:guest?'guest':teacher?'teacher':staff?'staff':'student'};
       if (data.staffGold===1 && staffSprite(session)) session.staffGold=true;
@@ -802,6 +820,7 @@
       window.dispatchEvent(new CustomEvent('sala-joined', {detail: {profileKey: data.profileKey, group: data.group, role:session.role, personalPoints: personal}}));
       hooks.onJoined(data.profileKey, restoring, {
         displayName: session.name, group: session.group, groupLabel: groups[session.group],
+        ...(session.cupFilmCloud ? {cupFilmSeen:session.cupFilmSeen} : {}),
         ...(session.goldCloud && session.role==='student' ? {holiday:data.holiday} : {}),
         characterId: session.characterId, avatar: data.avatar, ...(guest?{role:'guest'}:teacher?{role:'teacher',temporary}:staff?{role:'staff'}:{})
       });
@@ -1339,7 +1358,7 @@
       group:owner.group,role:owner.role};
   }
   window.SchoolSala = {
-    cupLink,
+    cupLink,markCupFilm,
     honorKey,registerGold,wearingGold,saveHoliday,refreshOutfit,
     greet,readyToSpeak:()=>Math.max(0,nextGreeting-Date.now()),recess:()=>!!session?.recreo,cardTable:()=>!!session?.cartasDiez,
     tableName:id=>online.get(id)?.label||'Compañero',

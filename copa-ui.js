@@ -39,7 +39,7 @@ const issues={offline:'Sin conexión. Puedes practicar con CPU.',busy:'Termina t
   full:'Ya se llenaron las plazas.',late:'Ya salieron. Puedes invitar a la siguiente.',
   time:'Esta prueba ya no cabe en tu turno.',closed:'La sala se cerró. Puedes volver a invitar.',
   other:'Tu juego se abrió en otro dispositivo.',invite:'Hay otra invitación disponible.',
-  guest:'El pase de invitado te permite probar los trajes.',balance:'Te faltan puntos para comprarlo.',
+  guest:'El pase de invitado te permite probar los trajes.',balance:'Sigue estudiando en los juegos de la escuela para ganar más puntos.',
   locked:'Todavía no tienes ese artículo.',wait:'Espera unos segundos antes de volver a invitar.',
   teacher:'Solo el maestro puede ajustar este nivel.',invalid:'Revisa tu selección.'};
 function action(key,label,style='',more=''){
@@ -74,8 +74,12 @@ function shell(){
       <div class="cp-warning" hidden></div>
       <div class="cp-countdown" hidden></div>
       <div class="cp-prompt" hidden></div>
+      <div class="cp-paths" role="group" aria-label="Toca un número para correr hacia él" hidden>
+        ${Array.from({length:16},(_,i)=>`<button type="button" data-lane="${i}" aria-pressed="false" aria-label="Carril ${i+1}"></button>`).join('')}
+      </div>
       <div class="cp-controls">
         <div class="cp-stick" role="group" aria-label="Palanca para correr"><i></i><span>▲</span><span>▶</span><span>▼</span><span>◀</span></div>
+        <button type="button" class="cp-brake" hidden aria-label="Dejar de correr">PARAR</button>
         <div class="cp-options" role="group" aria-label="Elige el resultado" hidden></div>
         <button type="button" class="cp-jump">${icon('jump')}<b>SALTAR</b></button>
         <div class="cp-bench" hidden></div>
@@ -126,7 +130,7 @@ export function createCup(all,{source,music,link=null,entry={},demo=false,cabine
   const isGame=()=>screen==='game';
   const live=()=>isGame()&&!popup&&!away&&play.current()?.phase==='play';
   const play=Net.createPlay(all,link,receive,notice);
-  const input=Input.controls(root,{send:play.input,state:play.current,live,back,answer,jump,skip:play.skip},signal);
+  const input=Input.controls(root,{motor:M,tap:()=>{sound.fx('pick');vibrate(9);},send:play.input,state:play.current,live,back,answer,jump,skip:play.skip},signal);
   const me=()=>({alias:'Tú',girl:source.actor?source.actor.style==='girl':avatar,group:link?.group||difficulty,
     role:link?.role||'student',gold:wallet.gold,gear:wallet.gear,pet:wallet.pet});
   function preferences(){
@@ -236,7 +240,7 @@ export function createCup(all,{source,music,link=null,entry={},demo=false,cabine
       <h1>Copa Insurgente <em>3D</em></h1>
       <div class="cp-stack">${invitation}${primary}${friends}
       ${canCup||resume?card('quick','bolt','Prueba rápida','Elige pista o practica','mint'):''}
-      ${card('dress','shirt','Vestidor 3D','Tienda de trajes · Regalo navideño','berry')}</div>
+      ${card('dress','shirt','Vestidor 3D','Trajes con puntos de la escuela','berry')}</div>
       <div class="cp-foot">${action('tutorial',icon('help')+' Ensayar salto','cp-link')}${footer}</div>`,demo?'Salir':'Juegos');
     turn();
   }
@@ -337,22 +341,27 @@ export function createCup(all,{source,music,link=null,entry={},demo=false,cabine
     const own=!item||item[2]===0||wallet.items.includes(selected);
     const changed=!matches(outfit,wallet);
     const partner=['owl','penguin'].includes(selected),can=wallet.saving&&online;
-    changeScreen('wardrobe',`<header class="cp-heading"><h2>Vestidor 3D</h2>${can?`<span class="cp-cloud" title="Tu saldo y tus compras se guardan con tu perfil escolar.">${icon('cloud')} ${savingGear?'Guardando…':'En la nube'}</span>`:''}</header>
-      ${can?`<div class="cp-balance"><div>Puntos ganados<b>${wallet.earned}</b></div>
-      <div>Disponibles para gastar<b>${wallet.balance}</b></div></div>`:
-      '<p class="cp-caption">Pruébate cualquier traje en la práctica. No se gastan puntos.</p>'}
+    changeScreen('wardrobe',`<header class="cp-heading"><h2>Vestidor 3D</h2>${can?`<span class="cp-cloud" title="Tus puntos y trajes se guardan con tu perfil escolar.">${icon('cloud')} ${savingGear?'Guardando…':'En la nube'}</span>`:''}</header>
+      <section class="cp-study" aria-label="Cómo conseguir trajes">
+        <div class="cp-study-line"><span aria-hidden="true">${icon('coin')}</span>
+          <p><strong>Gana puntos estudiando en los juegos de la escuela.</strong> En esta tienda solo usas esos puntos para conseguir trajes.</p>
+        </div>
+        ${can?`<div class="cp-balance"><div>Has ganado<b>${wallet.earned} pts</b></div>
+          <div>Te quedan<b>${wallet.balance} pts</b></div></div>`:
+          '<p class="cp-sample">En la práctica puedes probar todos los trajes sin usar puntos.</p>'}
+      </section>
       <div class="cp-equip">
-        ${item?`<strong>${item[1]}</strong>`:'<strong>Uniforme escolar</strong>'}
+        ${item?`<strong>${item[1]}${item[2]===0?'<span class="cp-ribbon">Regalo · 0 pts</span>':''}</strong>`:'<strong>Uniforme escolar</strong>'}
         <div class="cp-row">${can?own?action('saveGear',changed?'Equipar':'Equipado','cp-sun',changed&&!savingGear?'':'disabled'):
-        action('buy','Comprar · '+item[2],'cp-sun',!savingGear&&wallet.balance>=item[2]?'':'disabled'):action('tryGear','Probar en pista','cp-sun')}
+        action('buy','Canjear · '+item[2]+' pts','cp-sun',!savingGear&&wallet.balance>=item[2]?'':'disabled'):action('tryGear','Probar en pista','cp-sun')}
         ${action('undress','Quitar','cp-neutral')}</div>
-        ${item&&!own&&can&&wallet.balance<item[2]?`<small>Te faltan ${item[2]-wallet.balance} puntos.</small>`:''}
+        ${item&&!own&&can&&wallet.balance<item[2]?`<small>${item[2]-wallet.balance===1?'Te falta 1 punto':'Te faltan '+(item[2]-wallet.balance)+' puntos'}. ¡Sigue estudiando para ganarlos!</small>`:''}
       </div>
       <div class="cp-items">${costs()}</div>
       ${partner?check('pet',selected==='owl'?'Mini Tiza':'Mini Copito',outfit.pet===selected):''}
       ${wallet.canGold?check('gold','Traje de oro',outfit.gold):'<p class="cp-caption">El oro se gana en la escuela.</p>'}
       ${action('reset','Restaurar uniforme','cp-link cp-full')}
-      <p class="cp-caption">${can?'Tus compras te acompañan en cualquier celular con tu perfil. ':''}Tu traje del patio se queda igual.</p>`,'Menú');
+      <p class="cp-caption">${can?'Entra con tu mismo ID en otro celular para encontrar tus trajes y puntos. ':''}Tu traje del patio se queda igual.</p>`,'Menú');
   }
   // El navegador solo muestra la última respuesta del perfil. Una lectura al
   // volver evita pisar una compra o una selección de otro dispositivo.
@@ -401,7 +410,7 @@ export function createCup(all,{source,music,link=null,entry={},demo=false,cabine
         toast(issues[response.issue]||'No se guardó el cambio. Vuelve a intentarlo.');
       }else{
         sound.fx(op==='buy'?'prize':'coin');
-        toast(op==='buy'?'¡Compra guardada en la nube! Toca Equipar para usarla.':'¡Listo! Guardamos tu atuendo en la nube.');
+        toast(op==='buy'?`¡Ya es tuyo! Te quedan ${wallet.balance} pts. Toca Equipar.`:'¡Listo! Guardamos tu atuendo en la nube.');
       }
     }catch{if(!disposed)toast('Sin confirmación. Abre el vestidor para consultar tu saldo.');}
     finally{savingGear=false;if(!disposed&&screen==='wardrobe')wardrobe();}
@@ -409,7 +418,9 @@ export function createCup(all,{source,music,link=null,entry={},demo=false,cabine
   function tutorial(){
     changeScreen('tutorial',`${kicker('Entrenamiento de Tiza')}<h2>¡A saltar!</h2>
       <div class="cp-info">${owl}<p>Espera a que se acerque el lápiz y toca <strong>SALTAR</strong>. En este ensayo te levantas si te caes.</p></div>
-      <p>Con teclado usa espacio. En mando, el botón A.</p>
+      <p>En la carrera, toca el número de tu respuesta. Tu personaje corre hacia él. Toca <b>PARAR</b> o mueve la palanca para cambiar el rumbo.</p>
+      <p>En ¡Piso o plop!, toca la casilla a la que quieres ir y quédate encima.</p>
+      <p>Con teclado elige con 1, 2 o 3 y salta con espacio. En mando, salta con A.</p>
       ${action('tryJump',icon('jump')+' Ver el salto','cp-sky cp-full')}
       ${action('drill','Ensayar en el rodillo','cp-sun cp-full',fits('roller','drill')?'':'disabled')}
       ${action('home','Ya sé saltar','cp-link cp-full')}`,'Menú');jumpAt=performance.now();
@@ -475,7 +486,7 @@ export function createCup(all,{source,music,link=null,entry={},demo=false,cabine
         <p><span>Primeros aciertos</span><b>${first} de ${opportunities}</b></p>
         <p><span>Precisión</span><b>${s.report?.precision||0} / 60</b></p>
         <p><span>Desempeño</span><b>${s.report?.performance||0} / 40</b></p>
-        ${s.practice?'<p>Práctica sin premios</p>':wallet.saving?`<p><span>${final?'Puntos para gastar':'Puntos de esta prueba'}</span><b>+${final?s.points:s.report?.points||0}</b></p>`:''}
+        ${s.practice?'<p>Práctica sin premios</p>':wallet.saving?`<p><span>${final?'Puntos para trajes':'Puntos de esta prueba'}</span><b>+${final?s.points:s.report?.points||0}</b></p>`:''}
       </div>
       ${s.mastered?`<p class="cp-master">Ya te salió &nbsp; <b>${esc(s.mastered)}</b></p>`:''}
       ${s.feedback&&!s.feedback.right?`<p class="cp-master">Recuerda &nbsp; <b>${esc(s.feedback.solution)}</b></p>`:''}
@@ -557,6 +568,59 @@ export function createCup(all,{source,music,link=null,entry={},demo=false,cabine
       const pop=el('flyover');pop.hidden=false;pop.textContent=msg;effectTimer=now+580;
     }
   }
+  const paths=el('paths'),lanes=[...paths.children];
+  // El área táctil usa los mismos centros que proyectó la cámara en este cuadro.
+  function placeLane(i,x,y,w,h,value){
+    const b=lanes[i],width=Math.round(w*1.026),height=Math.max(48,Math.round(h*1.25));
+    const label='Correr hacia '+value;
+    if(b.getAttribute('aria-label')!==label)b.setAttribute('aria-label',label);
+    const stamp=Math.round(x)+'/'+Math.round(y)+'/'+width+'/'+height;
+    if(stamp===b._stamp)return;
+    b._stamp=stamp;
+    b.style.width=width+'px';b.style.height=height+'px';
+    b.style.translate=Math.round(x-width/2)+'px '+Math.round(y-height/2)+'px';
+  }
+  let arenaKey='',playArea=null,placeTiles=false;
+  function placeTile(i,value,points){
+    const b=lanes[i],xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
+    const x=Math.min(...xs),y=Math.min(...ys);
+    b.setAttribute('aria-label','Ir a '+value+', fila '+(1+(i>>2))+', columna '+(1+i%4));
+    b.style.width=(Math.max(...xs)-x)+'px';b.style.height=(Math.max(...ys)-y)+'px';
+    b.style.translate=x+'px '+y+'px';
+    b.style.clipPath='polygon('+points.map(p=>(p[0]-x)+'px '+(p[1]-y)+'px').join(',')+')';
+    if(i===15)placeTiles=false;
+  }
+  function projectControls(s,on){
+    const p=s.p,floor=s.stage===1;
+    if(s.stage>0){
+      const w=innerWidth,h=innerHeight,key=w+'/'+h+'/'+s.stage+'/'+!!p.out;
+      if(key!==arenaKey){
+        // Solo medimos al cambiar el tamaño o la prueba. El margen de la
+        // cámara deja ver tanto la operación como la última fila del tablero.
+        const bottom=el('controls').getBoundingClientRect().top;
+        const top=el('meter').getBoundingClientRect().bottom;
+        const wide=w/h>1.51;
+        const reserve=h<450?8:Math.max(43,Math.min(92,w*.108));
+        const last=wide&&floor?h-Math.max(33,h*.103):bottom-reserve;
+        playArea={top:Math.min(.32,(top+5)/h),bottom:Math.max(.57,Math.min(.89,last/h))};
+        arenaKey=key;placeTiles=floor;
+      }
+    }else{arenaKey='';playArea=null;}
+    const ready=on&&s.stage<2&&!p.door&&!p.out&&!p.finish&&!p.fx&&!s.locked;
+    set(paths,ready);
+    if(!ready)return;
+    const gate=floor?s.index:p.gate;
+    if(paths.dataset.round!==String(s.round)||paths.dataset.gate!==String(gate)||paths.dataset.stage!==String(s.stage)){
+      paths.dataset.round=s.round;paths.dataset.gate=gate;paths.dataset.stage=s.stage;
+      paths.setAttribute('aria-label',floor?'Toca una casilla para ir hacia ella':gate===5?'Corre a la corona':'Toca un número para correr hacia él');
+      placeTiles=floor;
+      for(const [i,b] of lanes.entries()){
+        set(b,floor||i<3&&(gate<5||i===1));
+        b._stamp='';
+        if(!floor)b.style.clipPath='';
+      }
+    }
+  }
   function hudFrame(s,now){
     const {phase,stage,p,q,t,index}=s;
     const on=phase==='play',floor=stage===1,roller=stage===2,bench=!!p.out||!!p.finish;
@@ -581,7 +645,7 @@ export function createCup(all,{source,music,link=null,entry={},demo=false,cabine
       if(lastCount!==count||!countEl.childElementCount){
         lastCount=count;sound.fx('pick');
         countEl.innerHTML=`<div>${owl}<div>${kicker('Tiza · '+(s.practice?'Práctica':s.friends?'En línea':'Con CPU'))}
-          <strong>${Q.TITLES[stage]}</strong><p>${Q.HINTS[stage]}</p></div></div><b>${count}</b>`;
+          <strong>${Q.TITLES[stage]}</strong><p>${stage===0?'Toca el número para correr. ¡Salta los obstáculos!':floor?'Toca una casilla para ir a la respuesta. ¡Quédate encima!':Q.HINTS[stage]}</p></div></div><b>${count}</b>`;
       }
     }else mark(s,now);
     const warning=el('warning'),warn=on&&!s.locked&&stage>0&&windowMs<=1140&&!bench;
@@ -600,6 +664,7 @@ export function createCup(all,{source,music,link=null,entry={},demo=false,cabine
     text(el('jump').lastElementChild,jumpCue?'¡AHORA!':'SALTAR');
     set(el('stick'),!roller&&!bench);set(el('jump'),!bench);
     set(el('bench'),bench);
+    projectControls(s,on);
     if(bench){
       const id=stage+'-'+p.out+'-'+p.finish;
       if(id!==activeId){
@@ -652,10 +717,14 @@ export function createCup(all,{source,music,link=null,entry={},demo=false,cabine
         msg=fb.solution;small=fb.right?'¡Bien hecho!':fb.hint?'Pista · '+fb.hint:'¡Sigue intentando!';
       }else if(stage===0&&M.atPost(p)){msg='¡Busca el centro de la puerta!';small='Muévete un poco a un lado.';}
       else if(stage===0&&p.mistakes&&!p.door){msg='Busca el '+q.options[s.help];small=p.assist?'Corre al frente. Tiza te ayuda a cruzar.':'Puedes volver a intentar.';}
+      else if(stage===0&&!p.fx&&!p.door&&!bench&&input.route()<0&&p.walk<.14){
+        msg=p.gate===5?'Toca el letrero para ir a la corona':'Toca un número para correr';
+        if(!p.gate&&p.maxS<2&&innerHeight>580)small='También puedes usar la palanca.';
+      }
       else if(stage===0&&p.gate<5&&s.practice&&!p.door){msg=studentHint;}
       else if(stage===0&&p.finish){msg='Esperamos a los demás…';}
       else if(missed)msg='Reconectando…';
-      if(s.practice&&!msg&&floor&&!warn)msg='Ve a la casilla del resultado.';
+      if(!msg&&floor&&!warn&&!bench&&input.route()<0&&p.walk<.14&&(s.practice||index===0))msg='Toca la casilla del resultado.';
       if(s.practice&&!msg&&roller&&!warn&&!pulse)msg=jumpCue?'¡Salta!':'Salta al acercarse el lápiz.';
     }
     set(hint,!!msg);
@@ -664,7 +733,7 @@ export function createCup(all,{source,music,link=null,entry={},demo=false,cabine
       if(hint.dataset.last!==key){hint.dataset.last=key;hint.innerHTML=`<b>${esc(msg)}</b>${small?'<small>'+esc(small)+'</small>':''}`;}
     }
     text(cue,bench?(p.out?'Elige con 1, 2, 3 o 4 · ':'')+(s.friends?'':'Espacio o A para ver el resultado'):roller?'1 · 2 · 3 o palanca + X para responder   /   Espacio o A para saltar':
-      'WASD o flechas para correr   /   Espacio o A para saltar');
+      stage===0?'1, 2 o 3 para elegir · Flechas para moverte · Espacio o A para saltar':'WASD o flechas para correr   /   Espacio o A para saltar');
     if(p.out)root.classList.add('cp-observe');else root.classList.remove('cp-observe');
     input.refresh(s);
   }
@@ -677,7 +746,8 @@ export function createCup(all,{source,music,link=null,entry={},demo=false,cabine
     let visual;
     if(type==='play'){
       if(!view?.actors)return;
-      visual={...view,actors:view.actors.map(a=>({...a}))};
+      visual={...view,playArea:view.stage?playArea:null,onLane:view.stage===0?placeLane:null,
+        onTile:view.stage===1&&placeTiles&&!paths.hidden?placeTile:null,actors:view.actors.map(a=>({...a}))};
     }else if(type==='photo'){
       if(!view?.roster)return;
       visual={slot:view.slot,actors:view.roster.map(r=>({...r})),podium:podium.length?podium:[view.slot],victors,postcard};
@@ -874,8 +944,9 @@ export function createCup(all,{source,music,link=null,entry={},demo=false,cabine
     if(k==='saveGear'){void transact('equip');return;}
     if(k==='buy'){
       const item=selectedItem();if(!item||item[2]===0||wallet.items.includes(selected)||wallet.balance<item[2])return;
-      confirm('buy',`<h2>¿Comprar ${item[1]}?</h2><p>Cuesta <b>${item[2]} puntos</b>. Te quedarán ${wallet.balance-item[2]} disponibles.</p>
-        <p>Los puntos de tu grupo se conservan.</p>`,'Comprar','Ahora no');return;
+      confirm('buy',`<h2>¿Quieres ${item[1]}?</h2><p>Usarás <b>${item[2]} puntos</b> de los que ganaste estudiando en los juegos de la escuela.</p>
+        <p class="cp-change">${wallet.balance} − ${item[2]} = ${wallet.balance-item[2]} pts</p>
+        <p>Te quedar${wallet.balance-item[2]===1?'á <b>1 punto':'án <b>'+(wallet.balance-item[2])+' puntos'}</b> para otros trajes. Tu grupo conserva sus puntos.</p>`,'Canjear','Ahora no');return;
     }
     if(['pet','gold','undress','reset'].includes(k)){
       if(k==='pet')outfit.pet=outfit.pet===selected?'':selected;

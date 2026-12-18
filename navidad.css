@@ -450,7 +450,13 @@
 #navidad .nv-return button{background:#172047;color:#eef1ff}
 #navidad .nv-bonus button{flex:1 1 auto;min-height:39px;padding:6px;font-size:14px}
 #navidad .nv-bonus [data-nv=trailer]{background:#1f394d;border-color:#3a9c93;color:#8ffce2}
-/* El video se carga al pedirlo. Al cerrar se libera su decodificador. */
+/* Estreno con sonido y acceso directo cuando el navegador pide un toque. */
+#navidad .nv-film-box{position:relative}
+#navidad .nv-start-sound[hidden]{display:none}
+#navidad .nv-start-sound{position:absolute;top:44%;left:50%;translate:-50% -50%;z-index:1;white-space:nowrap;
+ min-height:48px;font-size:clamp(21px,5.4vw,33px);padding:9px 16px;box-shadow:0 4px #91441e,0 6px 20px #1114399e}
+#navidad .nv-start-sound:active{transform:translateY(2px)}
+#navidad .nv-short video::cue{font-size:clamp(12px,2.7vw,24px);color:white;background-color:rgba(5,12,38,.87);font-family:"Trebuchet MS",sans-serif}
 #navidad[data-page=trailer]{width:min(95vw,1140px,calc((94dvh - 135px)*16/9));border-color:#86e9de;overflow:hidden}
 #navidad .nv-short{position:relative;background:#101737}
 #navidad .nv-short video{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#080b21;object-fit:contain;touch-action:auto}

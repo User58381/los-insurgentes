@@ -361,3 +361,166 @@
  #copa .cp-cloud{font-size:12px;padding:4px 7px;gap:4px}
  #copa .cp-cloud svg{width:17px;height:17px}
 }
+
+/* Los puntos de la escuela y el saldo para trajes se muestran juntos. */
+#copa .cp-study{overflow:hidden;border-radius:16px;background:#e6f8ff;border:2px solid #203b68}
+#copa .cp-study-line{display:flex;gap:10px;align-items:center;padding:11px 12px}
+#copa .cp-study-line span{flex:none;background:#ffce49;border:2px solid #203b68;border-radius:50%;width:38px;height:38px;
+ display:grid;place-items:center;color:#814312;box-shadow:inset 0 3px #ffef99,0 3px #c0772c}
+#copa .cp-study-line svg{fill:#ffe370}
+#copa .cp-study-line p,#copa .cp-sample{font-size:clamp(14px,1.72vmin,17px);line-height:1.28;font-weight:590;text-wrap:pretty}
+#copa .cp-study-line strong{font-weight:870}
+#copa .cp-sample{background:#173262;color:#fff9e9;padding:9px 14px}
+#copa .cp-study .cp-balance{border-radius:0;grid-template-columns:1fr 1fr;gap:0;padding:8px 0 7px;text-align:center}
+#copa .cp-study .cp-balance>div+div{border-left:1px solid #6788ab}
+#copa .cp-balance b{font-variant-numeric:tabular-nums;line-height:1.16}
+#copa .cp-balance>div+div b{color:#75f8cb}
+#copa .cp-ribbon{display:inline-block;margin-left:9px;background:#ccffe3;border:1px solid #62c4a7;color:#0e564a;
+ border-radius:16px;padding:3px 8px;font-size:13px;vertical-align:middle}
+#copa p.cp-change{padding:9px 16px;border-radius:12px;font-weight:900;background:#193360;color:#ffdb59;font-size:clamp(18px,4.5vmin,26px)}
+#copa .cp-equip small{color:#83354a;font-size:14px;font-weight:735}
+#copa .cp-equip .cp-row{flex-wrap:nowrap}
+#copa .cp-equip .cp-row button{padding-inline:10px}
+#copa .cp-confirm section{max-height:calc(100dvh - var(--cp-t) - var(--cp-b) - 25px);overflow-y:auto;overscroll-behavior:contain}
+#copa .cp-confirm section>*{flex:none}
+@media(max-height:480px){
+ #copa .cp-confirm h2{font-size:22px}
+ #copa .cp-confirm .cp-tiza{display:none}
+ #copa .cp-confirm p{font-size:14px}
+ #copa .cp-confirm p.cp-change{font-size:18px;padding:5px 10px}
+}
+@media(max-width:360px),(max-height:480px){
+ #copa .cp-study-line{padding:8px;gap:7px}
+ #copa .cp-study-line span{width:31px;height:31px}
+ #copa .cp-study-line svg{height:21px;width:21px}
+ #copa .cp-equip .cp-row button{font-size:14px;padding-inline:8px}
+ #copa .cp-equip .cp-row{gap:6px}
+ #copa .cp-study .cp-balance{padding-block:5px}
+}
+
+/* El área de cada cartel se mueve con su proyección en la pista. */
+#copa .cp-paths{position:absolute;inset:0;pointer-events:none}
+#copa .cp-paths button[data-lane]{
+ position:absolute;inset:0 auto auto 0;border:0;box-shadow:none;padding:0;transition:none;
+ transform:none;min-width:0;min-height:0;filter:none;background:transparent;border-radius:13px
+}
+#copa .cp-paths button[data-lane][aria-pressed=true]::after{
+ content:"";position:absolute;inset:4% -2%;border:3px solid #ffde44;
+ border-radius:inherit;box-shadow:0 0 0 2px #18315d,0 3px 0 2px #192c5399
+}
+#copa .cp-paths button[data-lane]:focus-visible{outline-color:#ea4e7e}
+#copa .cp-hud{
+ --cp-dial:clamp(84px,min(30dvh,24vw),250px);
+ --cp-hop:clamp(74px,min(26dvh,21vw),211px);
+ --cp-space:clamp(7px,min(2.5vw,3dvh),42px);
+ --cp-rise:clamp(8px,4dvh,42px);
+ --cp-stop:clamp(68px,19vw,115px);
+}
+#copa .cp-hud .cp-controls{left:calc(var(--cp-l) + var(--cp-space));right:calc(var(--cp-r) + var(--cp-space));bottom:calc(var(--cp-b) + var(--cp-rise))}
+#copa .cp-hud .cp-stick{width:var(--cp-dial);flex:none}
+#copa .cp-hud .cp-stick span{font-size:clamp(12px,calc(var(--cp-dial)*.131),36px)}
+#copa .cp-hud button.cp-jump{
+ position:relative;width:var(--cp-hop);height:var(--cp-hop);min-height:0;flex:none;
+ font-size:clamp(12px,calc(var(--cp-hop)*.149),35px);letter-spacing:-.03em;overflow:visible;
+ padding:3px 0 max(9px,calc(var(--cp-hop)*.097));line-height:1.06;
+}
+#copa .cp-hud .cp-jump svg{width:48%;height:48%}
+#copa .cp-stick::before,#copa .cp-jump::before{
+ content:"";position:absolute;inset:-8%;border-radius:50%;pointer-events:auto;touch-action:none
+}
+#copa .cp-hud .cp-brake{position:absolute;bottom:calc(100% + 12px);left:calc((var(--cp-dial) - var(--cp-stop))/2);
+ width:var(--cp-stop);padding:5px 2px;min-height:44px;min-width:0;gap:3px;
+ font-size:clamp(12px,1.72vmin,19px);line-height:1;font-weight:950;color:white;border-radius:28px;
+ background:#ac3358;box-shadow:0 4px #1b305a,inset 0 3px #ff90a5}
+#copa .cp-hud .cp-brake::before{content:"";width:.69em;height:.69em;background:currentColor;border-radius:2px}
+#copa .cp-hud .cp-options{min-width:0}
+#copa .cp-controls .cp-bench{max-width:48%;text-align:center}
+#copa[data-stage="2"] .cp-hud .cp-jump::before{inset:-5%}
+#copa[data-stage="2"] .cp-hud .cp-prompt{bottom:calc(var(--cp-b) + var(--cp-rise) + var(--cp-hop) + 17px)}
+@media(min-aspect-ratio:11/10){
+ #copa .cp-hud .cp-score{left:calc(var(--cp-l) + 111px);padding-left:0}
+ #copa .cp-hud .cp-soundbar{left:-111px}
+ #copa[data-stage="2"] .cp-options{flex:1 1 68%;max-width:min(64vw,580px)}
+ #copa .cp-hud .cp-prompt{max-width:min(48vw,calc(100vw - 2 * (var(--cp-space) + var(--cp-dial) + max(var(--cp-l),var(--cp-r)) + 12px)))}
+ #copa[data-stage="2"] .cp-hud .cp-prompt{max-width:24vw}
+}
+@media(max-aspect-ratio:11/10){
+ #copa .cp-hud{
+  --cp-dial:clamp(86px,min(35vw,19dvh),max(190px,31.5vw));
+  --cp-hop:clamp(78px,min(29vw,16.7dvh),max(155px,26.5vw));
+  --cp-rise:clamp(12px,min(6.2vw,3.5dvh),62px);
+  --cp-space:clamp(5px,2.1vw,28px);
+  --cp-tool:clamp(44px,8.6vw,88px);
+  --cp-eq:clamp(46px,min(12.8vw,7.8dvh),110px)
+ }
+ #copa .cp-hud .cp-brake{position:relative;bottom:auto;left:auto;font-size:clamp(11px,3.1vw,20px);min-height:clamp(42px,12vw,68px)}
+ #copa .cp-hud .cp-score{right:calc(var(--cp-r) + var(--cp-tool) + 8px);flex-wrap:nowrap}
+ #copa .cp-hud :is(.cp-pause,.cp-tool){min-width:var(--cp-tool);min-height:var(--cp-tool);height:var(--cp-tool);width:var(--cp-tool)}
+ #copa .cp-hud :is(.cp-pause,.cp-tool) svg{width:54%;height:54%}
+ #copa .cp-hud :is(.cp-time,.cp-progress){font-size:clamp(14px,3.88vw,36px);min-height:var(--cp-tool);height:auto}
+ #copa .cp-hud .cp-equation{left:calc(50% + var(--cp-tool)/2 + 4px);top:calc(var(--cp-tool) + 10px);height:var(--cp-eq);
+  font-size:clamp(21px,min(6.72vw,4.4dvh),61px);min-width:60vw;max-width:92vw}
+ #copa .cp-hud .cp-equation.cp-long{font-size:clamp(17px,min(5.2vw,3.74dvh),48px)}
+ #copa .cp-hud .cp-meter{top:calc(var(--cp-t) + var(--cp-tool) + var(--cp-eq) + 19px);width:62%;max-width:72vw}
+ #copa .cp-hud .cp-warning{top:calc(var(--cp-t) + var(--cp-tool) + var(--cp-eq) + 37px);font-size:clamp(14px,3.65vw,25px)}
+ #copa[data-stage] .cp-hud .cp-prompt{
+  top:auto;bottom:calc(var(--cp-b) + var(--cp-rise) + var(--cp-dial) + clamp(16px,2.2dvh,42px));
+  max-width:91vw;width:max-content;left:50%;right:auto;transform:translateX(-50%);
+  font-size:clamp(14px,4.1vw,33px);padding:5px 10px}
+ #copa[data-stage] .cp-hud .cp-prompt small{font-size:clamp(12px,3.52vw,28px)}
+ #copa[data-stage="2"] .cp-hud .cp-options{max-width:none;flex:1 1 auto;gap:clamp(4px,1.3vw,13px)}
+ #copa .cp-hud .cp-options button{height:clamp(62px,min(22vw,11dvh),144px);min-width:0;padding:3px 1px}
+ #copa .cp-hud .cp-options button b{font-size:clamp(16px,5.1vw,39px)}
+ #copa .cp-hud .cp-options button[data-long] b{font-size:clamp(12px,3.5vw,27px)}
+ #copa .cp-hud .cp-options small{font-size:clamp(11px,3vw,19px)}
+ #copa .cp-controls .cp-bench{max-width:100%}
+ #copa.cp-observe .cp-hud .cp-options button{height:clamp(48px,8.7dvh,92px)}
+}
+@media(max-aspect-ratio:11/10) and (max-height:685px){
+ #copa[data-stage="0"] .cp-hud .cp-meter{top:auto;bottom:7px;width:29vw}
+ #copa .cp-hud{--cp-rise:12px}
+ #copa[data-stage] .cp-hud .cp-prompt{padding:4px 8px;font-size:14px}
+}
+@media(max-aspect-ratio:11/10) and (max-height:545px){
+ #copa .cp-hud{--cp-tool:42px;--cp-eq:39px;--cp-rise:7px}
+ #copa .cp-hud .cp-equation{top:calc(var(--cp-tool) + 6px)}
+ #copa[data-stage] .cp-hud .cp-prompt{font-size:13px;bottom:calc(var(--cp-b) + var(--cp-rise) + var(--cp-dial) + 9px)}
+ #copa[data-stage="0"] .cp-hud .cp-prompt small{display:none}
+ #copa .cp-hud .cp-meter{top:calc(var(--cp-t) + var(--cp-tool) + var(--cp-eq) + 14px);height:7px}
+}
+@media(min-aspect-ratio:11/10) and (max-width:650px){
+ #copa .cp-hud{--cp-tool:42px}
+ #copa .cp-hud :is(.cp-tool,.cp-pause){min-width:var(--cp-tool);min-height:var(--cp-tool);height:var(--cp-tool);width:var(--cp-tool)}
+ #copa .cp-hud .cp-soundbar{left:-95px}
+ #copa .cp-hud .cp-score{left:calc(var(--cp-l) + 95px);right:calc(var(--cp-r) + 49px)}
+ #copa .cp-hud .cp-equation{min-width:100px;padding-inline:6px}
+}
+
+/* Las casillas tienen su propia perspectiva. Se puede seguir moviendo a
+   mano al tocar la palanca, incluso justo después de pedir una dirección. */
+#copa .cp-paths[data-stage="1"] button[data-lane]{border-radius:0}
+#copa .cp-paths[data-stage="1"] button[data-lane][aria-pressed=true]::after{
+ inset:0;border:0;background:#ffe24738;box-shadow:inset 0 0 0 4px #ffdb59
+}
+#copa[data-stage="1"] .cp-hud:has(.cp-warning:not([hidden])) .cp-prompt{display:none}
+@media(pointer:coarse){
+ #copa .cp-options button small{display:none}
+ #copa .cp-hud .cp-options button:not([data-long]) b{font-size:clamp(19px,min(6.3vw,7.5dvh),42px)}
+}
+@media(max-aspect-ratio:11/10){
+ #copa[data-stage="1"] .cp-hud .cp-warning{
+  top:auto;bottom:calc(var(--cp-b) + var(--cp-rise) + var(--cp-dial) + 14px)}
+}
+@media(min-aspect-ratio:11/10) and (max-height:550px){
+ #copa[data-stage="0"] .cp-hud .cp-prompt{font-size:13px;line-height:1.1;padding:4px 7px;border-width:2px}
+ #copa[data-stage="0"] .cp-hud .cp-prompt small{display:none}
+ #copa[data-stage="1"] .cp-hud .cp-prompt{font-size:13px;line-height:1.1;padding:4px 6px;bottom:var(--cp-b)}
+ #copa[data-stage="1"] .cp-hud .cp-prompt small{display:none}
+}
+@media(max-aspect-ratio:151/100) and (max-height:449px){
+ #copa[data-stage="1"] .cp-hud .cp-prompt,#copa[data-stage="1"] .cp-hud .cp-warning{bottom:calc(var(--cp-b) + 4px);max-width:38%;font-size:13px;padding:3px 5px}
+ #copa[data-stage="1"] .cp-hud .cp-prompt small,#copa[data-stage="2"] .cp-hud .cp-prompt{display:none}
+}
+@media(max-aspect-ratio:11/10) and (max-height:580px){
+ #copa[data-stage="0"] .cp-hud .cp-prompt{max-width:92%;font-size:13px}
+}

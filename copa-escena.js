@@ -698,6 +698,18 @@ export function lens(G,M,v,w,h){
   }
   const floor=v.stage===1,yaw=floor?0:-(v.p.theta||0),pitch=floor?1.126:.817;
   const fv=floor?.345:.434;
+  // Reserva el espacio que realmente usan el marcador y los pulgares.
+  // Proyección inversa de ambos bordes del plano, con un mínimo horizontal.
+  if(v.playArea){
+    const {top,bottom}=v.playArea,radius=floor?6.08:6.4;
+    const side=y=>(2*y-1)*fv;
+    const along=y=>side(y)/(Math.sin(pitch)+side(y)*Math.cos(pitch));
+    const near=along(bottom),far=along(top);
+    const depth=Math.max(2*radius/(near-far),radius*(1+side(bottom)/Math.tan(pitch))/(aspect*fv*.947));
+    const offset=-depth*(near+far)/2;
+    const r=depth*Math.cos(pitch)+offset;
+    return G.camera([-Math.sin(yaw)*r,depth*Math.sin(pitch),Math.cos(yaw)*r],yaw,pitch,fv,aspect);
+  }
   const dist=floor?Math.max(7.53/(aspect*fv),8.24/fv):Math.max(8.48/(aspect*fv),9.456/fv);
   const plus=(portrait?-.031:floor?-.017:-.008)*dist;
   const r=dist*Math.cos(pitch)+plus;
@@ -730,6 +742,10 @@ function labels(ctx,G,M,v,cam,w,h){
       const val=v.q.options[i],safe=Number(val)===v.safe;
       if(v.locked&&!safe&&v.t>v.end-1190)continue;
       const [x,z]=M.site(i);
+      if(v.onTile){
+        const d=M.TILE*.499;
+        v.onTile(i,val,[project(x-d,.112,z-d),project(x+d,.112,z-d),project(x+d,.112,z+d),project(x-d,.112,z+d)]);
+      }
       const [px,py]=project(x-.701,.112,z-.947);
       const delta=project(x+M.TILE,.15,z)[0]-project(x,.15,z)[0];
       const size=clamp(Math.round(delta*.247),14,36);
@@ -818,6 +834,7 @@ function labels(ctx,G,M,v,cam,w,h){
       const mark=project(0,5.046,-M.FINISH);
       if(mark){
         const x=clamp(mark[0],83,w-83),y=clamp(mark[1]-12,h*.265,h*.41);
+        v.onLane?.(1,x,y,153*scale,34*scale,'la corona');
         sticker(ctx,x,y,153*scale,34*scale,'#ffe150','#202c56');
         write(ctx,txt,x,y,17*scale);
       }
@@ -826,7 +843,7 @@ function labels(ctx,G,M,v,cam,w,h){
     const line=M.GATES[p.gate],far=line+p.z;
     const door=M.isDoor(p.gate);
     const markers=[0,1,2].map(i=>project(M.center(i),door?3.698:1.28,-line));
-    const bw=clamp(Math.min(w*.226,104*scale,h*.205),52,138),bh=bw*.554;
+    const bw=clamp(Math.min(w*.231,Math.max(104*scale,w*.18),h*.205),52,188),bh=bw*.554;
     const minSep=bw*1.127;
     const mid=clamp(markers[1]?.[0]||w*.5,bw*1.741,w-bw*1.741);
     const tall=h>w,short=h<525;
@@ -854,6 +871,7 @@ function labels(ctx,G,M,v,cam,w,h){
         ctx.lineTo(clamp(target[0],-2,w+2),Math.min(h*.716,target[1]));
         ctx.strokeStyle=hint?'#0b704e':'#23376995';ctx.lineWidth=2.55;ctx.stroke();
       }
+      v.onLane?.(i,x,y,bw,bh,numbers[i]);
       const c=hint?'#65feb0':'#'+laneColors[i];
       sticker(ctx,x,y+bh*.08,bw,bh,c,'#20305d',bh*.233);
       sticker(ctx,x,y,bw*.892,bh*.81,hint?'#ceffde':'#fffae9',null,9);

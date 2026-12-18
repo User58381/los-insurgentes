@@ -18,15 +18,21 @@ En el modo normal, 3.º A empieza con resultados hasta 10 y avanza hasta 20. En 
 
 | Equipo | Movimiento | Salto | Respuesta en el rodillo |
 | --- | --- | --- | --- |
-| Pantalla táctil | Palanca izquierda | SALTAR a la derecha | Toca un número con el otro pulgar |
-| Teclado | Flechas o WASD | Espacio | 1, 2, 3 o izquierda/derecha y Enter |
+| Pantalla táctil | Toca un letrero o una casilla, o usa la palanca izquierda | SALTAR a la derecha | Toca un número con el otro pulgar |
+| Teclado | Flechas o WASD. En la carrera, 1, 2 y 3 eligen carril | Espacio | 1, 2, 3 o izquierda/derecha y Enter |
 | Mando estándar | Palanca o cruceta | A | Izquierda/derecha y X o arriba |
+
+En la carrera, toca el número que elegiste. Tu personaje corre hacia ese carril hasta llegar a la puerta. Elige otro letrero para cambiar el rumbo o toca **PARAR** para frenar. En la última recta toca el letrero de la corona. Tú decides cuándo saltar. La palanca, las flechas y el mando siempre pueden retomar el control.
+
+En **¡Piso o plop!** toca la casilla a la que quieres caminar. Espera encima hasta que termine la cuenta. El juego admite cambiar de casilla mientras quede tiempo. Cada toque usa la misma velocidad y las mismas barreras que el movimiento manual. Al girar el teléfono, el movimiento se detiene y los botones se acomodan a la nueva orientación.
 
 En el menú usa la dirección y confirma con Enter o A. Esc o B regresan. El resultado de cada prueba suma hasta 60 de precisión al primer intento y 40 de desempeño. La Copa suma las tres pruebas, desempata por precisión acumulada y comparte la corona si persiste el empate. Una foto se descarga en el dispositivo, sin nombres ni datos de acceso.
 
 ## Vestidor y perfil
 
-**Comprar** y **Equipar** son acciones distintas. La compra añade el artículo a tu colección y el segundo botón guarda lo que quieres llevar. Elige el búho o el pingüino para activar su miniacompañante. El traje del patio conserva su propia elección. Se puede usar el oro si lo reconoce la escuela. El perfil de alumno conserva la variante niña o niño y la indumentaria del día.
+**Gana puntos estudiando en los juegos de la escuela.** Solo usas esos puntos en el Vestidor 3D. **Has ganado** suma tus puntos escolares y los premios de la Copa. **Te quedan** muestra los que todavía puedes canjear por trajes. Si ganaste 50 puntos y canjeas los lentes de 30, te quedan 20. Tu grupo conserva sus puntos.
+
+El **traje Nochebuena** es un regalo de 0 puntos. Selecciónalo y toca **Equipar**. Con los demás, toca **Canjear**, revisa la resta y confirma para añadir el artículo a tu colección. Luego toca **Equipar** para llevarlo. Elige el búho o el pingüino para activar su miniacompañante. El traje del patio conserva su propia elección. Se puede usar el oro si lo reconoce la escuela. El perfil de alumno conserva la variante niña o niño y la indumentaria del día.
 
 La sesión escolar recupera saldo, propiedad, atuendo, acompañante y elección del oro desde el servidor. Si falla la confirmación, se consulta el perfil antes de mostrar éxito. Las preferencias de sonido y accesibilidad son de cada dispositivo. En invitado y práctica local se puede ensayar sin acumular puntos, gastar ni desbloquear oro.
 

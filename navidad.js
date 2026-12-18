@@ -18,7 +18,7 @@
   function normalize(v={}){
     v=v||{};
     const stars=Number.isInteger(v.stars)&&v.stars>=0&&v.stars<=ALL?v.stars:0;
-    return {stars,offered:v.offered===true,watched:v.watched===true,
+    return {stars,offered:v.offered===true,watched:v.watched===true,cupFilmSeen:v.cupFilmSeen===true,
       filmStarted:v.filmStarted===true||v.watched===true,guide:v.guide!==false,
       gold:stars===ALL&&v.gold!==false,cc:v.cc!==false,
       pendingRev:stars===ALL&&Number.isSafeInteger(v.pendingRev)&&v.pendingRev>=0?v.pendingRev:null,
@@ -43,7 +43,7 @@
       const outfit=old.stars===ALL&&ok?old:data;
       const next=normalize({...base,gold:outfit.gold,pendingRev:outfit.pendingRev,...patch,stars});
       if(stars===ALL&&data.stars!==ALL&&old.stars!==ALL&&typeof patch.gold!=='boolean')next.gold=true;
-      for(const k of ['offered','filmStarted','watched'])next[k]=!!(next[k]||old[k]||data[k]);
+      for(const k of ['offered','filmStarted','watched','cupFilmSeen'])next[k]=!!(next[k]||old[k]||data[k]);
       Object.assign(data,next);
       try{storage.setItem(key,JSON.stringify(data));ok=true;}catch{ok=false;}
       return ok;
@@ -101,6 +101,11 @@
   function arrival(profile,record,restored=false){
     if(!['3A','6B'].includes(profile?.group)||!record)return '';
     if(profile.role && !['student','teacher'].includes(profile.role))return '';
+    // Un corto nuevo por perfil. La película larga sigue disponible desde la invitación.
+    if(typeof profile.cupFilmSeen==='boolean'){
+      if(restored)return '';
+      return record.cupFilmSeen||profile.cupFilmSeen?'menu':'trailer';
+    }
     // A technical session restore is not another sign-in.
     if(restored&&record.filmStarted)return '';
     // Temporary teacher previews don't write a permanent record on the cabinet.
@@ -347,7 +352,7 @@
           record.data.stars|=other.stars;
           if(other.stars===ALL&&!cloud?.packet())record.data.gold=other.gold;
           else if(!wasFull&&record.data.stars===ALL)record.data.gold=true;
-          for(const k of ['watched','filmStarted','offered'])record.data[k]||=other[k];
+          for(const k of ['watched','filmStarted','offered','cupFilmSeen'])record.data[k]||=other[k];
           sync();
           if(page==='map')map();
         }catch{}
@@ -363,8 +368,10 @@
       record=openRecord(storage,profileKey);
       if(!record){eligible=false;return;}
       cloud=preview?null:openCloud(record,profile.holiday);
-      // A returning student shouldn't have to watch the premiere on every device.
-      pending=cloud&&record.data.stars?(restored?'':'menu'):arrival(profile,record.data,restored);
+      if(profile.cupFilmSeen===true&&!record.data.cupFilmSeen)record.set({cupFilmSeen:true});
+      if(profile.cupFilmSeen===false&&record.data.cupFilmSeen)window.SchoolSala?.markCupFilm?.();
+      const legacy=typeof profile.cupFilmSeen!=='boolean'&&cloud&&record.data.stars;
+      pending=legacy?(restored?'':'menu'):arrival(profile,record.data,restored);
       script('navidad-ruta.js','RutaNavidad').catch(()=>{});
       if(record.data.guide&&hooks.sound())readyVoice().catch(()=>{});
       sync();
@@ -489,6 +496,7 @@
         else if(a==='decorate'){close();window.SchoolRecreo?.open('pino');}
         else if(a==='trailer'||a==='show-cup')trailer();
         else if(a==='cup'||a==='shop'){
+          if(page==='trailer')player?.acknowledge();
           close(false);
           hooks.openCup({gift:a==='shop'});
         }
@@ -540,13 +548,14 @@
       ensure();
       if(!dialog.open)dialog.showModal();
       hooks.changed();
-      if(automatic&&record.claimPremiere())watch(true);
+      if(automatic==='trailer'&&!record.data.cupFilmSeen)trailer(true);
+      else if(automatic===true&&record.claimPremiere())watch(true);
       else{
         intro();
         if(!record.data.offered)set({offered:true});
       }
     }
-    function intro(){
+    function intro(afterShort=false){
       if(!eligible)return;
       const n=count(record.data.stars);
       const state=earnedGold()?'MI ORO Y MIS ESTRELLAS':n?'CONTINUAR AVENTURA':'COMENZAR AVENTURA';
@@ -591,7 +600,7 @@
             <button data-nv="free">Seguir jugando libremente ›</button>
           </footer>
         </section>`,record.data.filmStarted||n?'[data-nv="map"]':'[data-nv="play"]');
-      explain(n===12?['lleno']:n?['regreso',progress()]:['menu']);
+      explain(n===12?['lleno']:n?['regreso',progress()]:['menu'],!afterShort);
       // On later visits the invitation needs only artwork and controls.
       const openToken=token;
       script('navidad-actor.js','EstrellaActor').then(()=>{
@@ -604,33 +613,56 @@
       script('navidad-cine.js','CineNavidad').catch(()=>{});
     }
     // Este corto no modifica la historia, el oro, el volumen del patio ni los premios.
-    function trailer(){
+    function trailer(automatic=false){
       if(!eligible||!record)return;
-      const returnTo=page==='map'?map:intro;
+      const fromMap=page==='map';
       panel('trailer',`
         <section class="nv-short">
-          <header><button class="nv-subtle" data-nv="back">‹ Volver</button>
+          <header><button class="nv-subtle" data-nv="back">${automatic?'Saltar ›':'‹ Volver'}</button>
             <h2>El regalo de la maquinita</h2>
-            <button data-nv="score" aria-pressed="false">♫ Música</button>
+            <button data-nv="score" aria-pressed="true">♫ Silenciar</button>
           </header>
-          <video playsinline muted controls preload="none" poster="${asset('copa-navidad.webp')}"
-            aria-label="Copa Insurgente 3D. Corto musical de 19 segundos, sin diálogo" aria-describedby="nv-story"></video>
-          <p id="nv-story">Ángel y Emilio abren un regalo, insertan el cartucho y entran a la carrera con el grupo. Salta, resuelve cuentas y prueba el traje Nochebuena.</p>
-          <p class="nv-film-error" role="status" hidden></p>
+          <div class="nv-film-box">
+            <video playsinline controls preload="none" poster="${asset('copa-navidad.webp')}"
+              aria-label="Copa Insurgente 3D. Corto de 19 segundos con música y voz" aria-describedby="nv-story">
+              <track kind="captions" srclang="es" label="Español" src="${asset('copa-puntos.vtt')}">
+            </video>
+            <button class="nv-primary nv-start-sound" data-nv="with-sound" hidden>▶ Ver con sonido</button>
+            <p class="nv-film-error" role="status" hidden></p>
+          </div>
+          <p id="nv-story">Ángel y Emilio abren un regalo, insertan el cartucho y entran a la carrera con el grupo. Gana puntos estudiando en los juegos de la escuela y canjéalos por trajes en la tienda. El de Nochebuena es un regalo.</p>
           <footer><button data-nv="shop" class="nv-primary">Probar traje gratis</button>
             <button data-nv="cup" class="nv-mint">Jugar la Copa</button>
           </footer>
         </section>`,'[data-nv="score"]');
       const ref=token,video=body.querySelector('video'),score=body.querySelector('[data-nv="score"]');
-      const note=body.querySelector('.nv-film-error');
+      const note=body.querySelector('.nv-film-error'),start=body.querySelector('.nv-start-sound');
+      const subtitles=video.textTracks?.[0];
+      let assisted=false;
+      function acknowledge(){
+        if(ref!==token||!record||record.data.cupFilmSeen)return;
+        record.set({cupFilmSeen:true,offered:true});
+        window.SchoolSala?.markCupFilm?.();
+      }
+      function exit(){
+        if(ref!==token)return;
+        acknowledge();
+        if(fromMap)map(true);
+        else intro(true);
+        body.querySelector(automatic?'[data-nv="cup"]':'[data-nv="trailer"]')?.focus({preventScroll:true});
+      }
       function syncScore(){
+        if(ref!==token||video.error)return;
         const on=!video.muted&&video.volume>0;
         score.setAttribute('aria-pressed',String(on));
-        score.setAttribute('aria-label',on?'Silenciar música':'Activar música');
-        score.textContent=on?'♫ Silenciar':'♫ Música';
+        score.setAttribute('aria-label',on?'Silenciar música y voz':'Activar música y voz');
+        score.textContent=on?'♫ Silenciar':'♫ Sonido';
+        if(!on&&subtitles&&subtitles.mode!=='showing'){subtitles.mode='showing';assisted=true;}
+        else if(on&&assisted&&subtitles){subtitles.mode='disabled';assisted=false;}
       }
       function failed(){
         if(ref!==token)return;
+        start.hidden=true;
         note.textContent='No cargó el corto. Puedes volver a intentarlo o entrar a la Copa.';
         note.hidden=false;
         score.textContent='Reintentar';
@@ -641,30 +673,35 @@
         video.play().catch(e=>{
           if(ref!==token||e.name==='AbortError')return;
           if(e.name==='NotAllowedError'){
-            note.textContent='Toca ▶ en el video para empezar.';note.hidden=false;
+            // En algunos móviles se requiere un toque directo para oír la narración.
+            start.hidden=false;
+            start.focus({preventScroll:true});
           }else failed();
         });
       }
       function toggle(){if(video.paused)play();else video.pause();}
-      video.muted=true;
+      video.muted=false;
       video.addEventListener('volumechange',syncScore);
       video.addEventListener('error',failed);
-      video.addEventListener('playing',()=>{note.hidden=true;syncScore();});
+      video.addEventListener('playing',()=>{
+        if(ref!==token)return;
+        if(document.hidden){video.pause();return;}
+        if(document.activeElement===start)score.focus({preventScroll:true});
+        start.hidden=note.hidden=true;
+        acknowledge();syncScore();
+      });
+      if(automatic)video.addEventListener('ended',exit,{once:true});
       player={
-        pause:()=>video.pause(),
-        reveal(){},
-        exit(){
-          returnTo();
-          body.querySelector('[data-nv="trailer"]')?.focus({preventScroll:true});
-        },
+        pause:()=>video.pause(),reveal(){},exit,acknowledge,
         click(action){
           if(action==='toggle')toggle();
+          if(action==='with-sound'){video.muted=false;play();return;}
           if(action!=='score')return;
           if(video.error){note.hidden=true;video.load();syncScore();play();return;}
           video.muted=!video.muted&&video.volume>0;
           if(!video.muted&&video.volume===0)video.volume=1;
           syncScore();
-          if(!video.muted&&video.paused)play();
+          if(video.paused&&(!video.muted||!start.hidden))play();
         },
         key(e){
           if(e.key==='k'||e.key==='K'){toggle();return true;}
@@ -830,7 +867,7 @@
       menu(dialog,x,y,a,t);
     }
     return {init,join,leave,isOpen,key,pad,close,treeTarget,visitTree,placeWorld,starTarget,visitStar,onSoundChange,guidedIndex,objective,
-      wantsIntro:()=>!!pending,offer:()=>{if(pending)open(pending==='movie');},wearing:()=>canWear,earnedGold,
+      wantsIntro:()=>!!pending,offer:()=>{if(pending&&!document.hidden)open(pending==='trailer'?'trailer':pending==='movie');},wearing:()=>canWear,earnedGold,
       toggleGold,holidayPending:()=>waiting&&!!cloud?.packet(),
       holidayPacket:()=>cloud?.packet()||null,receiveHoliday,holidayStatus,activateHoliday};
   }

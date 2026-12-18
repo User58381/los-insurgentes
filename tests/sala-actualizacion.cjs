@@ -388,3 +388,23 @@ test('58 en línea: la cadencia usa el total, limita ráfagas y descansa en acti
   ui.leave.events.click();
   assert.equal(timers.size,0);
 });
+
+test('sala: el estreno respeta el dato del servidor y confirma solo una vez por sesión',async()=>{
+  for(const cupFilmSeen of [undefined,false,true]){
+    const sent=[];
+    const account=visit(new Map(),{runtime:{
+      async fetch(url,{body,keepalive}){
+        const input=JSON.parse(body);
+        if(input.action==='join')return {ok:true,json:async()=>({...student,cupFilmSeen})};
+        assert.equal(keepalive,true);sent.push(input);
+        return {ok:true,json:async()=>({ok:true,cupFilmSeen:true})};
+      }
+    }});
+    await account.signIn('LUNAS');
+    assert.equal(account.joined[0].profile.cupFilmSeen,cupFilmSeen);
+    await Promise.all([account.room.markCupFilm(),account.room.markCupFilm()]);
+    await account.room.markCupFilm();
+    assert.deepEqual(sent,cupFilmSeen===false?[{action:'cupFilm',token:student.token}]:[]);
+    assert.equal(account.room.personalPoints(),50);
+  }
+});

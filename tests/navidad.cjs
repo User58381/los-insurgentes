@@ -230,7 +230,12 @@ test('El inicio no descarga videos. La historia de 90 segundos y el corto de la 
   assert.ok(assets['assets/navidad/copa-navidad.webp']);
   const menu=text('navidad.js');
   assert.doesNotMatch(menu,/data-nv="cut"|versión corta/);
-  assert.match(menu,/<video [^>]*playsinline muted controls preload="none"/);
+  assert.match(menu,/<video [^>]*playsinline controls preload="none"/);
+  assert.match(menu,/video\.muted=false/);
+  assert.match(menu,/data-nv="with-sound"/);
+  assert.match(menu,/<track kind="captions" srclang="es"/);
+  assert.ok(assets['assets/navidad/copa-puntos.vtt']);
+  assert.match(text('assets/navidad/copa-puntos.vtt'),/Gana puntos estudiando\s+en los juegos de la escuela/);
   assert.doesNotMatch(text('navidad-cine.js'),/copa-navidad/);
   const cut='completa';
   let size=0;
@@ -268,4 +273,25 @@ test('Las apariciones y los 31 subtítulos se ajustan a la película de 90 segun
     assert.equal(lines.join('\n').replace(/<[^>]+>/g,''),dialogue);
     t=end;
   }
+});
+
+test('La Copa se estrena una vez por perfil aunque el alumno ya tuviera oro. El cuento sigue aparte',()=>{
+  const storage=mem(),key='2'.repeat(64),user={group:'3A',cupFilmSeen:false};
+  const original=openRecord(storage,key),otherTab=openRecord(storage,key);
+  original.set({stars:4095,filmStarted:true,watched:true});
+  assert.equal(arrival(user,original.data),'trailer');
+  assert.equal(arrival(user,original.data,true),'');
+  original.set({cupFilmSeen:true});
+  otherTab.set({cupFilmSeen:false,stars:1});
+  const local=openRecord(storage,key).data;
+  assert.equal(arrival(user,local),'menu');
+  assert.equal(local.gold,true);
+  assert.equal(local.watched,true);
+  const empty=openRecord(storage,'3'.repeat(64)).data;
+  assert.equal(arrival(user,empty),'trailer');
+  assert.equal(arrival({...user,cupFilmSeen:true},empty),'menu');
+  assert.equal(arrival({...user,group:'6B',role:'teacher'},empty),'trailer');
+  assert.equal(arrival({...user,group:'G',role:'guest'},empty),'');
+  assert.equal(arrival(user,normalize({cupFilmSeen:'sí'})),'trailer');
+  assert.equal(normalize({cupFilmSeen:true}).filmStarted,false);
 });
