@@ -110,7 +110,8 @@ export class SalaEscolar {
     if (typeof message !== 'string' || message.length > maxBytes) return end(socket, 'invalid_request');
     let input;
     try { input = JSON.parse(message); } catch { return end(socket, 'invalid_request'); }
-    if (input?.action !== 'sync') return end(socket, 'invalid_request');
+    const fast=input?.action==='copa'&&input.op==='frame';
+    if (!fast&&input?.action !== 'sync') return end(socket, 'invalid_request');
     if (typeof input.token !== 'string' || !/^[0-9a-f]{64}$/.test(input.token)) return end(socket, 'expired');
 
     const now = Date.now();
@@ -119,7 +120,9 @@ export class SalaEscolar {
       state = {credits: 8, last: now, busy: false, attachment: socket.deserializeAttachment()};
       this.connections.set(socket, state);
     }
-    state.credits = Math.min(8, state.credits + Math.max(0, now - state.last) * 0.006);
+    if(state.kind&&state.kind!==input.action)return end(socket,'invalid_request');
+    state.kind=input.action;
+    state.credits = Math.min(8, state.credits + Math.max(0, now - state.last) * (fast?0.018:0.006));
     state.last = now;
     if (state.busy || state.credits < 1) return end(socket, 'rate_limited');
     state.credits--;
@@ -139,7 +142,7 @@ export class SalaEscolar {
         state.attachment = {at: now, digest: state.digest};
         socket.serializeAttachment(state.attachment);
       }
-      if (result.ok && input.compact===1) {
+      if (result.ok && !fast && input.compact===1) {
         const data = await result.json();
         // The reliable ordered socket only needs names when the roster changes.
         // Always send a full roster after hibernation or a reconnect.

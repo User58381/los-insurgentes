@@ -1,5 +1,6 @@
 import { CHALLENGE_IDS, STATIONS, profileQuery, cloudFrom, writeProgress } from './progress.mjs';
 import { tableSync } from './mesas.mjs';
+import { handleCup, invitation } from './copa.mjs';
 import { matchSync } from './partidas.mjs';
 import { readWorld, spinGroup } from './world.mjs';
 
@@ -341,7 +342,7 @@ function sessionResponse(env, identity, peers, groupsScore, personal, guestPoint
     ? readHoliday(env.DB, member, identity.playerId) : undefined;
   return {
     goldCloud:1, holiday,
-    ...identity, scoring:2, league:1, goldOutfit:1, goldRegistry:1, staffGold:1, recreo:1, cartasDiez:1, courtTree:1, ...courtView(env), transport:'ws', classmates:guest ? [] : classmates(env),
+    ...identity, copa:1, scoring:2, league:1, goldOutfit:1, goldRegistry:1, staffGold:1, recreo:1, cartasDiez:1, courtTree:1, ...courtView(env), transport:'ws', classmates:guest ? [] : classmates(env),
     personalPoints: guest ? guestPoints : personal.results[0].points, cloud:guest ? null : cloudFrom(personal.results[0]),
     ...onlineList(visiblePeers(peers.results, guest)),
     ...scoreboard(groupsScore.results)
@@ -751,6 +752,21 @@ async function goldReport(request, env, input) {
   return {asOf, scope, rows};
 }
 
+// El token, el perfil y el grado se resuelven exactamente como en el patio.
+// El cliente solo envía una intención o una entrada numerada al canal rápido.
+async function copa(env,input){
+  const hash=await sessionHash(input.token),now=Date.now();
+  const {active,teacher}=authenticated(env,hash,now);
+  const group=active.group_id,characterId=sessionCharacter(active);
+  const role=teacher?'teacher':group==='G'?'guest':group==='P'?'staff':'student';
+  const courtesy=teacher?TEACHERS[group].characterId===characterId:group==='P'&&characterId==='alex';
+  const earned=()=>courtesy||role==='student'&&GROUPS.includes(group)&&
+    readHoliday(env.DB,active.member_hash,active.player_id).stars===ALL_STARS;
+  const actor={key:active.member_hash,session:active.player_id,alias:active.alias,role,
+    group,characterId,girl:active.base_avatar==='girl',earned};
+  return {copa:1,cup:handleCup(cache(env),env.DB,actor,input,now)};
+}
+
 async function leave(env, input) {
   const hash = await sessionHash(input.token);
   if (input.save !== undefined || input.holiday !== undefined) {
@@ -814,7 +830,8 @@ async function sync(env, input, ctx) {
   const competition = input.match?.v === 1 && peers.some(p => p.playerId === playerId)
     ? {match:matchSync(local, input.match, playerId, peers, Date.now())} : {};
   const table=input.table?.v===1 ? tableSync(local,input.table,playerId,peers,Date.now()) : null;
-  return {league:1, recreo:1, cartasDiez:1, courtTree:1, ...(Number.isSafeInteger(input.courtRev)?courtView(env,input.courtRev):{}), ...(table?{table}:{}), ...(greeting?{spoken:speak}:{}), ...recovery, ...competition, world, players, saved, personalPoints:personalPoints || 0, ...onlineList(peers), ...board.group};
+  const cup=input.copa===1?{copa:1,invite:invitation(local,active.member_hash,now)}:{};
+  return {...cup,league:1, recreo:1, cartasDiez:1, courtTree:1, ...(Number.isSafeInteger(input.courtRev)?courtView(env,input.courtRev):{}), ...(table?{table}:{}), ...(greeting?{spoken:speak}:{}), ...recovery, ...competition, world, players, saved, personalPoints:personalPoints || 0, ...onlineList(peers), ...board.group};
 }
 
 // The cabinet and browser replay the same UUID after a timeout. A new
@@ -903,7 +920,7 @@ export default {
       if (report && (url.search || url.hash || request.headers.has('Upgrade'))) fail('invalid_request');
       if (!report && !['/', '/api/sala'].includes(path)) fail('not_found');
       if (request.method === 'OPTIONS') return response(request, null, 204);
-      if (request.method === 'GET' && path === '/') return response(request, { ok: true, servicio: 'Sala Los Insurgentes', scoring:2, league:1, goldOutfit:1, goldRegistry:1, goldCloud:1, staffGold:1, recreo:1, cartasDiez:1, courtTree:1 }, 200);
+      if (request.method === 'GET' && path === '/') return response(request, { ok: true, servicio: 'Sala Los Insurgentes', copa:1, scoring:2, league:1, goldOutfit:1, goldRegistry:1, goldCloud:1, staffGold:1, recreo:1, cartasDiez:1, courtTree:1 }, 200);
       if (request.method !== 'POST') fail('invalid_request');
       if (Number(request.headers.get('Content-Length')) > 2048) fail('invalid_request');
       const text = await request.text();
@@ -919,6 +936,10 @@ export default {
           input.action !== 'sync' || input.wantHoliday !== 1)) fail('forbidden');
       let result;
       switch (input.action) {
+        case 'copa':
+          if(path!=='/api/sala'||origin!==ORIGIN)fail('forbidden');
+          result=await copa(env,input);
+          break;
         case 'courtTree':
           if(path!=='/api/sala'||origin!==ORIGIN)fail('forbidden');
           result=await editCourtTree(env,input);

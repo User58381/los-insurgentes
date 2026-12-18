@@ -72,6 +72,22 @@ const schema = [
      UPDATE sala_sessions SET guest_points = guest_points + NEW.points
        WHERE member_hash = NEW.member_hash AND group_id = 'G';
    END`,
+  // Copa v1. Libros separados del marcador y sin disparadores escolares.
+  `CREATE TABLE IF NOT EXISTS copa_compras_v1 (
+     member_hash TEXT NOT NULL, item TEXT NOT NULL, cost INTEGER NOT NULL CHECK(cost>0),
+     bought_at INTEGER NOT NULL, PRIMARY KEY(member_hash,item)
+   ) WITHOUT ROWID`,
+  `CREATE TABLE IF NOT EXISTS copa_premios_v1 (
+     member_hash TEXT NOT NULL, match_id TEXT NOT NULL, points INTEGER NOT NULL CHECK(points BETWEEN 1 AND 80),
+     paid_at INTEGER NOT NULL, PRIMARY KEY(member_hash,match_id)
+   ) WITHOUT ROWID`,
+  `CREATE TABLE IF NOT EXISTS copa_ropa_v1 (
+     member_hash TEXT PRIMARY KEY, gear TEXT NOT NULL, pet TEXT NOT NULL, gold INTEGER NOT NULL,
+     rev INTEGER NOT NULL
+   ) WITHOUT ROWID`,
+  `CREATE TABLE IF NOT EXISTS copa_nivel_v1 (
+     group_id TEXT PRIMARY KEY CHECK(group_id IN ('3A','6B')), settings TEXT NOT NULL
+   ) WITHOUT ROWID`,
   `CREATE TABLE IF NOT EXISTS sala_ball (
      slot INTEGER PRIMARY KEY CHECK (slot = 1), revision INTEGER NOT NULL, trajectory TEXT NOT NULL,
      goal_at INTEGER NOT NULL, kicker_member TEXT, kicker_group TEXT, kicker_player TEXT,
