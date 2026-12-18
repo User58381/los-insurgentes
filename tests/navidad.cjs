@@ -220,13 +220,18 @@ test('El recorrido visita exactamente doce zonas y cada grado tiene su propio de
     assert.deepEqual(t.valid,t.pool.flatMap((v,i)=>correct(v)?[i]:[]));
 });
 
-test('Sin descarga de vídeo en el arranque y solo la historia de 90 segundos en el manifiesto', () => {
+test('El inicio no descarga videos. La historia de 90 segundos y el corto de la Copa son independientes', () => {
   assert.doesNotMatch(text('index.html'),/<video\b|\.mp4(?:\?|["'])/i);
   assert.doesNotMatch(text('bootstrap.js'),/assets\/navidad\/.*\.mp4/);
   const {assets}=JSON.parse(text('version.json'));
   const files=Object.keys(assets).filter(k=>k.startsWith('assets/navidad/')&&k.endsWith('.mp4'));
-  assert.equal(files.length,3);
-  assert.doesNotMatch(text('navidad.js'),/data-nv="cut"|versión corta/);
+  const trailer='assets/navidad/copa-navidad.mp4';
+  assert.deepEqual(files.sort(),[480,720,1080].map(q=>'assets/navidad/completa-'+q+'.mp4').concat(trailer).sort());
+  assert.ok(assets['assets/navidad/copa-navidad.webp']);
+  const menu=text('navidad.js');
+  assert.doesNotMatch(menu,/data-nv="cut"|versión corta/);
+  assert.match(menu,/<video [^>]*playsinline muted controls preload="none"/);
+  assert.doesNotMatch(text('navidad-cine.js'),/copa-navidad/);
   const cut='completa';
   let size=0;
   for(const q of [480,720,1080]){

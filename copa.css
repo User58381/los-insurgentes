@@ -107,7 +107,9 @@
 #copa .cp-balance b{display:block;color:#ffdf5f;font-size:26px}
 #copa .cp-item{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;font-size:14px;padding:9px 10px;min-height:59px}
 #copa .cp-item small{font-size:13px;color:#435576}
-#copa .cp-item:last-child{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:space-between}
+#copa .cp-item:last-child:nth-child(odd){grid-column:1/-1;flex-direction:row;align-items:center;justify-content:space-between}
+#copa .cp-item.cp-gift:not([aria-pressed="true"]){background:#ccffdc;box-shadow:0 4px var(--cp-ink),inset 0 0 0 3px #8de7ba}
+#copa .cp-item.cp-gift small{color:#08614d;font-weight:950}
 #copa .cp-report{border-radius:18px;background:#1c355d;color:white;padding:13px 20px}
 #copa .cp-report p{display:flex;justify-content:space-between;gap:8px;padding:7px 0}
 #copa .cp-report b{color:#ffdd6d}

@@ -487,7 +487,12 @@
         if(a==='guide'||a==='listen')toggleVoice(a==='listen');
         else if(a==='walk')follow();
         else if(a==='decorate'){close();window.SchoolRecreo?.open('pino');}
-        else if(a==='play')watch();
+        else if(a==='trailer'||a==='show-cup')trailer();
+        else if(a==='cup'||a==='shop'){
+          close(false);
+          hooks.openCup({gift:a==='shop'});
+        }
+        else if(a==='play'||a==='show-story')watch();
         else if(a==='skip'&&!player)map(true);
         else if(a==='free'||a==='exit'){if(a==='free')guided=false;close();}
         else if(a==='map')map();
@@ -513,7 +518,10 @@
       dialog.classList.remove('nv-flash');body.replaceChildren();
     }
     function panel(name,html,focus){
-      clear();hideWorld();page=name;dialog.dataset.page=name;body.innerHTML=html;status();cloudNote();
+      clear();hideWorld();page=name;dialog.dataset.page=name;
+      dialog.setAttribute('aria-label',name==='trailer'?'Copa Insurgente 3D. El regalo de la maquinita':
+        name==='intro'?'Navidad en la escuela':'Misión navideña. El misterio de las 12 estrellas');
+      body.innerHTML=html;status();cloudNote();
       body.scrollTop=0;dialog.scrollTop=0;
       const b=body.querySelector(focus||'button');
       if(b) b.focus({preventScroll:true});
@@ -543,25 +551,45 @@
       const n=count(record.data.stars);
       const state=earnedGold()?'MI ORO Y MIS ESTRELLAS':n?'CONTINUAR AVENTURA':'COMENZAR AVENTURA';
       const seen=record.data.watched;
-      const heading=preview?'Vista docente · '+(grade===6?'6.º B':'3.º A'):n?'¡QUÉ BUENO QUE VOLVISTE!':'¡UNA NUEVA AVENTURA HA LLEGADO!';
+      const heading=preview?'Vista docente · '+(grade===6?'6.º B':'3.º A'):'Los Insurgentes';
       panel('intro',`
-        <section class="nv-intro">
-          <div class="nv-art">
-            <img src="${asset('presentacion.webp')}" alt="Los Insurgentes. Misión navideña. El misterio de las 12 estrellas.">
-            <canvas width="960" height="540" class="nv-hero" aria-hidden="true"></canvas>
-            <span class="nv-tag">★ ${n} / 12</span>
+        <section class="nv-festival">
+          <header class="nv-celebrate"><div><p class="nv-label">${heading}</p>
+            <h2>Navidad en la escuela</h2></div>${speaker()}</header>
+          <div class="nv-marquee">
+            <article class="nv-show">
+              <button type="button" class="nv-art" data-nv="show-story" tabindex="-1" aria-label="Ver El misterio de las 12 estrellas">
+                <img src="${asset('presentacion.webp')}" alt="El misterio de las 12 estrellas">
+                <canvas width="960" height="540" class="nv-hero" aria-hidden="true"></canvas>
+                <span class="nv-tag">★ ${n} / 12</span>
+              </button>
+              <div class="nv-summary">
+                <h3>Misión navideña</h3>
+                ${earnedGold()?cloudLine():'<p>Encuentra las 12 estrellas y gana tu traje de oro.</p>'}
+              </div>
+              <div class="nv-plays">
+                <button data-nv="play" class="nv-plain">▶ ${seen?'Ver de nuevo':'Ver historia'} <small>1:30</small></button>
+                <button data-nv="map" class="nv-primary">${state}</button>
+              </div>
+            </article>
+            <article class="nv-show nv-races">
+              <button type="button" class="nv-art" data-nv="show-cup" tabindex="-1" aria-label="Ver el corto de la Copa Insurgente 3D">
+                <img src="${asset('copa-navidad.webp')}" alt="Ángel, Emilio y los alumnos en la maquinita de la escuela">
+                <span class="nv-tag">NUEVO</span>
+              </button>
+              <div class="nv-summary">
+                <h3>Copa Insurgente 3D</h3>
+                <button type="button" data-nv="shop" class="nv-present">Tienda de trajes <b>Nochebuena gratis ›</b></button>
+              </div>
+              <div class="nv-plays">
+                <button data-nv="trailer" class="nv-plain">▶ Ver corto <small>0:19</small></button>
+                <button data-nv="cup" class="nv-mint">JUGAR LA COPA</button>
+              </div>
+            </article>
           </div>
-          <div class="nv-choices">
-            <p class="nv-label">🎄 ${heading}</p>
-            <h2><span>⭐ MISIÓN NAVIDEÑA ⭐</span> EL MISTERIO DE LAS 12 ESTRELLAS</h2>
-            ${earnedGold()?cloudLine():'<p class="nv-hint">Juega a tu ritmo. Toca el <b>pino</b> o la <b>brújula</b> para volver cuando quieras.</p>'}
-            <div class="nv-menu">
-              <button data-nv="play" class="nv-primary">▶ ${seen?'VOLVER A VER':'VER HISTORIA'} <small>1:30</small></button>
-              <button data-nv="map" class="nv-mint">⭐ ${state}</button>
-              <button data-nv="free" class="nv-plain">🎮 SEGUIR JUGANDO LIBREMENTE</button>
-            </div>
-            ${speaker()}
-          </div>
+          <footer class="nv-return"><p>Vuelve desde el pino o la brújula.</p>
+            <button data-nv="free">Seguir jugando libremente ›</button>
+          </footer>
         </section>`,record.data.filmStarted||n?'[data-nv="map"]':'[data-nv="play"]');
       explain(n===12?['lleno']:n?['regreso',progress()]:['menu']);
       // On later visits the invitation needs only artwork and controls.
@@ -574,6 +602,81 @@
         if(openToken===token)body.querySelector('.nv-art img').src=asset('portada.webp');
       });
       script('navidad-cine.js','CineNavidad').catch(()=>{});
+    }
+    // Este corto no modifica la historia, el oro, el volumen del patio ni los premios.
+    function trailer(){
+      if(!eligible||!record)return;
+      const returnTo=page==='map'?map:intro;
+      panel('trailer',`
+        <section class="nv-short">
+          <header><button class="nv-subtle" data-nv="back">‹ Volver</button>
+            <h2>El regalo de la maquinita</h2>
+            <button data-nv="score" aria-pressed="false">♫ Música</button>
+          </header>
+          <video playsinline muted controls preload="none" poster="${asset('copa-navidad.webp')}"
+            aria-label="Copa Insurgente 3D. Corto musical de 19 segundos, sin diálogo" aria-describedby="nv-story"></video>
+          <p id="nv-story">Ángel y Emilio abren un regalo, insertan el cartucho y entran a la carrera con el grupo. Salta, resuelve cuentas y prueba el traje Nochebuena.</p>
+          <p class="nv-film-error" role="status" hidden></p>
+          <footer><button data-nv="shop" class="nv-primary">Probar traje gratis</button>
+            <button data-nv="cup" class="nv-mint">Jugar la Copa</button>
+          </footer>
+        </section>`,'[data-nv="score"]');
+      const ref=token,video=body.querySelector('video'),score=body.querySelector('[data-nv="score"]');
+      const note=body.querySelector('.nv-film-error');
+      function syncScore(){
+        const on=!video.muted&&video.volume>0;
+        score.setAttribute('aria-pressed',String(on));
+        score.setAttribute('aria-label',on?'Silenciar música':'Activar música');
+        score.textContent=on?'♫ Silenciar':'♫ Música';
+      }
+      function failed(){
+        if(ref!==token)return;
+        note.textContent='No cargó el corto. Puedes volver a intentarlo o entrar a la Copa.';
+        note.hidden=false;
+        score.textContent='Reintentar';
+        score.setAttribute('aria-label','Volver a cargar el corto');
+      }
+      function play(){
+        if(video.ended)video.currentTime=0;
+        video.play().catch(e=>{
+          if(ref!==token||e.name==='AbortError')return;
+          if(e.name==='NotAllowedError'){
+            note.textContent='Toca ▶ en el video para empezar.';note.hidden=false;
+          }else failed();
+        });
+      }
+      function toggle(){if(video.paused)play();else video.pause();}
+      video.muted=true;
+      video.addEventListener('volumechange',syncScore);
+      video.addEventListener('error',failed);
+      video.addEventListener('playing',()=>{note.hidden=true;syncScore();});
+      player={
+        pause:()=>video.pause(),
+        reveal(){},
+        exit(){
+          returnTo();
+          body.querySelector('[data-nv="trailer"]')?.focus({preventScroll:true});
+        },
+        click(action){
+          if(action==='toggle')toggle();
+          if(action!=='score')return;
+          if(video.error){note.hidden=true;video.load();syncScore();play();return;}
+          video.muted=!video.muted&&video.volume>0;
+          if(!video.muted&&video.volume===0)video.volume=1;
+          syncScore();
+          if(!video.muted&&video.paused)play();
+        },
+        key(e){
+          if(e.key==='k'||e.key==='K'){toggle();return true;}
+          return false;
+        },
+        destroy(){
+          video.pause();video.removeAttribute('src');video.load();
+        }
+      };
+      syncScore();
+      video.src=asset('copa-navidad.mp4');
+      play();
     }
     function playerRig(){
       const s=hooks.avatar();
@@ -642,7 +745,10 @@
         <div class="nv-list">
           <div class="nv-score"><strong>${grade===6?'6.º B':'3.º A'}</strong><span class="nv-leds">${Array.from({length:12},(_,i)=>'<i class="'+(mask&(1<<i)?'lit':'')+'">★</i>').join('')}</span><b>${n} / 12</b></div>
           ${cloudLine()}${prize||walk}<p>${done?'¡Lo lograste! La escuela vuelve a brillar.':'Sigue la brújula para salvar la Navidad y ganar tu personaje de oro. También puedes tocar un reto para jugar aquí.'}</p>
-          ${window.SchoolRecreo?.available()?'<div class="nv-group"><button data-nv="decorate">✦ Decorar el pino</button></div>':''}
+          <div class="nv-group nv-bonus">
+            ${window.SchoolRecreo?.available()?'<button data-nv="decorate">✦ Decorar el pino</button>':''}
+            <button data-nv="trailer">▶ Copa 3D · Ver corto</button>
+          </div>
           <div class="nv-options">${list}</div>
           <div class="nv-group"><button data-nv="play">▶ ${record.data.watched?'Volver a ver':'Ver historia'}</button><button data-nv="free">Juego libre</button></div>
         </div></div>`,dress?'[data-nv="outfit"]':pin<0?'[data-nv="prize"]':'[data-nv="walk"]');
@@ -702,6 +808,7 @@
       raf=requestAnimationFrame(paint);actions={destroy:()=>cancelAnimationFrame(raf)};
     }
     function back(){
+      if(page==='trailer'){player?.exit();return;}
       if(page==='movie'){if(player?.exit())return;intro();}
       else if(page==='task'||page==='won'||page==='prize')map();
       else if(page==='map'||page==='loading'||page==='error')intro();
@@ -710,6 +817,7 @@
     function key(e){
       if(!isOpen())return false;
       if(e.key==='Escape'){back();return true;}
+      if(page==='trailer'&&e.target?.matches?.('video'))return false;
       if(player?.key(e))return true;
       if(e.target?.matches?.('input,select'))return false;
       if(e.key===' '&&e.target?.matches?.('button'))return false;

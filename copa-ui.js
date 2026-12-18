@@ -236,7 +236,7 @@ export function createCup(all,{source,music,link=null,entry={},demo=false,cabine
       <h1>Copa Insurgente <em>3D</em></h1>
       <div class="cp-stack">${invitation}${primary}${friends}
       ${canCup||resume?card('quick','bolt','Prueba rápida','Elige pista o practica','mint'):''}
-      ${card('dress','shirt','Vestidor 3D',wallet.saving?'Tus trajes y acompañantes':'Pruébate los siete artículos','berry')}</div>
+      ${card('dress','shirt','Vestidor 3D','Tienda de trajes · Regalo navideño','berry')}</div>
       <div class="cp-foot">${action('tutorial',icon('help')+' Ensayar salto','cp-link')}${footer}</div>`,demo?'Salir':'Juegos');
     turn();
   }
@@ -325,15 +325,16 @@ export function createCup(all,{source,music,link=null,entry={},demo=false,cabine
     if(wallet.saving&&outfit.pet&&!wallet.items.includes(outfit.pet))outfit.pet=wallet.pet;
     selected=id;outfit={...outfit,gear:id};wardrobe();
   }
-  const costs=()=>Q.CATALOG.map(([id,name,price],i)=>{
+  const costs=()=>Q.CATALOG.map((item,i)=>({item,i}))
+    .sort((a,b)=>a.item[2]-b.item[2]).map(({item:[id,name,price],i})=>{
     const have=wallet.items.includes(id),worn=wallet.gear===id;
-    return action('item'+i,`<b>${name}</b><small>${worn?'Equipado':have?'Tuyo':price+' pts'}</small>`,
-      'cp-item',`aria-pressed="${selected===id}"`);
+    return action('item'+i,`<b>${name}</b><small>${worn?'Equipado':price===0?'Regalo · Gratis':have?'Tuyo':price+' pts'}</small>`,
+      'cp-item'+(price===0?' cp-gift':''),`aria-pressed="${selected===id}"`);
   }).join('');
   function wardrobe(){
     if(!outfit)outfit={gear:wallet.gear,pet:wallet.pet,gold:wallet.gold};
     const item=selectedItem();
-    const own=!item||wallet.items.includes(selected);
+    const own=!item||item[2]===0||wallet.items.includes(selected);
     const changed=!matches(outfit,wallet);
     const partner=['owl','penguin'].includes(selected),can=wallet.saving&&online;
     changeScreen('wardrobe',`<header class="cp-heading"><h2>Vestidor 3D</h2>${can?`<span class="cp-cloud" title="Tu saldo y tus compras se guardan con tu perfil escolar.">${icon('cloud')} ${savingGear?'Guardando…':'En la nube'}</span>`:''}</header>
@@ -831,6 +832,9 @@ export function createCup(all,{source,music,link=null,entry={},demo=false,cabine
     loading=false;entered=true;
     if(entry.invite&&online&&invite)invitation();
     else if(entry.friends&&online)friends();
+    else if(entry.gift&&id===1&&screen==='home'){
+      selected='noel';outfit={gear:selected,pet:wallet.pet,gold:wallet.gold};wardrobe();
+    }
     else if(screen==='home')home();
     else if(screen==='wardrobe'){outfit=null;wardrobe();}
     if(!demo&&!online)toast(issues.offline);
@@ -869,7 +873,7 @@ export function createCup(all,{source,music,link=null,entry={},demo=false,cabine
     }
     if(k==='saveGear'){void transact('equip');return;}
     if(k==='buy'){
-      const item=selectedItem();if(!item||wallet.items.includes(selected)||wallet.balance<item[2])return;
+      const item=selectedItem();if(!item||item[2]===0||wallet.items.includes(selected)||wallet.balance<item[2])return;
       confirm('buy',`<h2>¿Comprar ${item[1]}?</h2><p>Cuesta <b>${item[2]} puntos</b>. Te quedarán ${wallet.balance-item[2]} disponibles.</p>
         <p>Los puntos de tu grupo se conservan.</p>`,'Comprar','Ahora no');return;
     }

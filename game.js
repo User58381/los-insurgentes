@@ -1791,6 +1791,7 @@
           avatar:()=>({game:G,characters:C,images,actor:state.player,day:state.schoolDay}),
           changed:settingsVisibility,closeMap,focus:()=>canvas.focus({preventScroll:true}),
           sound:()=>soundOn,tone:playTone,canVisit:treeAvailable,voiceContext:()=>music.context,
+          openCup:entry=>openArcade('copa',entry),
           onReading:active=>{if(!window.SchoolMemory?.isOpen())music.setDucked?.(active);},
           scene:()=>state.scene,direction:Dir,notify:showToast
         });
