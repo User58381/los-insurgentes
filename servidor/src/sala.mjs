@@ -517,42 +517,90 @@ function authenticated(env, hash, now, save, close = false, holiday) {
   return save === undefined && holiday === undefined && !close ? run() : db.transaction(run);
 }
 
-// Solo para el grupo de la sesión. Los totales siguen siendo los de sala_game_scores.
-// La fila no incluye ni credenciales ni seudónimos persistentes.
+// Los nombres adicionales ya validados de sexto llegan de la misma fuente que el patio.
+// En tercero solo se admiten segundos nombres que ya figuran en los personajes del juego.
+const thirdGiven=new Map([['alejandro','Alejandro'],['valeria','Valeria'],['sofia','Sofía'],['alexis','Alexis']]);
+function boardLabels(entries,group,env){
+  const extras=new Map();
+  if(group==='6B'){
+    for(const [id,,first,second] of classmates(env)){
+      if(second)extras.set(id,[first,second]);
+    }
+  }
+  const labels=new Map(),peers=new Map();
+  for(const [ref,given,,id] of entries){
+    const name=verifiedName({displayName:given});
+    if(!name)continue;
+    const key=name.toLocaleLowerCase('es');
+    if(!peers.has(key))peers.set(key,[]);
+    peers.get(key).push({ref,name,id});
+  }
+  for(const [key,list] of peers){
+    const used=new Map();
+    for(const {ref,name,id} of list){
+      let second='';
+      if(list.length>1 && typeof id==='string'){
+        if(group==='6B'){
+          const pair=extras.get(id);
+          if(pair?.[0].toLocaleLowerCase('es')===key)second=pair[1];
+        }else{
+          const prefix=key.normalize('NFD').replace(/\p{M}/gu,'')+'_';
+          if(id.startsWith(prefix))second=thirdGiven.get(id.slice(prefix.length))||'';
+        }
+      }
+      const label=second?name+' '+second:name;
+      const k=label.toLocaleLowerCase('es');
+      if(!used.has(k))used.set(k,[]);
+      used.get(k).push(ref);
+      labels.set(ref,label);
+    }
+    // Si falta una pareja revisada, usar distintivos, nunca apellidos ni IDs.
+    for(const refs of used.values()){
+      if(refs.length<2)continue;
+      const marks=['★','◆','♥','☀','♣','▲'];
+      refs.forEach((ref,i)=>labels.set(ref,labels.get(ref)+' '+marks[i%marks.length].repeat(1+Math.floor(i/marks.length))));
+    }
+  }
+  return labels;
+}
+async function boardNames(env,group){
+  let entries=env.PROFILES?.[group]||[];
+  if(!entries.length){
+    const list=setting(env.ROSTER_JSON,[]).find(g=>g.classId===group)?.rows||[];
+    entries=await Promise.all(list.filter(row=>row.id&&verifiedName(row)).map(async row=>{
+      const member=await keyed(env,'member:'+group+':'+cleanId(row.id));
+      return [member.slice(0,32),row.displayName,null,characterKey(group,row.characterId)];
+    }));
+  }
+  return boardLabels(entries,group,env);
+}
+// Un solo corte de puntos para los dos pizarrones. Los clientes antiguos continúan
+// recibiendo solo su grupo. Ninguna fila incluye credenciales ni referencias de perfil.
 async function classBoard(env,input) {
   const hash=await sessionHash(input.token);
   const {active}=authenticated(env,hash,Date.now());
   const group=active.group_id;
   if(!GROUPS.includes(group))fail('forbidden');
-  const names=new Map();
-  const profileRows=env.PROFILES?.[group]||[];
-  for(const [ref,given] of profileRows){
-    const name=verifiedName({displayName:given});
-    if(name)names.set(ref,name);
-  }
-  if(!profileRows.length){
-    const list=setting(env.ROSTER_JSON,[]).find(g=>g.classId===group)?.rows||[];
-    await Promise.all(list.map(async row=>{
-      const name=verifiedName(row);
-      if(!name||!row.id)return;
-      const member=await keyed(env,'member:'+group+':'+cleanId(row.id));
-      names.set(member.slice(0,32),name);
-    }));
-  }
-  const {personal}=await scores(env,Date.now());
+  const both=input.both===1;
+  const groups=both?GROUPS:[group];
+  const lists=await Promise.all(groups.map(g=>boardNames(env,g)));
+  const {personal,group:summary}=await scores(env,Date.now());
   const {active:owner,teacher}=authenticated(env,hash,Date.now());
-  const me=teacher?null:owner.member_hash.slice(0,32);
-  if(me&&!names.has(me))names.set(me,verifiedName({displayName:owner.display_name})||'Tú');
   const points=new Map();
-  for(const [member,n] of personal)if(names.has(member.slice(0,32)))points.set(member.slice(0,32),n);
-  const seen=new Map(),rows=[];
-  for(const [ref,base] of names){
-    const num=(seen.get(base)||0)+1;seen.set(base,num);
-    const score=points.get(ref)||0;
-    if(score>0||ref===me)rows.push({name:num===1?base:base+' · '+num,points:score,me:ref===me});
-  }
-  rows.sort((a,b)=>b.points-a.points||a.name.localeCompare(b.name,'es'));
-  return {group,rows};
+  for(const [member,n] of personal)points.set(member.slice(0,32),n);
+  const boards={};
+  groups.forEach((g,i)=>{
+    const names=lists[i],me=!teacher&&g===group?owner.member_hash.slice(0,32):null;
+    if(me&&!names.has(me))names.set(me,verifiedName({displayName:owner.display_name})||'Tú');
+    const rows=[];
+    for(const [ref,name] of names){
+      const score=points.get(ref)||0;
+      if(score>0||ref===me)rows.push({name,points:score,me:ref===me});
+    }
+    rows.sort((a,b)=>b.points-a.points||a.name.localeCompare(b.name,'es'));
+    boards[g]={total:summary.totals[g],rows};
+  });
+  return both?{group,boards}:{group,rows:boards[group].rows};
 }
 // Existe un solo pino en la cancha de la escuela. El pino de cada perfil sigue aparte.
 // Cada rama tiene su propia revisión. Un reintento nunca pisa el cambio de otro alumno.
@@ -923,7 +971,7 @@ export default {
       if (report && (url.search || url.hash || request.headers.has('Upgrade'))) fail('invalid_request');
       if (!report && !['/', '/api/sala'].includes(path)) fail('not_found');
       if (request.method === 'OPTIONS') return response(request, null, 204);
-      if (request.method === 'GET' && path === '/') return response(request, { ok: true, servicio: 'Sala Los Insurgentes', copa:1, cupFilm:1, scoring:2, league:1, goldOutfit:1, goldRegistry:1, goldCloud:1, staffGold:1, recreo:1, cartasDiez:1, courtTree:1 }, 200);
+      if (request.method === 'GET' && path === '/') return response(request, { ok: true, servicio: 'Sala Los Insurgentes', copa:1, cupFilm:1, schoolBoard:1, scoring:2, league:1, goldOutfit:1, goldRegistry:1, goldCloud:1, staffGold:1, recreo:1, cartasDiez:1, courtTree:1 }, 200);
       if (request.method !== 'POST') fail('invalid_request');
       if (Number(request.headers.get('Content-Length')) > 2048) fail('invalid_request');
       const text = await request.text();

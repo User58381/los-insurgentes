@@ -86,7 +86,7 @@ async function runtime(seed=[],options={}){
  window.SchoolAssets.load=async file=>vm.runInContext(fs.readFileSync(path.join(ROOT,file),'utf8'),ctx,{filename:file});
  for(const file of ['direccion.js','engine.js','visita.js','weather.js','characters.js','adventure-save.js','school-settings.js','keyboard.js','controls-ui.js','character-ui.js','playground-engine.js','playground-ui.js','missions-engine.js','missions-ui.js','pacman-engine.js','pacman-ui.js','saltos-ui.js','theater-song.js','theater-engine.js','theater-ui.js','hide-seek-engine.js','hide-seek-ui.js',...(options.room ? ['sala-online.js'] : []),...(options.teams ? ['juego-puntos.js'] : []),'patio-detalles.js','honor.js','memoramas.js','memoramas-ui.js','partidas.js','pirinola-arte.js','tomatodo.js','ajedrez.js','mesas-red.js','mesas-aula.js','game.js','school-editor.js']){
   if(file==='mesas-aula.js'&&options.realAudio)vm.runInContext(fs.readFileSync(path.join(ROOT,'audio.js'),'utf8'),ctx,{filename:'audio.js'});
-  let source=fs.readFileSync(path.join(ROOT,file),'utf8');if(file==='game.js')source=source.replace(/\}\)\(\);\s*$/,"window.__test={getState:()=>state,startTeamGame,endTeamGame,settingsVisibility,openMemory,getMusic:()=>music,startGame,finishWelcome,openMap,closeMap,openPlayground,openCharacters,interact,controllerInput,frame,saveProgress,loadStudentProfile,closeStudentProfile,openPacman,openTheater,closeTrompo,openMission};})();");
+  let source=fs.readFileSync(path.join(ROOT,file),'utf8');if(file==='game.js')source=source.replace(/\}\)\(\);\s*$/,"window.__test={getState:()=>state,snapCamera,startTeamGame,endTeamGame,settingsVisibility,openMemory,getMusic:()=>music,startGame,finishWelcome,openMap,closeMap,openPlayground,openCharacters,interact,controllerInput,frame,saveProgress,loadStudentProfile,closeStudentProfile,openPacman,openTheater,closeTrompo,openMission};})();");
   if(file==='missions-ui.js')source=source.replace(/\}\)\(\);\s*$/,'window.__missionTest={getState:()=>state};})();');
   if(file==='playground-ui.js')source=source.replace(/\}\)\(\);\s*$/,'window.__playgroundTest={getState:()=>state};})();');
   vm.runInContext(source,ctx,{filename:file});
@@ -242,6 +242,31 @@ test('Posada y teatro comparten Feliz Navidad con Vannia al ukelele, sin duplica
  button('theater-ensayo');assert.equal(app.snapshot().song,'feliz');app.close();
  T.openMap();button('map-posada');assert.equal(app.snapshot().venue,'posada');app.close();
  assert.equal(s.phase,'play');assert.equal(w.__music.scene,'outside');
+});
+test('Accesos del patio abren el ensayo o la posada y se retiran dentro del salón, el mapa y el minijuego',async()=>{
+ const r=await runtime(),w=r.window,T=w.__test,game=w.SchoolGame,d=r.document;
+ beginAdventure(r);
+ const app=w.TheaterRehearsal,s=T.getState();
+ let frame=1000;
+ function draw(){T.snapCamera();T.frame(frame+=33);}
+ for(const [venue,location,song] of [['teatro',game.THEATER,'ensayo'],['posada',game.POSADA,'feliz']]){
+  const sign=d.getElementById('venue-'+venue);
+  Object.assign(s.player,{x:location.x,y:location.y});
+  s.scene='outside';draw();
+  assert(!sign.hidden,venue);
+  assert.match(sign.style.transform,/^translate3d\(/);
+  assert.equal(sign.getAttribute('aria-haspopup'),'dialog');
+  T.openMap();draw();assert(sign.hidden);
+  sign.click();assert(!app.isOpen());
+  T.closeMap();draw();sign.click();
+  assert.equal(app.snapshot().venue,venue);
+  assert.equal(app.snapshot().song,song);
+  draw();assert(sign.hidden);
+  app.close();
+  for(const room of ['classroom','classroom6b']){
+   s.scene=room;draw();assert(sign.hidden);sign.click();assert(!app.isOpen());
+  }
+ }
 });
 test('teclado: E pausa Pac-Man y teatro; espacio sale y recupera la música',async()=>{
  const r=await runtime(),w=r.window,T=w.__test;beginAdventure(r);

@@ -364,18 +364,65 @@ body:has(#hide-seek-hud:not([hidden])) #world-ui :is(#location-tag,#hud,#keyboar
 
 /* Música. El mismo menú sirve para el teatro y para entrar directamente
    al Salón de Usos Múltiples. Nunca tapa las flechas durante la canción. */
-#world.posada-hover { cursor:pointer; }
-.map-music {
-  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px auto 12px;
+/* Un único acceso de música sobre cada edificio y dos accesos directos en Mapa. */
+#world.venue-hover { cursor:pointer; }
+#game-shell .music-teatro { --venue-deep:#19356c; --venue-top:#2157a5; --venue-edge:#80eeff; }
+#game-shell .music-posada { --venue-deep:#881c42; --venue-top:#c32d53; --venue-edge:#ffdb73; }
+#map-dialog .map-music {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px;
+  margin:12px 0 14px;
 }
-.map-music .uniform-button {
-  display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:2px 9px;
-  padding:6px;min-height:50px;margin:0;line-height:1.18;
-  background:#17515b;color:#fff7c8;font-size:16px;font-weight:800;
-  border:2px solid #31776e;box-shadow:inset 0 -3px #112d42;
+#game-shell .venue-sign,#map-dialog .map-music button {
+  display:flex; align-items:center; justify-content:center; gap:9px;
+  color:#fffbe5; border:2px solid #fff3af; border-radius:9px;
+  background:linear-gradient(175deg,var(--venue-top),var(--venue-deep));
+  font:normal 28px/.97 NvPixel,'Trebuchet MS',sans-serif;
+  text-align:left; text-shadow:0 2px #141d46;
+  box-shadow:inset 0 2px #ffffff44,inset 0 -3px #10113555,0 0 0 2px var(--venue-deep),0 4px 0 1px #261833;
+  padding:6px 9px 8px; margin:0; min-width:0; cursor:pointer; touch-action:manipulation;
 }
-.map-music #map-posada { background:#9f2840;border-color:#db9e55;box-shadow:inset 0 -3px #731a37; }
-.map-music .uniform-button small { color:#fff;font-size:13px;font-weight:600; }
+#game-shell .venue-sign {
+  position:absolute; z-index:2; left:0; top:0; padding:2px 4px 5px; gap:4px;
+  width:100px; height:54px; font-size:23px; overflow:visible;
+  filter:drop-shadow(0 0 6px var(--venue-edge));
+}
+#map-dialog .map-music button { position:relative; min-height:67px; }
+#game-shell :is(.venue-sign,.map-music button) small {
+  display:block; color:#fff6bc; font:700 14px/1.12 'Trebuchet MS',sans-serif;
+  margin-top:1px;text-shadow:0 1px #191b38;
+}
+#game-shell .venue-sign small { font-size:13px; }
+#game-shell .venue-sign.compact {width:74px;text-align:center}
+#game-shell .venue-sign.compact .venue-icon {display:none}
+#game-shell .venue-icon {width:32px;height:32px;flex:none;image-rendering:pixelated}
+#game-shell .venue-sign .venue-icon {width:23px;height:23px}
+#game-shell :is(.venue-sign,.map-music button)::after {
+  content:""; position:absolute; right:4px; top:-8px; width:14px; height:14px; background:#fffbb9;
+  clip-path:polygon(40% 0,60% 0,60% 25%,75% 25%,75% 40%,100% 40%,100% 60%,75% 60%,75% 75%,60% 75%,60% 100%,40% 100%,40% 75%,25% 75%,25% 60%,0 60%,0 40%,25% 40%,25% 25%,40% 25%);
+}
+#game-shell :is(.venue-sign,.map-music button):is(:hover,:focus-visible,.controller-choice,.keyboard-choice) {
+  outline:3px solid #ffd057; outline-offset:2px; filter:brightness(1.13);
+}
+#game-shell :is(.venue-sign,.map-music button):active { filter:brightness(1.25); }
+@media(prefers-reduced-motion:no-preference){
+  #game-shell :is(.venue-sign,.map-music button)::after {animation:venue-twinkle 2.6s ease-in-out infinite}
+  #game-shell .music-posada::after {animation-delay:-1.3s}
+  @keyframes venue-twinkle {0%,100%{transform:scale(.72);opacity:.7}50%{transform:scale(1.32);opacity:1}}
+}
+@media(max-width:550px){
+  #map-dialog .map-music button {padding:5px 3px 7px;font-size:25px;gap:5px;min-height:64px}
+  #map-dialog .map-music .venue-icon {width:23px;height:23px}
+  #game-shell .map-music button small {font-size:13px}
+}
+@media(max-width:380px){
+  #map-dialog .map-music button {font-size:24px;gap:4px;text-align:center}
+  #map-dialog .map-music .venue-icon {display:none}
+  #game-shell .map-music button small {font-size:12px}
+}
+@media(max-height:475px){
+  #map-dialog .map-music button {min-height:54px;font-size:23px;padding:3px 6px 5px}
+  #map-dialog .map-music {margin:10px 0}
+}
 #theater-dialog[open] {
   background:#102939;border-color:#ffcf78;color:#fff4cf;
   --mtitle:#ffe29b;--mboard:#091d32;--medge:#70939a;
@@ -570,4 +617,16 @@ body:has(#hide-seek-hud:not([hidden])) #world-ui :is(#location-tag,#hud,#keyboar
   #theater-dialog[open] .theater-header>div:first-child { display:none; }
   #theater-dialog[open] .theater-top-buttons { width:100%; }
   #theater-dialog[open] #theater-pause { flex:1; }
+}
+
+#game-shell .venue-sign[hidden]{display:none!important}
+#game-shell:is(.music-zone,.at-board) #nv-brujula {border-radius:50%; padding:2px;}
+#game-shell:is(.music-zone,.at-board) #nv-brujula .nv-place { display:none; }
+#game-shell.music-zone #location-tag {visibility:hidden}
+@container world-ui (max-width:460px){
+  #game-shell.music-zone #world-ui #interaction {font-size:12px; padding:5px;max-width:calc(100cqw - 124px)}
+}
+
+@media (max-width:545px) and (min-height:475px){
+  #game-shell.at-board #nv-brujula {top:calc(max(7px,var(--top)) + 78px)}
 }

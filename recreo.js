@@ -3,7 +3,7 @@
   'use strict';
   const S=window.SchoolSala,A=window.RecreoArte,T=window.RecreoRetos;
   const $=id=>document.getElementById(id);
-  const titles={hub:'Recreo',chat:'Chat de frases',pino:'Mi pino del teatro',court:'Pino de la cancha',emilio:'Maestro Emilio',basket:'Básquet',tabla:'Mi grupo',
+  const titles={hub:'Recreo',chat:'Chat de frases',pino:'Mi pino del teatro',court:'Pino de la cancha',emilio:'Maestro Emilio',basket:'Básquet',tabla:'Puntajes',
     diez:'Insurgentes · ¡Me queda una!',ajedrez:'Ajedrez',tomatodo:'Tomatodo'};
   const phrases={
   "hola": "¡Hola!",
@@ -176,31 +176,91 @@
     if(quick.hidden===visible)quick.hidden=!visible;
     if(voice&&voice.room!==hooks.scene())stopVoice();
   }
+  const rankGroups=[['6B','6.º B','Emilio'],['3A','3.º A','Ángel']];
+  function showMyPlace(){
+    const area=$('rec-board-scroll'),row=area?.querySelector('.rec-me');
+    if(!row)return;
+    const head=area.querySelector('thead').offsetHeight;
+    const top=row.getBoundingClientRect().top-area.getBoundingClientRect().top;
+    area.scrollTop+=top-head-Math.max(0,(area.clientHeight-head-row.offsetHeight)/2);
+  }
+  function drawRanks(boards){
+    const pts=n=>n.toLocaleString('es-MX')+' pts';
+    const area=$('rec-board-scroll'),jump=$('rec-me-jump'),msg=$('rec-rank-msg');
+    const table=document.createElement('table');
+    table.className='rec-ranks';table.setAttribute('aria-label','Puntos del juego por grupo');
+    const header=table.createTHead().insertRow(),list=table.createTBody();
+    const places=[0,0];
+    let mine='',ownLabel='';
+    // Las cabeceras usan las etiquetas del juego. Los nombres solo se insertan como texto.
+    for(const [id,label,teacher] of rankGroups){
+      const group=boards?.[id];
+      if(!Array.isArray(group?.rows)||!Number.isSafeInteger(group.total)||group.total<0)throw Error('Sin lista');
+      const th=document.createElement('th');
+      th.scope='col';th.dataset.group=id;
+      th.innerHTML='<div><span>'+label+' <small>· '+teacher+'</small></span><strong>'+pts(group.total)+'</strong></div>';
+      header.append(th);
+    }
+    const count=Math.max(1,...rankGroups.map(([id])=>boards[id].rows.length));
+    for(let i=0;i<count;i++){
+      const tr=list.insertRow();
+      rankGroups.forEach(([id,label],col)=>{
+        const td=tr.insertCell(),rows=boards[id].rows,row=rows[i];
+        if(!row){
+          if(!i){td.className='rec-no-points';td.textContent='Aún sin puntos';}
+          return;
+        }
+        if(!Number.isSafeInteger(row.points)||row.points<0||typeof row.name!=='string')throw Error('Fila inválida');
+        if(!i||row.points!==rows[i-1].points)places[col]=i+1;
+        const rank=places[col];
+        const cell=document.createElement('div'),badge=document.createElement('b'),
+          name=document.createElement('span'),value=document.createElement('strong');
+        cell.className='rec-rank-row';
+        if(row.points&&rank<=3)cell.dataset.top=String(rank);
+        badge.textContent=row.points?String(rank):'–';
+        name.textContent=row.name;value.textContent=pts(row.points);
+        if(row.me&&id===profile.group){
+          td.className='rec-me';td.setAttribute('aria-current','true');
+          const you=document.createElement('em');you.textContent='Tú';name.append(' ',you);
+          mine=row.points?'Mi lugar · '+rank+'.º':'Mis puntos';ownLabel=label;
+        }
+        cell.append(badge,name,value);td.append(cell);
+      });
+    }
+    const top=area.scrollTop;
+    area.replaceChildren(table);area.hidden=false;area.scrollTop=top;
+    jump.hidden=!mine;
+    jump.textContent=mine;
+    jump.setAttribute('aria-label','Ver mi lugar en '+ownLabel);
+    msg.hidden=!!mine;msg.textContent=mine?'':'Puntos del juego';
+  }
   async function ranking(){
     const ticket=++rankRequest;
-    const pts=n=>Number.isFinite(n)?Math.max(0,n).toLocaleString('es-MX'):'–',totals=S.totals();
-    body.innerHTML='<div class="rec-score"><strong id="rec-group"></strong><button data-act="refresh" disabled>Actualizar</button></div>'+
-      '<div class="rec-totals">3.º A · '+pts(totals['3A'])+' pts &nbsp; | &nbsp; 6.º B · '+pts(totals['6B'])+' pts</div>'+
-      '<p role="status" id="rec-rank-msg">Consultando los puntos del juego…</p><ol class="rec-rank"></ol>'+
-      '<p class="rec-foot">Solo aparecen las puntuaciones del juego de tu grupo. Los empates comparten lugar.</p>';
-    $('rec-group').textContent=profile.group==='6B'?'6.º B · Puntos':'3.º A · Puntos';
+    if(!$('rec-board-scroll')){
+      body.innerHTML='<div class="rec-rank-tools"><button data-act="mine" id="rec-me-jump" hidden></button>'+
+        '<p role="status" id="rec-rank-msg"></p><button data-act="refresh">Actualizar</button></div>'+
+        '<div id="rec-board-scroll" tabindex="0" data-keyboard-scroll role="region" aria-label="Listas de puntajes" hidden></div>'+
+        '<p class="rec-foot">Los empates comparten lugar. El total de cada grupo incluye los puntos de invitados.</p>';
+    }
+    const refresh=body.querySelector('[data-act=refresh]'),msg=$('rec-rank-msg'),area=$('rec-board-scroll');
+    refresh.disabled=true;
+    area.setAttribute('aria-busy','true');
+    $('rec-me-jump').hidden=true;msg.hidden=false;msg.textContent='Consultando puntos…';
     try{
       const data=await S.recessData('classBoard');
       if(ticket!==rankRequest)return;
-      if(!canRank()||data.group!==profile.group||!Array.isArray(data.rows))throw Error('Sin tabla');
-      const board=body.querySelector('ol');let place=0,personal='';
-      data.rows.forEach((row,i)=>{
-        if(i===0||row.points!==data.rows[i-1].points)place=i+1;
-        const li=document.createElement('li');
-        if(place<=3)li.dataset.top=String(place);
-        if(row.me){li.className='rec-me';personal='Tu lugar · '+place+'  /  '+data.rows.length;}
-        const spot=document.createElement('b'),name=document.createElement('span'),value=document.createElement('strong');
-        spot.textContent=String(place);name.textContent=row.name+(row.me?' (tú)':'');value.textContent=pts(row.points)+' pts';
-        li.append(spot,name,value);board.append(li);
-      });
-      $('rec-rank-msg').textContent=personal||(data.rows.length?'¿Quién va adelante?':'Aún no hay puntos en el grupo.');
-    }catch{if(ticket===rankRequest)$('rec-rank-msg').textContent='No pudimos abrir tu tabla. Pulsa Actualizar para reintentar.';}
-    if(ticket===rankRequest){body.querySelector('[data-act=refresh]').disabled=false;focus();}
+      if(!canRank()||data.group!==profile.group)throw Error('Sin acceso');
+      drawRanks(data.boards);
+    }catch(e){
+      if(ticket!==rankRequest)return;
+      if(!canRank()||e.code==='expired'||e.code==='forbidden'){
+        area.replaceChildren();area.hidden=true;msg.textContent='Entra con tu cuenta escolar.';
+      }else msg.textContent=area.hidden?'No se pudo cargar. Intenta de nuevo.':'Sin conexión. Se muestra la última consulta.';
+    }
+    if(ticket===rankRequest){
+      area.setAttribute('aria-busy','false');
+      refresh.disabled=false;focus(refresh);
+    }
   }
   const drawings={
     chat:'<path fill="#dfeeda" d="M3 5h34v24H19l-9 7v-7H3Z"/><path d="M10 17h1m8 0h1m8 0h1" stroke-width="4"/>',
@@ -214,7 +274,7 @@
   };
   const icon=id=>'<svg viewBox="0 0 40 40" class="rec-icon" aria-hidden="true" stroke="#153d40" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.2">'+drawings[id]+'</svg>';
   function hub(){
-    const hints={chat:'12 frases con voz',basket:'Cinco tiros',court:'Cancha · Compartido',pino:pine?'Personal · Encendido':'Personal · Teatro',tabla:'Puntos del juego',
+    const hints={chat:'12 frases con voz',basket:'Cinco tiros',court:'Cancha · Compartido',pino:pine?'Personal · Encendido':'Personal · Teatro',tabla:'6.º B y 3.º A',
       diez:'Insurgentes · Cartas',ajedrez:'Mesa · 1 o 2',tomatodo:'Gira la pirinola'};
     body.innerHTML='<div class="rec-grid">'+['basket','diez','ajedrez','tomatodo','court','chat','pino','tabla']
       .filter(id=>id!=='tabla'||canRank()).map(id=>'<button data-act="go" data-id="'+id+'">'+icon(id)+
@@ -284,7 +344,7 @@
     if(activeTable())tables.start(kind);
   }
   function open(kind='hub'){
-    if(!available()||window.SchoolPartidas?.isOpen()||window.SchoolPartidas?.inTeam())return false;
+    if(!available()||(kind==='tabla'&&!canRank())||window.SchoolPartidas?.isOpen()||window.SchoolPartidas?.inTeam())return false;
     if(!isOpen()){
       S.closePanel();hooks.closeMap();viewport();dialog.showModal();hooks.changed();
     }
@@ -300,6 +360,7 @@
     if(act==='sound')return hooks.enable(!hooks.sound());
     if(act==='say')return sendPhrase(id);
     if(act==='refresh')return void ranking();
+    if(act==='mine')return showMyPlace();
     if(act==='shoot')return task?.shoot();
     if(screen==='court'||screen==='pino')return task?.act(act,+n);
     if(screen==='emilio'&&(act==='sums'||act==='memo')){
@@ -317,11 +378,15 @@
       }
       return true;
     }
+    if(screen==='tabla'&&(e.key==='ArrowUp'||e.key==='ArrowDown')){
+      $('rec-board-scroll').scrollTop+=e.key==='ArrowDown'?65:-65;return true;
+    }
     if(activeTable()&&Object.hasOwn(arrows,e.key)&&tables.arrow(...arrows[e.key]))return true;
     return window.SchoolKeyboard.key(e,dialog,{defaultTarget:body.querySelector('button:enabled')});
   }
   function pad(x,y,confirm,cancel,time,menu){
     if(cancel)return back();
+    if(screen==='tabla'&&!confirm&&Math.abs(y)>.45){$('rec-board-scroll').scrollTop+=y*9;return;}
     if(activeTable()&&!confirm&&Math.max(Math.abs(x),Math.abs(y))>.4&&document.activeElement?.dataset?.act==='square'){
       if(time<padRepeat)return;
       padRepeat=time+170;

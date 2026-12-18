@@ -2,8 +2,9 @@
 
 ## Dónde tocar
 
-- **Mapa → Posada · Usos Múltiples** abre «¿Quieres tocar en la posada?». También puedes tocar el letrero rojo o acercarte a la rampa junto a Criss y pulsar **A**.
-- **Mapa → Teatro** permite elegir entre **Ensayo con Ángel** y **Feliz Navidad**. Las escaleras al oeste de la explanada mantienen el acceso al ensayo y a sus opciones de grupo.
+- Abre **Mapa** para ver los dos accesos musicales juntos desde cualquier salón.
+- El regalo rojo **Posada · Usos Múltiples** abre «¿Quieres tocar en la posada?». También puedes tocar el regalo sobre la rampa o acercarte y pulsar **A**.
+- La nota azul **Teatro** permite elegir entre **Ensayo con Ángel** y **Feliz Navidad**. Tócala en el escenario al oeste de la explanada. Para usar las opciones de grupo acércate a las escaleras y pulsa **A**.
 - En **Feliz Navidad**, Vannia toca el ukelele y el maestro Ángel toca la guitarra. En Usos Múltiples el coro se coloca en dos filas. Si eres Vannia o Ángel, tomas tu lugar en la banda. El resto de los jugadores se incorpora al coro. El juego reconoce al personaje por la clave del perfil, sin comparar nombres entre grupos.
 - Las ilustraciones y los personajes se dibujan por separado. El fondo de Usos Múltiples se carga al entrar. El video y las fotos de referencia quedan fuera de la distribución.
 

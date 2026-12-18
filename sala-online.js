@@ -1087,6 +1087,14 @@
         if (center+width/2>board.x-3 && center-width/2<board.x+board.w+3)
           labelTop=board.y-20;
       }
+      // La etiqueta nunca debe ocultar la copa ni parecer parte de un botón.
+      if(bounds&&(view.rankBoard||view.musicButtons)&&y+30<view.bottom){
+        const covers=b=>center+width/2+3>b.x&&center-width/2-3<b.x+b.w&&
+          labelTop+19>b.y&&labelTop<b.y+b.h+3;
+        const below=y+11;
+        const starBelow=star&&Math.abs(center-star.x)<width/2+star.r&&below+18>star.y-star.r&&below<star.y+star.r;
+        if(!starBelow&&((view.rankBoard&&covers(view.rankBoard))||view.musicButtons?.some(covers)))labelTop=below;
+      }
       const tag = stackTag(ordered, local, self, center, width, labelTop, x, y);
       placed.push(tag);
       const top = tag.top;
@@ -1373,7 +1381,7 @@
     async recessData(action,design){
       const owner=session;
       if(!owner?.recreo||!['classBoard','pine'].includes(action))throw Error('Sin sala');
-      const data=await post({action,token:owner.token,...(design?{design}:{})},!!design);
+      const data=await post({action,token:owner.token,...(action==='classBoard'?{both:1}:design?{design}:{})},!!design);
       if(owner!==session)throw Error('Cambió la sesión');
       return data;
     },

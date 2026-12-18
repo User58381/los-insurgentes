@@ -132,6 +132,30 @@
         x-=Math.min(halfW*.55,dx)*Math.min(1,(439-p.x)/82)*fade;
       }
     }
+    // Mantén visibles las escaleras al pasar junto al trompo en pantallas cortas.
+    if(state.scene==='outside'&&height/scale<454&&p.y>650&&p.y<G.THEATER.y){
+      const near=Math.min(1,Math.max(0,(148-Math.abs(p.x-G.THEATER.x))/95));
+      y+=near*.91*Math.min(G.THEATER.y-p.y,p.y-650);
+    }
+    // En horizontal el control de movimiento ocupa la esquina izquierda.
+    // Dale espacio al pino y al escenario sin empujar al jugador sobre A.
+    if(state.scene==='outside'&&height<530&&width>height){
+      const d=Math.hypot(p.x-G.THEATER.x,p.y-G.THEATER.y);
+      const weight=Math.min(1,Math.max(0,(200-d)/105));
+      const space=width/2-145;
+      x-=weight*Math.max(0,Math.min(space/scale,p.x-191+(236-width/2)/scale));
+    }
+    // Frente al pizarrón, deja espacio bajo el encabezado y por encima
+    // de los controles. La cámara vuelve gradualmente al jugador al alejarse.
+    if((state.scene==='classroom6b'||state.scene==='classroom')&&p.y<360){
+      const sixth=state.scene==='classroom6b',focus=sixth?614:563;
+      const near=Math.min(1,Math.max(0,(210-Math.abs(p.x-focus))/110),(360-p.y)/100);
+      const boardTop=sixth?167-91*sixthBoardZoom():97;
+      const upper=boardTop+halfH-(headerHeight+10)/scale;
+      const lower=p.y-halfH+Math.min(96,height*.27)/scale;
+      y+=near*(Math.max(lower,Math.min(y,upper))-y);
+      if(halfW<175)x+=near*(focus-p.x)*Math.min(1,(175-halfW)/45);
+    }
     // At the north fence use the space behind the header as a margin.
     return {
       x:Math.max(halfW,Math.min(world.width-halfW,x)),
@@ -573,7 +597,7 @@
       studentFrame:(student,row)=>G.STUDENT_FRAMES[row][G.studentUniformColumn(student,state.schoolDay)],sound:playTone,onSoundChange:setSound,
       onClose(report){music.stopVoices();state.phase='play';clearInput();enableWorldControls(true);resumeWorldMusic();syncUI();canvas.focus({preventScroll:true});
         finishTeam('theater');
-        showToast(report.completed?report.title+' · '+report.score+' · '+report.accuracy+'% de precisión.':'Puedes volver a tocar desde el mapa.');}
+        if(report.completed)showToast(report.title+' · '+report.score+' · '+report.accuracy+'% de precisión.');}
     });syncMusic();syncUI();
   }
   function restart() {
@@ -858,9 +882,18 @@
     const playing=state.phase==='play'&&!state.quiz&&!mapOpen&&!schoolEditorOpen;
     window.SchoolRecreo?.hud(playing&&!settingsOpen()&&!window.CharacterSelect.isOpen());
     const target=playing?nearbyAction():null;
+    activeHost=target?.id||'';
+    musicZone=playing&&state.scene==='outside'&&
+      musicSigns.some(({entry})=>Math.hypot(entry.x-p.x,entry.y-p.y)<128);
+    $('game-shell').classList.toggle('music-zone',musicZone);
+    const atBoard=(state.scene==='classroom'||state.scene==='classroom6b')&&p.y<310&&Math.abs(p.x-604)<186;
+    $('game-shell').classList.toggle('at-board',atBoard);
     $('location-tag').classList.toggle('cerca-del-pino',target?.id==='court');
     setHidden($('interaction'),!target);
-    const actionLabel=target?.id==='arcade'?'Maquinita · Mario 1 y Pac-Man':target?.label;
+    const actionLabel=activeHost==='arcade'?'Maquinita · Mario 1 y Pac-Man':
+      activeHost==='theater'?'Ensayar en el teatro':activeHost==='posada'?'Tocar en la posada':
+      activeHost==='romina'?'Jugar a las escondidas':activeHost==='oliver'?'Jugar al trompo':
+      activeHost==='challenge-criss'&&musicZone?'Limpiar con Criss':target?.label;
     setText('interaction-label',actionLabel||'');
     setAttribute($('action-button'),'aria-label',actionLabel||'Interactuar');
     const day=state.dayMode==='auto'?'auto':String(state.schoolDay);
@@ -870,32 +903,106 @@
     if(weatherBadge)setHidden(weatherBadge,!playing||settingsOpen()||window.CharacterSelect.isOpen());
     if(state.trompo)renderTrompo();
   }
-  // El letrero queda justo encima de la rampa. Se puede tocar a cualquier
-  // escala del mapa, o usar el botón de acción a pie de la fachada.
-  const posadaSign={x:1035,y:868};
-  function drawPosadaSign(view,time){
-    const {x,y}=posadaSign;
-    if(!onScreen(view,x,y,46,28,28))return;
-    ctx.save();ctx.translate(x,y);
-    ctx.fillStyle='#452034';ctx.fillRect(-41,-13,82,29);
-    ctx.fillStyle='#ffd482';ctx.fillRect(-40,-14,80,27);
-    ctx.fillStyle='#a1253b';ctx.fillRect(-38,-12,76,23);
-    ctx.fillStyle='#ffebae';ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.font='20px NvPixel, sans-serif';ctx.fillText('Posada',7,0,49);
-    ctx.fillRect(-30,-4,3,10);ctx.fillRect(-30,-5,8,3);ctx.fillRect(-34,3,7,5);
-    for(let i=0;i<8;i++){
-      ctx.fillStyle=['#ffe981','#6ff0bc','#fffbd7','#ff928a'][(i+(media.matches?0:Math.floor(time*2)))%4];
-      ctx.fillRect(-36+i*10,-15,4,3);
+  // Los botones conservan un área táctil de al menos 74 × 54 px aunque cambie
+  // el zoom del mundo. Las posiciones se calculan sin medir el DOM por cuadro.
+  const musicSigns=[
+    {el:$('venue-teatro'),entry:G.THEATER,x:256,y:814},
+    {el:$('venue-posada'),entry:G.POSADA,x:1034,y:868}
+  ];
+  let musicZone=false,activeHost='';
+  function placeMusicSigns(active,view){
+    for(const sign of musicSigns){
+      const {el,entry}=sign;
+      const near=active&&Math.hypot(entry.x-state.player.x,entry.y-state.player.y)<112;
+      if(!active||(!near&&!onScreen(view,sign.x,sign.y,0,0,0))){setHidden(el,true);continue;}
+      const sx=x=>width/2+(x-camera.x)*scale,sy=y=>height/2+(y-camera.y)*scale;
+      const left=sx(sign.x)-50,top=sy(sign.y)-27;
+      const star=view.holidayStar,px=sx(state.player.x),py=sy(state.player.y);
+      const hasTree=entry===G.THEATER&&!$('nv-pino').hidden;
+      const pineEdge=hasTree?sx(219)+8:8;
+      const pineTitleX=Math.max(74,Math.min(width-74,sx(191)));
+      const pineTitleY=Math.max(headerHeight+4,sy(772)-34);
+      let w=100;
+      const clear=(x,y)=>{
+        if(x<Math.floor(Math.max(8,pineEdge))||x+w+8>width||y<headerHeight+9||y+63>height)return false;
+        if(hasTree&&x<pineTitleX+69&&y<pineTitleY+37&&y+61>pineTitleY)return false;
+        if(star&&Math.abs(x+w/2-sx(star.x))<w/2+32&&Math.abs(y+27-sy(star.y))<60)return false;
+        if(x<px+17*scale&&x+w>px-17*scale&&y<py+7*scale&&y+54>py-56*scale)return false;
+        for(const [node,box] of overlays){
+          if(!box?.width||node.hidden||node.id==='location-tag')continue;
+          if(x+w+7>box.left&&x-7<box.right&&y+61>box.top&&y-7<box.bottom)return false;
+        }
+        return true;
+      };
+      let x=Math.round(Math.max(8,pineEdge,Math.min(width-108,left))),y=Math.round(top);
+      if(!clear(x,y)){
+        if(!near){setHidden(el,true);continue;}
+        // En un teléfono pequeño conservar primero la ubicación del edificio.
+        // Solo si faltan unos píxeles se oculta el icono, con el texto intacto.
+        const base=Math.min(height-63,Math.max(Math.ceil(headerHeight)+10,y));
+        const ys=[base,Math.ceil(pineTitleY+38),Math.floor(pineTitleY-63),
+          Math.ceil(py+9*scale),Math.floor(py-57*scale-58),base+64,base-64,base+104,base-104];
+        if(star)ys.push(Math.ceil(sy(star.y)+34),Math.floor(sy(star.y)-88));
+        let best=Infinity;
+        let fit=100;
+        for(w of [100,74]){
+          const home=Math.max(8,pineEdge,Math.min(width-w-8,left+(100-w)/2));
+          const xs=[home,home-18,home+18,px-w-18*scale,px+18*scale];
+          for(const dx of xs){
+            const ax=Math.round(dx);
+            if(Math.abs(ax-home)>40)continue;
+            for(const ay of ys){
+              const cost=Math.abs(ay-top)+Math.abs(ax-home)+(100-w);
+              if(cost<best&&Math.abs(ay-top)<116&&clear(ax,ay)){
+                best=cost;x=ax;y=ay;fit=w;
+              }
+            }
+          }
+        }
+        if(!Number.isFinite(best)){setHidden(el,true);continue;}
+        w=fit;
+      }
+      if(sign.w!==w){el.classList.toggle('compact',w<100);sign.w=w;}
+      setHidden(el,false);
+      if(sign.left!==x||sign.top!==y){
+        el.style.transform='translate3d('+x+'px,'+y+'px,0)';
+        sign.left=x;sign.top=y;
+      }
+      sign.bounds={x:camera.x+(x-width/2)/scale,y:camera.y+(y-height/2)/scale,w:w/scale,h:54/scale};
+      (view.musicButtons??=[]).push(sign.bounds);
     }
-    ctx.fillStyle='#ffd482';ctx.fillRect(-4,13,9,3);ctx.fillRect(-2,16,5,3);ctx.fillRect(0,19,1,2);
-    ctx.restore();
   }
-  function posadaSignHit(e){
-    if(!loaded||state.scene!=='outside'||state.phase!=='play'||mapOpen||state.quiz)return false;
-    const rect=canvas.getBoundingClientRect();
-    const x=camera.x+((e.clientX-rect.left)/rect.width-.5)*width/scale;
-    const y=camera.y+((e.clientY-rect.top)/rect.height-.5)*height/scale;
-    return Math.abs(x-posadaSign.x)<=44&&Math.abs(y-posadaSign.y)<=21;
+  // El acceso a puntajes ocupa el lado izquierdo del pizarrón de Ángel.
+  // El centro conserva la estrella y el reto de lectura.
+  function drawRankSign(){
+    const x=window.RecreoArte.spots.pizarron.x;
+    ctx.save();ctx.translate(x,119);
+    const box=(a,b,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(a,b,w,h);};
+    box(-58,-21,116,45,'#614421');box(-56,-20,112,41,'#ffcd5e');
+    box(-54,-18,108,37,'#153e43');box(-52,-16,104,32,'#1b5755');
+    box(-54,-18,108,2,'#fff1a4');
+    // Copa de píxeles, con asas y pedestal.
+    box(-48,-9,25,9,'#ffbf34');box(-46,-7,21,5,'#1b5755');
+    box(-43,-11,15,12,'#ffca40');box(-43,-11,15,3,'#fff2ac');box(-41,1,11,3,'#f0a337');
+    box(-40,-7,3,6,'#fff2a5');box(-37,4,3,4,'#ffe288');box(-43,8,15,3,'#ffd56e');
+    ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='22px NvPixel, sans-serif';
+    ctx.fillStyle='#fff4ce';ctx.fillText('Puntajes',14,1,70);ctx.restore();
+  }
+  function sixthBoardZoom(){
+    const usable=height-headerHeight-10-Math.min(96,height*.27);
+    return Math.max(.68,Math.min(1.39,(width-28)/scale/204,(usable/scale-63)/91));
+  }
+  function rankSignHit(e){
+    if(!loaded||state.phase!=='play'||mapOpen||state.quiz||
+       (state.scene!=='classroom'&&state.scene!=='classroom6b')||!window.SchoolRecreo?.canRank())return false;
+    const r=canvas.getBoundingClientRect();
+    const x=camera.x+((e.clientX-r.left)/r.width-.5)*width/scale;
+    const y=camera.y+((e.clientY-r.top)/r.height-.5)*height/scale;
+    if(state.scene==='classroom6b'){
+      const zoom=sixthBoardZoom();
+      return Math.abs(x-614)<=102*zoom&&y>=167-91*zoom&&y<=167;
+    }
+    return Math.abs(x-window.RecreoArte.spots.pizarron.x)<=61&&Math.abs(y-119)<=26;
   }
   function drawStar(x,y,color,size=12) {
     ctx.save();ctx.translate(x,y);ctx.fillStyle=color;ctx.strokeStyle='#173d3a';ctx.lineWidth=2;
@@ -945,6 +1052,7 @@
     const bubble=$(id),p=state.player;
     const x=actor&&width/2+(actor.x-camera.x)*scale,y=actor&&height/2+(actor.y-camera.y-offset)*scale;
     const hidden=!actor||actor.station||state.scene!=='outside'||state.phase!=='play'||!!state.quiz||mapOpen||schoolEditorOpen||
+      musicZone||
       (id==='criss-invitation' && (Dir.byDoor(p,G.CLASSROOM_DOOR,G.EMILIO_DOOR)||
         (p.x>868 && (p.y<845 || window.SchoolHonor.near(p)))))||
       x<0||x>width||y<150||y>height-100||Math.hypot(actor.x-p.x,actor.y-p.y)>=180;
@@ -1005,7 +1113,9 @@
   let nameFont='';
   window.addEventListener('sala-left',()=>nameWidths.clear());
   function drawActorNames(classmates,teachers,onlineNames=[]) {
-    const range=state.scene==='classroom'?80:145,limit=state.scene==='classroom'?1:4;
+    const compact=state.scene==='classroom'||musicZone;
+    const range=compact?80:145,limit=compact?1:4;
+    if(musicZone&&height<420)classmates=[];
     const distance=actor=>(actor.x-state.player.x)**2+(actor.y-state.player.y)**2;
     // Resolve labels by character, not by position in the roster. Older room
     // servers may still provide only a sprite, so show a single fallback.
@@ -1037,6 +1147,7 @@
       {x:tag.actorX-16,y:tag.actorY-54,w:32,h:62}
     ]);
     if(state.scene==='outside'){
+      for(const sign of musicSigns)if(!sign.el.hidden&&sign.bounds)placed.push(sign.bounds);
       placed.push(window.PatioDetalles.frontage, {x:Dir.door.x-35,y:Dir.door.y-9,w:70,h:47});
       const pine=window.RecreoArte?.spots?.pine;
       if(pine)placed.push({x:pine.x-82,y:pine.y-191,w:164,h:210});
@@ -1115,11 +1226,11 @@
     ctx.fillStyle='#efc987';ctx.fillRect(-100,-90,200,82);
     ctx.fillStyle='#173e42';ctx.fillRect(-97,-87,194,76);
     ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#ffedce';
-    ctx.font='bold 14px Trebuchet MS';ctx.fillText('PUNTOS DEL JUEGO',0,-72);
+    ctx.font='bold 14px Trebuchet MS';ctx.fillText('★  PUNTAJES  ★',0,-72);
     ctx.fillStyle='#edbf62';ctx.fillRect(-88,-61,176,1);
     ctx.fillStyle='#76988a';ctx.fillRect(0,-55,1,37);
-    for(let i=0;i<2;i++){
-      const cx=i===0?-48:48;
+    for(const i of [1,0]){
+      const cx=i===1?-48:48;
       ctx.fillStyle=i===0?'#ffdba0':'#b7eadf';ctx.font='bold 11px Trebuchet MS';
       ctx.fillText(i===0?'3.º A · '+guides.third:'6.º B · '+guides.sixth,cx,-49);
       ctx.font=/^[0-9]/.test(scores[i])?'bold 22px Trebuchet MS':'bold 13px Trebuchet MS';
@@ -1133,6 +1244,7 @@
     ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
     ctx.font='bold 14px Trebuchet MS';
     for(const label of G.MAP_LABELS){
+      if(label.text==='Teatro'&&!musicSigns[0].el.hidden)continue;
       const labelY=label.y===938&&Math.abs(label.x-G.SCOREBOARD.x)<103?label.y-41:label.y;
       let layout=mapLayout.get(label);
       if(!layout||layout.text!==label.text){
@@ -1166,8 +1278,9 @@
     ctx.fillStyle='#13382e';ctx.fillRect(0,0,width,height);
     const oliver=G.classmateAnchor(state,'oliver');
     placeInvitation('oliver-invitation',oliver,48);
-    view.holidayStar=window.SchoolNavidad?.placeWorld(state.phase==='play'&&!state.quiz&&!mapOpen&&!schoolEditorOpen&&
-      !settingsOpen(),camera,scale,width,height,headerHeight,time);
+    const active=state.phase==='play'&&!state.quiz&&!mapOpen&&!schoolEditorOpen&&!settingsOpen()&&!window.CharacterSelect.isOpen();
+    view.holidayStar=window.SchoolNavidad?.placeWorld(active,camera,scale,width,height,headerHeight,time);
+    placeMusicSigns(active&&state.scene==='outside',view);
     placeInvitation('criss-invitation',G.TEACHERS.find(t=>t.id==='criss').positions.outside,61);
     ctx.save();ctx.translate(width/2,height/2);ctx.scale(scale,scale);ctx.translate(-camera.x,-camera.y);
     ctx.imageSmoothingEnabled=false;
@@ -1178,7 +1291,6 @@
       window.RecreoArte?.floor(ctx,view);
       drawMapLabels(view);
       window.SchoolHonor.draw(ctx,view);
-      drawPosadaSign(view,time);
       if(onScreen(view,Dir.door.x,Dir.door.y,48,16,38))Dir.entry(ctx,time,media.matches);
       if(onScreen(view,G.SCOREBOARD.x,G.SCOREBOARD.y-37,106,95,5))drawScoreboard(G.SCOREBOARD.x,G.SCOREBOARD.y-37);
       for(const actor of G.challengeActors(state)){
@@ -1189,11 +1301,20 @@
         ctx.save();ctx.font='bold 19px Trebuchet MS';ctx.textAlign='center';ctx.fillStyle=complete?'#bce9a9':'#ffdd84';ctx.strokeStyle='#173c35';ctx.lineWidth=5;ctx.strokeText(icon,actor.x,actor.y-48);ctx.fillText(icon,actor.x,actor.y-48);ctx.restore();
       }
       if(oliver?.station&&onScreen(view,oliver.x,oliver.y,22,42,6))drawActivitySign(oliver,'🌀');
+      else if(oliver&&musicZone&&activeHost==='oliver'){
+        ctx.save();ctx.font='bold 15px Trebuchet MS';ctx.fillText('🌀',oliver.x+13,oliver.y-27);ctx.restore();
+      }
       if(!window.RominaHideSeek.isOpen()){
         const anchor=G.classmateAnchor(state,'romina');
         const romina=anchor&&onScreen(view,anchor.x,anchor.y,150,78,8)?anchor:null;
         if(romina?.station)drawActivitySign(romina,'🔎');
-        else if(romina){ctx.save();ctx.font='bold 13px Trebuchet MS';ctx.textAlign='center';ctx.strokeStyle='#173f3c';ctx.lineWidth=4;ctx.fillStyle='#ffe295';ctx.strokeText('🔎 '+guides.search+' · Escondidas',romina.x,romina.y-47);ctx.fillText('🔎 '+guides.search+' · Escondidas',romina.x,romina.y-47);ctx.restore();}
+        else if(romina){
+          ctx.save();ctx.font='bold 14px Trebuchet MS';ctx.textAlign='center';
+          ctx.strokeStyle='#173f3c';ctx.lineWidth=4;ctx.fillStyle='#ffe295';
+          const tag=musicZone?'🔎':'🔎 '+guides.search+' · Escondidas';
+          const x=romina.x+(musicZone?17:0),y=romina.y-(musicZone?30:47);
+          ctx.strokeText(tag,x,y);ctx.fillText(tag,x,y);ctx.restore();
+        }
       }
       const looking=window.SchoolNavidad?.guidedIndex();
       if(looking!==0)marker(view,998,1016,'Sumas',state.completed.fountain,time);
@@ -1204,23 +1325,25 @@
         ctx.font='bold 12px Trebuchet MS';ctx.textAlign='center';ctx.fillStyle='#ffedce';ctx.fillText(guides.sixth,0,3);ctx.restore();
       }
       if(looking!==5)marker(view,643,413,'Números',state.completed.field,time);
-      const theater=G.THEATER,bob=media.matches?0:Math.sin(time*2.5)*3;
-      if(onScreen(view,theater.x,theater.y,48,84,10)){
-        ctx.save();ctx.translate(theater.x,theater.y-46+bob);ctx.fillStyle='#173f3ce8';ctx.strokeStyle='#ffe09a';ctx.lineWidth=1.5;
-        ctx.beginPath();ctx.roundRect(-24,-26,48,40,9);ctx.fill();ctx.stroke();ctx.font='bold 27px Trebuchet MS';ctx.textAlign='center';ctx.fillStyle='#ffdf83';ctx.fillText('♫',0,4);
-        ctx.font='bold 12px Trebuchet MS';ctx.strokeStyle='#173f3c';ctx.lineWidth=4;ctx.strokeText('Ensayo',0,31);ctx.fillText('Ensayo',0,31);ctx.restore();
-      }
       const b=state.ball;
       if(onScreen(view,b.x,b.y,25,25,25)){
         ctx.save();ctx.font='25px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#153b3140';ctx.beginPath();ctx.ellipse(b.x,b.y+7,11,4,0,0,Math.PI*2);ctx.fill();ctx.fillText('⚽',b.x,b.y);ctx.restore();
       }
     }else if(state.scene==='classroom6b'){
-      drawScoreboard(614,167,1.39);
-      ctx.save();ctx.textAlign='center';ctx.font='bold 19px Trebuchet MS';
-      ctx.fillStyle='#173e42';ctx.fillRect(465,174,303,26);ctx.fillStyle='#fff2ca';
-      ctx.fillText('6.º B · Maestro '+guides.sixth,616,194);ctx.restore();
+      const zoom=sixthBoardZoom();
+      drawScoreboard(614,167,zoom);
+      view.rankBoard={x:614-102*zoom,y:167-91*zoom,w:204*zoom,h:87*zoom};
+      if(state.player.y>278||Math.abs(state.player.x-614)>186){
+        ctx.save();ctx.textAlign='center';ctx.font='bold 17px Trebuchet MS';
+        ctx.fillStyle='#173e42';ctx.fillRect(503,174,222,25);ctx.fillStyle='#fff2ca';
+        ctx.fillText('6.º B · Maestro '+guides.sixth,614,193,212);ctx.restore();
+      }
     }else if(state.scene==='classroom'){
       window.PatioDetalles.aula(ctx,view,time,media.matches);
+      if(window.SchoolRecreo?.canRank()){
+        drawRankSign();
+        view.rankBoard={x:window.RecreoArte.spots.pizarron.x-60,y:94,w:120,h:50};
+      }
       marker(view,640,166,'Lectura',state.completed.classroom,time);
       ctx.save();ctx.font='bold 17px Trebuchet MS';ctx.fillStyle='#28554d';ctx.textAlign='center';ctx.fillText(classroomLabel()+' · El cuaderno de '+guides.reading,640,85);ctx.restore();
     }
@@ -1494,6 +1617,7 @@
       if(state.phase==='title'){
         // Clear the previous player's name and position on shared devices.
         ctx.fillStyle='#13382e';ctx.fillRect(0,0,width,height);
+        placeMusicSigns(false);
         setHidden($('oliver-invitation'),true);setHidden($('criss-invitation'),true);
       }else drawFrame(timestamp/1000,dt);
       backdrop=covered?state.phase:null;
@@ -1555,18 +1679,23 @@
   $('map-sound').addEventListener('click',()=>setSound(!soundOn));
   $('map-arcade').addEventListener('click',()=>openArcade());
   for(const venue of ['teatro','posada']){
+    const sign=$('venue-'+venue);
+    sign.addEventListener('click',()=>{
+      if(!sign.hidden&&state.scene==='outside'&&treeAvailable())openTheater(venue,true);
+    });
     $('map-'+venue).addEventListener('click',()=>{
       if(!mapOpen||state.phase!=='play'||state.quiz)return;
       closeMap();openTheater(venue,true);
     });
   }
   canvas.addEventListener('click',event=>{
-    if(!event.defaultPrevented&&event.button===0&&posadaSignHit(event)&&treeAvailable())openTheater('posada');
+    if(event.defaultPrevented||event.button!==0)return;
+    if(rankSignHit(event)&&treeAvailable())window.SchoolRecreo.open('tabla');
   });
   canvas.addEventListener('pointermove',event=>{
-    if(event.pointerType==='mouse')canvas.classList.toggle('posada-hover',posadaSignHit(event));
+    if(event.pointerType==='mouse')canvas.classList.toggle('venue-hover',rankSignHit(event));
   });
-  canvas.addEventListener('pointerleave',()=>canvas.classList.remove('posada-hover'));
+  canvas.addEventListener('pointerleave',()=>canvas.classList.remove('venue-hover'));
   $('map-run').addEventListener('click',()=>{
     keyboardRun=!keyboardRun;$('map-run').setAttribute('aria-pressed',String(keyboardRun));
     $('map-run').textContent=keyboardRun?'Paso: correr':'Paso: caminar';
@@ -1631,7 +1760,7 @@
   }
   window.addEventListener('keydown',event=>{
     if(event.defaultPrevented||event.altKey||event.ctrlKey||event.metaKey)return;
-    if((event.target?.id==='gold-hud-button'||event.target?.id==='chat-quick')&&(event.key==='Enter'||event.key===' ')){
+    if(['gold-hud-button','chat-quick','venue-teatro','venue-posada'].includes(event.target?.id)&&(event.key==='Enter'||event.key===' ')){
       if(event.repeat)event.preventDefault();
       return;
     }
@@ -1701,7 +1830,7 @@
   window.addEventListener('keyup',event=>{
     const key=event.key.toLowerCase();held.delete(key);
     if(window.SaltosArcade?.isOpen())window.SaltosArcade.release(key);
-    if(key===' '&&event.target?.id!=='gold-hud-button'&&!keyboard.isEditing(event))event.preventDefault();
+    if(key===' '&&!['gold-hud-button','venue-teatro','venue-posada'].includes(event.target?.id)&&!keyboard.isEditing(event))event.preventDefault();
   });
   window.addEventListener('school-controls-visibility',settingsVisibility);
   window.addEventListener('school-editor-visibility',event=>{
@@ -1916,7 +2045,7 @@
     }).observe(canvas);
     const observer=new ResizeObserver(measureInterface);
     observer.observe($('hud'));
-    for(const id of ['location-tag','sala-sidebar','weather-badge','dpad','action-button','chat-quick','interaction']){
+    for(const id of ['location-tag','sala-sidebar','weather-badge','dpad','action-button','chat-quick','interaction','nv-brujula']){
       const element=$(id);
       if(element){overlays.set(element,null);observer.observe(element);}
     }

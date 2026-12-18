@@ -5,7 +5,8 @@
     outside:{id:'basket',x:312,y:169,label:'Tirar a la canasta'},
     pine:{id:'court',x:588,y:210,label:'Decorar el pino de todos'},
     classroom6b:{id:'diez',x:937,y:581,label:'¡Me queda una! · Cartas'},
-    classroom:{id:'scoreboard',x:938,y:581,label:'Puntos de mi grupo'}
+    classroom:{id:'scoreboard',x:938,y:581,label:'Ver puntajes'},
+    pizarron:{id:'scoreboard',x:516,y:210,label:'Ver puntajes'}
   };
   const palette=['#fff6ce','#ff5264','#39d4ff','#ffc633','#dc89ff','#66efab'];
   const ink='#133d40',paper='#fff6d1',gold='#ffc441';
@@ -39,6 +40,7 @@
   function nearby(state){
     const s=spots[state.scene];
     if(!s||state.phase!=='play'||state.quiz)return null;
+    if(state.scene==='classroom'&&Math.hypot(spots.pizarron.x-state.player.x,spots.pizarron.y-state.player.y)<82)return spots.pizarron;
     if(state.scene==='outside'&&Math.hypot(spots.pine.x-state.player.x,spots.pine.y-state.player.y)<76)return spots.pine;
     return Math.hypot(s.x-state.player.x,s.y-state.player.y)<(s.id==='basket'?80:88)?s:null;
   }
@@ -92,7 +94,7 @@
     c.font='bold 12px Trebuchet MS, sans-serif';c.textAlign='center';c.textBaseline='middle';
     const half=a.rec==='diez'?53:42;
     rect(c,-half,offset-10,2*half,20,ink);rect(c,1-half,offset-9,2*half-2,1,gold);
-    c.fillStyle=paper;c.fillText({basket:'Básquet',diez:'¡Me queda una!',scoreboard:'Mi grupo'}[a.rec],0,offset+1);
+    c.fillStyle=paper;c.fillText({basket:'Básquet',diez:'¡Me queda una!',scoreboard:'Puntajes'}[a.rec],0,offset+1);
     c.restore();
   }
   const ornaments=[[25,64],[18,74],[32,77],[14,88],[37,91],[22,105],[32,110],[16,119]];
