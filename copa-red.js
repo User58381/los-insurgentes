@@ -7,7 +7,7 @@ const angleDelta=(x,y)=>Math.atan2(Math.sin(y-x),Math.cos(y-x));
 function peer(p,i,n){
   const flags=p[5];
   return {x:p[0]/100,y:p[1]/100,z:p[2]/100,dir:p[3]/100,vy:p[4]/100,
-    on:!!(flags&1),out:p[10]||0,finish:!!(flags&4),left:!!(flags&8),
+    on:!!(flags&1),out:p[10]||0,doorAt:p[11]||0,finish:!!(flags&4),left:!!(flags&8),
     walk:p[6]/100,pace:p[7]/100,spin:p[8]/100,land:p[9]/100,theta:Math.PI*2*i/n};
 }
 function pose(a,b,u){
@@ -110,7 +110,9 @@ export function createPlay({M,A,Q},link,receive,signal){
     clock=Math.min(s.t+340,clock+Math.min(95,Math.max(0,time-previous)));
     const t=Math.max(s.t,clock);
     const p={...s.p};
-    const count=Math.min(16,Math.round((t-s.t)/M.STEP));
+    const motion=s.p.door?Math.min(t,s.t+Math.max(0,time-when)):t;
+    if(s.p.door)p.doorClock=motion;
+    const count=Math.min(16,Math.round((motion-s.t)/M.STEP));
     let i=0;
     const epoch=when-lag-100;
     for(let k=1;k<=count;k++){
@@ -124,7 +126,8 @@ export function createPlay({M,A,Q},link,receive,signal){
       if(s.stage===1&&tm<s.end)M.stepFloor(p,{x:u.x,f:u.f,jump},tm,s.locked);
       if(s.stage===2)M.move(p,0,0,jump,()=>0);
     }
-    if(personal&&p.on===personal.on&&!p.fx&&!p.out&&!p.finish){
+    if(personal&&p.on===personal.on&&!p.fx&&!p.out&&!p.finish&&
+      (s.stage!==0||!p.door&&p.gate===personal.gate&&!M.atPost(p))){
       const ds=Math.hypot(p.x-personal.x,p.y-personal.y,p.z-personal.z);
       if(ds<1.46){
         const alpha=1-Math.exp(-Math.min(100,time-previous)/33);
@@ -167,7 +170,10 @@ export function createPlay({M,A,Q},link,receive,signal){
       if(jump){action.jump=true;edge=time;}
       if(pick>=0)action.pick=pick;
       due=0;
-      if(!practice&&(jump||pick>=0)){urgent=true;send(time);}
+      // Al acercarse a una decisión, envía también los cambios de dirección
+      // sin esperar el siguiente pulso del movimiento normal.
+      const near=s.stage===0&&!s.p.door&&!s.p.fx&&M.GATES[s.p.gate]+s.p.z<5;
+      if(!practice&&(jump||pick>=0||near)){urgent=true;send(time);}
     }
   }
   function clear(){

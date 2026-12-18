@@ -6,9 +6,15 @@ En la **escuela**, abre el mapa, entra a **La maquinita** y elige **Copa Insurge
 
 - **Jugar ya** inicia la Copa contra once CPU identificadas. **Con amigos** permite elegir prueba o Copa, 2 a 12 plazas y si se completan con CPU. Hasta la salida tienen prioridad las personas. Se puede volver a competir en la prueba siguiente aunque se haya caído en la anterior.
 - **Prueba rápida** permite elegir entre las tres pistas. **Práctica** da más tiempo, pistas y reintentos, sin premios. **Ensayar salto** permite aprender cuándo brincar. En el engrane hay controles de sonido, contraste, movimiento reducido, modo ligero, vibración y modalidad. Los maestros pueden guardar ajustes de su grupo. El grado del alumno lo valida la sala.
-- **Carrera de la corona**. Corre por las respuestas correctas, cruza las reglas, usa los discos y trampolines y salta para tocar la corona. Una nube te ayuda cuando fallas. La puerta de otro jugador no cambia la tuya.
+- **Carrera de la corona**. Elige el resultado y entra por el centro de su carril. El triángulo marca hacia dónde vas. Entra cuando se abra la puerta. Chocar con un poste no consume un intento. Si te equivocas dos veces, mantén la dirección al frente y Tiza te guiará por el carril correcto. Cada corredor valida su propia respuesta, incluso si otra persona ha abierto la puerta.
+  - Salta sobre los engranes después de la primera puerta. Cruza la regla correcta y salta el hueco del puente de madera.
+  - Después de los discos, pisa una estrella para volar sobre las nubes. Elige el trampolín numerado y salta las aspas del campanario.
+  - Pasa la última puerta, salta la valla y vuelve a saltar en el centro para tocar la corona.
+  - Las flechas dobles indican dónde saltar. El botón cambia a **¡AHORA!**. Si caes, la nube te devuelve al tramo que ya alcanzaste sin cobrar otro intento ni repetir la cuenta. El rescate conserva la puntuación de esa partida.
 - **¡Piso o plop!**. Párate sobre el resultado, aunque tengas que cambiar de casilla al final. Cuentan tus pies, incluso en el aire. Hay una burbuja de rescate. Los dos grupos ven el mismo piso con operaciones adaptadas.
 - **El rodillo desatado**. Elige una respuesta y salta el lápiz. Puedes cambiar tu elección hasta el cierre. El grupo comparte la velocidad, únicamente se cuentan las respuestas de humanos activos. En la tribuna puedes seguir practicando.
+
+En el modo normal, 3.º A empieza con resultados hasta 10 y avanza hasta 20. En 6.º B se llega hasta 99. Se respetan límites más bajos del maestro y la opción de practicar solo sumas. **Operaciones mixtas** habilita los otros tipos autorizados. Al compartir pista hay una misma ubicación para el acierto de cada tramo y ejercicios adaptados al grado de cada jugador.
 
 | Equipo | Movimiento | Salto | Respuesta en el rodillo |
 | --- | --- | --- | --- |

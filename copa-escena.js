@@ -178,7 +178,88 @@ function islands(R,stage,light){
     }
   });
 }
+function launchMarks(b,M,s,kind){
+  const edge=kind==='bridge',center=s-(edge?1.28:2.31);
+  for(let i=0;i<3;i++){
+    const x=M.center(i);
+    b(x,.019,-center,3.96,.025,edge?1.87:1.72,ink);
+    b(x,.044,-center,3.793,.016,edge?1.705:1.556,kind==='mill'?plum:'008c9b');
+    for(let n=0;n<2;n++)for(let j=0;j<3;j++)for(const u of [-1,1]){
+      b(x+u*(.158+.32*j),.061,-center-.554+.176*j+.663*n,.343,.022,.345,n?foam:lemon);
+    }
+  }
+}
+function gaps(R,M,light){
+  const [start,edge,end,exit]=M.BRIDGE,[pad,lift,land]=M.PADS;
+  R.sector(0,0,-edge,11,box=>{
+    const b=at(box);
+    for(let n=start;n<exit;n++){
+      if(n>=edge&&n<end)continue;
+      const cap=n===edge-1||n===end;
+      b(0,-.578,-n-.5,13.61,.386,.92,'933e4c');
+      b(0,-.205,-n-.5,13.6,.212,.92,n%2?'faae58':'ffd68d');
+      for(const u of [-1,1]){
+        b(u*6.135,-.572,-n-.5,.418,.286,1.013,ink);
+        b(u*6.129,.01,-n-.5,.219,.045,.249,navy);
+        if(!light)b(u*3.98,.01,-n-.66,1.211,.014,.084,'ee9257');
+      }
+      if(cap)for(let k=0;k<18;k++)b((k-8.5)*.75,.044,-n-(n===end?.152:.848),.749,.031,.252,k%2?coral:foam);
+    }
+    for(const u of [-1,1]){
+      for(const [from,to] of [[start,edge],[end,exit]]){
+        for(const z of [from+.19,to-.19]){
+          b(u*6.61,-.92,-z,.423,2.112,.431,navy);
+          b(u*6.61,1,-z,.483,.253,.501,lemon);
+          b(u*6.61,.655,-z,.493,.198,.499,foam);
+        }
+        for(const y of [.405,.828])b(u*6.617,y,-(from+to)/2,.121,.127,to-from-.294,'ffe4a5');
+      }
+      cloud(b,u*5.637,-3.51,-edge-.91,1.31);
+    }
+    launchMarks(b,M,edge,'bridge');
+  });
+  R.sector(0,0,-lift,10,box=>{
+    const b=at(box);
+    b(0,-1.049,-pad-1,13.53,.311,2,navy);
+    for(let i=0;i<3;i++){
+      const x=M.center(i);
+      for(let n=0;n<3;n++)b(x,-.782+n*.215,-pad-1,2.387+n%2*.314,.091,1.428,n%2?plum:foam);
+      b(x,-.754,-land-.15,4.26,.71,.314,laneColors[i]);
+      for(let j=0;j<3;j++)b(x,.02,-land-.4-j*.411,2.664-j*.8,.024,.233,foam);
+    }
+    for(const u of [-1,1]){
+      cloud(b,u*6.142,-2.74,-lift-1.92,1.644);
+      flags(b,u*6.687,-.352,-pad+.52,u,.526);
+    }
+  });
+  for(const h of M.challenges){
+    if(!h||h.kind==='bridge'||h.kind==='pad')continue;
+    R.sector(0,0,-h.s,9,box=>{
+      const b=at(box);
+      launchMarks(b,M,h.s,h.kind);
+      if(h.kind==='mill'){
+        for(let i=0;i<3;i++)for(let j=0;j<16;j++){
+          const a=j*TAU/16;
+          b(M.center(i)+1.58*Math.cos(a),.024,-h.s+1.58*Math.sin(a),.263,.019,.258,j%2?foam:lemon);
+        }
+      }else{
+        for(let j=0;j<22;j++)b((j-10.5)*.61,.024,-h.s,.61,.013,1.04,j%2?navy:lemon);
+      }
+      for(const u of [-1,1]){
+        if(h.kind==='gear'){
+          b(u*7.62,-1.753,-h.s,.832,2.791,.831,plum);
+          b(u*7.62,-.58,-h.s,2.231,.573,.816,navy);
+        }else if(h.kind==='fence'){
+          b(u*6.788,-.68,-h.s,.495,2.002,.531,navy);
+          b(u*6.788,1.164,-h.s,.62,.236,.621,foam);
+          star(b,u*6.788,1.911,-h.s,.256);
+        }else flags(b,u*6.881,.076,-h.s,u,.49);
+      }
+    });
+  }
+}
 function course(R,M,light){
+  gaps(R,M,light);
   for(let i=0;i<12;i++){
     const start=i*14-6;
     R.sector(0,0,-start-7,14,box=>{
@@ -186,6 +267,7 @@ function course(R,M,light){
       const palettes=[['43cad8','53d2dc'],['a491e5','b29fec'],['51cfa9','70dbbb'],['f98a90','fb9b91'],['6893df','80a0ef']];
       for(let j=start;j<start+14&&j<160;j++){
         if((j>=57&&j<64)||(j>=86&&j<94)||(j>=115&&j<120))continue;
+        if(j>=M.BRIDGE[0]&&j<M.BRIDGE[3]||j>=M.PADS[0]&&j<M.PADS[2])continue;
         const [a,c]=palettes[Math.min(4,Math.max(0,Math.floor((j-7)/29)))];
         const y=M.ramp(j+.5),ramp=M.ramp(j+1)-M.ramp(j);
         const pl=at(box,0,y,-j-.5,0,Math.atan(ramp));
@@ -286,8 +368,97 @@ function ringBase(R,stage){
     }
   });
 }
-function obstacles(box,M,v,t,light){
+// Toda puerta arranca cerrada. El servidor comunica el momento en que
+// acepta un cruce. La posición interpolada cubre un paquete que se perdió.
+export function doorOpening(M,v,g,lane){
+  let amount=0;
+  for(const a of v.actors){
+    if(a.left||a.online===false||a.fx?.mode==='wrong')continue;
+    const gap=M.GATES[g]+a.z;
+    if(gap>M.DOOR_FACE+.03||gap<=-M.DOOR_EXIT+.015)continue;
+    const at=a.door?.at??a.doorAt;
+    const pick=a.door?.pick??M.doorway(a.x);
+    if(pick!==lane)continue;
+    if(gap<M.DOOR_FACE-.025)amount=1;
+    else if(at)amount=Math.max(amount,M.smooth(clamp(((a.doorClock??v.t)-at)/M.OPEN_MS,0,1)));
+  }
+  return amount;
+}
+// El engrane lateral tiene un núcleo fijo. Los dientes de las tres ruedas
+// de la pista y las palas giran con el reloj físico, incluso en modo ligero.
+function sprocket(box,b,x,z,angle,c,light){
+  const y=1.229;
+  const wheel=at(box,x,y,z,0,0,angle);
+  for(let j=0;j<4;j++){
+    const arm=at(box,x,y,z,0,0,angle+j*TAU/8);
+    arm(0,-.988,0,1.039,1.976,.658,c);
+    for(const u of [-1,1])arm(0,u*1.147-.212,0,.478,.424,.644,c);
+  }
+  wheel(0,-.685,.37,1.363,1.37,.184,foam);
+  b(x,y-.51,z+.517,1.028,1.03,.185,navy);
+  if(!light){
+    for(const u of [-1,1])b(x+u*.207,y+.053,z+.623,.122,.222,.075,ice);
+    b(x,y-.228,z+.631,.29,.118,.072,lemon);
+  }
+}
+function agilityProps(box,b,M,v,s,light){
+  const t=v.t,p=v.p;
+  if(s<M.GEAR+1&&s>M.GEAR-40){
+    const z=-M.GEAR,a=M.gearAngle(t),rod=at(box,0,.334,z,0,a);
+    rod(0,-.29,0,14.468,.58,.58,coral);
+    for(let j=0;j<15;j++)rod((j-7)*.92,-.303,0,.409,.606,.614,foam);
+    for(let i=0;i<3;i++){
+      const x=M.center(i);
+      rod(x,-.366,0,1.135,.732,.73,navy);
+      for(let j=0;j<6;j++){
+        const tooth=at(box,x,.334,z,0,a+j*TAU/6);
+        tooth(0,.291,0,1.167,.323,.3,j%2?lemon:orange);
+        if(!light)tooth(0,.555,0,.58,.077,.312,foam);
+      }
+    }
+    for(const u of [-1,1])sprocket(box,b,u*7.586,z,u*a,u<0?lemon:mint,light);
+  }
+  if(s>M.PADS[0]-39&&s<M.PADS[1]+1){
+    for(let i=0;i<3;i++){
+      const x=M.center(i),z=-M.PADS[0]-1;
+      const press=p.fx?.mode==='pad'&&M.lane(p.fx.ox)===i?.19*Math.sin(Math.PI*clamp((t-p.fx.t)/342,0,1)):0;
+      const y=.014-press;
+      b(x,y-.389,z,4.141,.322,1.992,navy);
+      b(x,y-.146,z,4.004,.165,1.96,laneColors[i]);
+      b(x,y+.02,z,3.375,.035,1.71,foam);
+      b(x,y+.059,z,3.104,.015,1.543,'6547b5');
+      const tile=at(box,x,y+.094,z,0,-Math.PI*.5);
+      star(tile,0,-.171,0,.227,lemon);
+      for(const u of [-1,1]){
+        b(x+u*1.147,y+.084,z,.161,.022,.76,foam);
+        b(x+u*1.147,y+.084,z-.23,.412,.023,.223,foam);
+      }
+    }
+  }
+  if(s>M.MILLS-41&&s<M.MILLS+2.052){
+    for(let i=0;i<3;i++){
+      const x=M.center(i),z=-M.MILLS,m=at(box,x,0,z,M.millAngle(i,t));
+      const color=i===1?'e7519c':'eb5666';
+      m(0,.188,0,2.681,.287,.328,color);
+      for(const u of [-1,1]){
+        m(u*1.206,.087,0,.462,.508,.481,color);
+        m(u*1.182,.201,0,.485,.162,.492,foam);
+        m(u*.783,.159,0,.219,.342,.364,lemon);
+      }
+      m(0,.017,0,.837,.689,.826,navy);
+      m(0,.521,0,.874,.151,.873,lemon);
+      m(0,.672,0,.449,.075,.441,foam);
+    }
+  }
+  if(s>M.FENCE-33&&s<M.FENCE+.64){
+    const z=-M.FENCE;
+    b(0,.298,z,13.236,.28,.307,navy);
+    for(let j=0;j<20;j++)b((j-9.5)*.657,.227,z,.651,.445,.369,j%2?coral:foam);
+  }
+}
+function obstacles(box,M,v,t,light,leaves){
   const b=at(box),p=v.p,s=-p.z;
+  agilityProps(box,b,M,v,s,light);
   for(let i=0;i<M.pencils.length;i++){
     const h=M.hazard(i,v.t);
     if(h.s<s-1||h.s>s+37)continue;
@@ -311,12 +482,19 @@ function obstacles(box,M,v,t,light){
       const hit=p.fx?.mode==='wrong'&&p.gate===g&&M.lane(p.fx.ox)===j;
       const impact=hit?clamp((v.t-p.fx.t)/640,0,1):0;
       const open=selected?clamp((v.t-p.passed+60)/310,0,1):0;
-      if(g===0||g===4){
-        if(ahead>=-1.2){
+      if(M.isDoor(g)){
+        if(ahead>=-M.DOOR_EXIT+.01){
           arch(b,x,-line,3.242,3.925,color);
-          const swing=selected?open:ahead<1.86&&Math.abs(x-p.x)<1.98?.33:0;
+          const key=g*3+j;
+          let swing=doorOpening(M,v,g,j);
+          if(swing)leaves.set(key,{t:v.t,swing});
+          else if(leaves.has(key)){
+            const prev=leaves.get(key),dt=v.t-prev.t;
+            if(dt<0||dt>260)leaves.delete(key);
+            else swing=prev.swing*(1-M.smooth(dt/260));
+          }
           for(const u of [-1,1]){
-            const leaf=at(box,x+u*1.83,.029,-line,-u*swing*1.44);
+            const leaf=at(box,x+u*1.83,.029,-line,u*swing*Math.PI*.5);
             leaf(-u*.868,0,0,1.748,1.926,.26,color);
             leaf(-u*.871,1.572,0,1.651,.151,.279,foam);
             leaf(-u*.86,.138,0,1.659,.151,.279,foam);
@@ -482,7 +660,8 @@ function confabs(box,p,t,n){
     b(p.x+Math.cos(q)*r+Math.sin(t*5+j)*.247,y,p.z+Math.sin(q)*r,.074,.121,.097,confetti[j%7],1.15);
   }
 }
-function lens(G,v,w,h){
+function smooth01(n){n=clamp(n,0,1);return n*n*(3-2*n);}
+export function lens(G,M,v,w,h){
   const aspect=w/h,portrait=aspect<.99;
   if(v.type==='dress')return G.camera([0,1.742,5.7],0,.116,Math.max(.312,.33/aspect),aspect);
   if(v.type==='photo')return G.camera([0,2.895,8.68],0,.132,Math.max(.35,.415/aspect),aspect);
@@ -490,11 +669,30 @@ function lens(G,v,w,h){
     const p=v.p,up=Math.max(0,Math.min(1.15,v.ground||0));
     const lift=p.fx&&!v.reduce?Math.sin(Math.PI*clamp((v.t-p.fx.t)/p.fx.duration,0,1)):0;
     const compact=h<=660;
-    const y=up+(portrait?compact?3.88:4.16:compact?3.59:3.72)+Math.max(0,p.y-up-1.2)*.628;
-    const d=(portrait?7.29:6.68)+lift*1.27;
+    // En pantallas angostas la vista de persecución recortaba las puertas
+    // laterales. Abre el plano antes de decidir y vuelve a seguir al salir.
     const x=p.x,z=p.z;
-    const fov=Math.max(.538,Math.min(.785,.358/aspect));
-    return G.camera([x*(portrait?.75:.863),y,z+d],0,portrait?compact?.176:.229:compact?.173:.207,fov,aspect);
+    let spread=0;
+    for(const line of M.GATES){
+      const gap=line+z;
+      spread=Math.max(spread,1-smooth01((Math.abs(gap)-2)/(gap<0?9:13)));
+    }
+    const follow=portrait?.72:.84;
+    const normal=Math.max(.538,.474/aspect);
+    const wide=Math.max(normal,.718/aspect);
+    const d=Math.max(6.68,7.17/(wide*aspect))+lift*.68;
+    const fov=normal+(wide-normal)*spread;
+    // Mira un poco hacia abajo al entrar en un tramo de salto para que
+    // se distingan ambas orillas. La vista no depende del carril elegido.
+    let liftView=0;
+    if(!v.reduce)for(const [i,h] of M.challenges.entries()){
+      if(!h)continue;
+      const start=Math.max(M.GATES[i-1]+M.DOOR_EXIT,h.s-12);
+      liftView=Math.max(liftView,smooth01((-z-start)/5)*(1-smooth01((-z-h.s-1)/5)));
+    }
+    const y=up+d*((portrait?.51:.556)+liftView*.321)+Math.max(0,p.y-up-1.2)*.628;
+    const pitch=(portrait?compact?.122:.148:compact?.173:.207)+liftView*.189;
+    return G.camera([x*follow*(1-spread),y,z+d],0,pitch,fov,aspect);
   }
   const floor=v.stage===1,yaw=floor?0:-(v.p.theta||0),pitch=floor?1.126:.817;
   const fv=floor?.345:.434;
@@ -610,7 +808,7 @@ function labels(ctx,G,M,v,cam,w,h){
   }
   if(stage===0){
     if(p.gate>=5){
-      const s=M.FINISH+p.z,txt=p.finish?'¡Meta!':Math.abs(p.x)>1.9&&s<5?'¡Al centro!':s<3?'¡SALTA!':'Último salto';
+      const s=M.FINISH+p.z,txt=p.finish?'¡Meta!':Math.abs(p.x)>1.9&&s<5?'¡Al centro!':s<3?'¡SALTA!':s>5?'¡Salta la valla!':'Último salto';
       const mark=project(0,5.046,-M.FINISH);
       if(mark){
         const x=clamp(mark[0],83,w-83),y=clamp(mark[1]-12,h*.265,h*.41);
@@ -620,14 +818,16 @@ function labels(ctx,G,M,v,cam,w,h){
       return;
     }
     const line=M.GATES[p.gate],far=line+p.z;
-    const markers=[0,1,2].map(i=>project(M.center(i),p.gate===4||p.gate===0?3.698:1.28,-line));
+    const door=M.isDoor(p.gate);
+    const markers=[0,1,2].map(i=>project(M.center(i),door?3.698:1.28,-line));
     const bw=clamp(Math.min(w*.226,104*scale,h*.205),52,138),bh=bw*.554;
     const minSep=bw*1.127;
     const mid=clamp(markers[1]?.[0]||w*.5,bw*1.741,w-bw*1.741);
     const tall=h>w,short=h<525;
     const minY=(short?78:tall?Math.min(160,h*.225):108)+bh*.64;
+    const fly=Math.max(0,Math.min(1,(p.y-.52)*.6));
     const y=clamp((markers[1]?.[1]||h*.36)+bh*.27,
-      Math.min(h*.407,Math.max(h*(tall?.368:short?.356:.336),minY)),h*(p.fx?.mode==='wrong'?.304:.461));
+      Math.min(h*.407,Math.max(h*(tall?.368:short?.356:.336),minY)),h*(p.fx?.mode==='wrong'?.304:.461-.09*fly));
     if(far>=4.2&&!p.fx){
       // La pizarra viaja en el pórtico, el HUD sigue visible al pasar.
       const size=clamp(Math.round(bh*.381),14,28),lh=size*1.51;
@@ -638,8 +838,9 @@ function labels(ctx,G,M,v,cam,w,h){
       ctx.fillStyle='#fff9df';ctx.fillRect(left+wide*.28,top+lh*.394,wide*.139,2);
     }
     const numbers=v.q.options;
+    const aiming=far<11&&!p.fx?(door?M.doorway(p.x):M.lane(p.x)):-1;
     for(let i=0;i<3;i++){
-      const m=markers[i],target=project(M.center(i),.121,-line+.78);
+      const m=markers[i],target=project(M.center(i),door?3.37:.121,-line+(door?.11:.78));
       const side=i-1,hint=v.help===i;
       const x=side===0?mid:clamp(mid+side*Math.max(minSep,Math.abs((m?.[0]||mid)-mid)),bw*.61,w-bw*.61);
       if(target&&target[1]>y+bh*.5&&far<21){
@@ -653,6 +854,11 @@ function labels(ctx,G,M,v,cam,w,h){
       const size=Math.floor(Math.min(bh*.687,bw*1.219/Math.max(1,numbers[i]?.length||1)));
       write(ctx,numbers[i],x,y,size);
       if(hint)write(ctx,'★',x,y-bh*.591,bh*.465,'#11594e');
+      if(aiming===i){
+        const ty=y+bh*.53,r=clamp(bh*.224,6,14);
+        ctx.beginPath();ctx.moveTo(x-r,ty);ctx.lineTo(x+r,ty);ctx.lineTo(x,ty+r);ctx.closePath();
+        ctx.lineWidth=2.25;ctx.strokeStyle='#132749';ctx.stroke();ctx.fillStyle='#fff8cf';ctx.fill();
+      }
     }
   }
   for(const {px,py,bw,bh,size,val,safe} of tiles){
@@ -661,7 +867,7 @@ function labels(ctx,G,M,v,cam,w,h){
   }
 }
 export function createScene(canvas,overlay,{G,M,P},source,software=false){
-  const R=G.createRenderer(canvas,software),ctx=overlay.getContext('2d'),cache=new Map();
+  const R=G.createRenderer(canvas,software),ctx=overlay.getContext('2d'),cache=new Map(),leaves=new Map();
   let last='',busy=false,width=0,height=0;
   const render=(v,now)=>{
     const w=v.postcard?1080:canvas.clientWidth,h=v.postcard?648:canvas.clientHeight;
@@ -680,7 +886,7 @@ export function createScene(canvas,overlay,{G,M,P},source,software=false){
       const kind=v.type,stage=kind==='dress'||kind==='photo'?-1:v.stage;
       const key=stage+'_'+light;
       if(last!==key){
-        last=key;R.clear();islands(R,stage,light);
+        last=key;leaves.clear();R.clear();islands(R,stage,light);
         if(stage===0)course(R,M,light);
         else if(stage>0)ringBase(R,stage);
         else plinth(R);
@@ -698,7 +904,7 @@ export function createScene(canvas,overlay,{G,M,P},source,software=false){
         }
         a.look=cache.get(sourceKey);
       }
-      const cam=lens(G,v,w,h);
+      const cam=lens(G,M,v,w,h);
       R.drawScene(cam,v.reduce?0:now,box=>{
         if(kind==='dress'){dress(box,P,v,t,v.reduce);return;}
         if(kind==='photo'){
@@ -706,7 +912,7 @@ export function createScene(canvas,overlay,{G,M,P},source,software=false){
           if(!v.reduce)confabs(box,{x:0,z:0},t,light?20:52);
           return;
         }
-        if(stage===0)obstacles(box,M,v,t,light);
+        if(stage===0)obstacles(box,M,v,t,light,leaves);
         else arena(box,M,v,t);
         for(const [i,a] of v.actors.entries()){
           const self=i===v.slot;
@@ -728,6 +934,13 @@ export function createScene(canvas,overlay,{G,M,P},source,software=false){
               z>=p.z-.28&&Math.abs(x-p.x)<.781){a.hidden=true;continue;}
           }
           const height=stage!==0?0:M.raceFloor(x,z);
+          // Una nube recoge al corredor sobre la pista. En el hueco sí se
+          // ve la caída, pero el regreso por una tabla nunca la atraviesa.
+          if(stage===0&&a.fx?.mode==='void'&&a.fx.oy>=0){
+            const k=clamp((v.t-a.fx.t)/a.fx.duration,0,1);
+            y=Math.max(y,Math.sin(k*Math.PI)*1.51);
+            if(!light&&k>.08&&k<.81)cloud(at(box),x,y-.61,z,.494,.53);
+          }else if(stage===0&&height>=0&&!a.on&&y<height)y=height+(height-y)*.78;
           if(!a.out&&height>-2&&(!v.locked||!a.fall)&&(!light||self||stage!==0||d<18)){
             const radius=clamp(.418-(y-height)*.041,.228,.465);
             const under=stage===0&&(-z>85&&-z<94)?.105:stage===2?.109:.066;

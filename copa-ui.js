@@ -32,7 +32,7 @@ const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>
 const clock=ms=>{const n=Math.max(0,Math.ceil(ms/1000));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0');};
 const games=['cup','race','floor','roller'],glyphs=['cup','flag','floor','roller'];
 const title=['Copa completa','Carrera de la corona','¡Piso o plop!','El rodillo desatado'];
-const summary=['Tres pruebas, una corona','Busca la puerta y salta al final','Párate sobre el resultado','Contesta y salta el lápiz'];
+const summary=['Tres pruebas, una corona','Resuelve, corre y salta los obstáculos','Párate sobre el resultado','Contesta y salta el lápiz'];
 const moods=['sun','sky','mint','berry'];
 const issues={offline:'Sin conexión. Puedes practicar con CPU.',busy:'Termina tu otra partida antes de entrar.',
   waiting:'Falta un compañero. También puedes completar con CPU.',changed:'Tu vestidor cambió en otro dispositivo.',
@@ -206,7 +206,9 @@ export function createCup(all,{source,music,link=null,entry={},demo=false,cabine
   }
   const kicker=s=>`<p class="cp-kicker">${s}</p>`;
   const level=()=>difficulty==='6B'?'6.º B':'3.º A';
-  const status=()=>demo?'Práctica · '+level()+' · Sin premios':online?level()+' · '+(mixed?'Mixto':'Sumas'):'Práctica local · Sin conexión';
+  const modeName=(group=difficulty)=>settings[group]?.subtract!==false?'Sumas y restas':'Sumas';
+  const normalInfo=()=>modeName()+' hasta '+A.basicLimit(difficulty,settings[difficulty]||A.TEACHING[difficulty]);
+  const status=()=>demo?'Práctica · '+level()+' · Sin premios':online?level()+' · '+(mixed?'Mixto':modeName()):'Práctica local · Sin conexión';
   const walletText=()=>wallet.saving?`<span class="cp-amount">${icon('coin')} ${wallet.balance} pts</span>`:'';
   function fits(game,f){
     return !cabinet||Q.canFit(game,f,remains());
@@ -267,7 +269,8 @@ export function createCup(all,{source,music,link=null,entry={},demo=false,cabine
     changeScreen('quick',`${kicker(status())}<h2>Prueba rápida</h2>
       ${!demo&&online?`<div class="cp-segment">${action('rated',wallet.saving?'Con puntos':'En línea','',`aria-pressed="${!test}"`)}
       ${action('try','Práctica','',`aria-pressed="${test}"`)}</div>`:''}
-      ${levelControl()}<div class="cp-stack">${tracks}</div>
+      ${levelControl()}${mixed?'':'<p class="cp-caption">'+normalInfo()+'</p>'}
+      <div class="cp-stack">${tracks}</div>
       ${check('mixed','Operaciones mixtas',mixed)}
       <p class="cp-caption">${test?'Más tiempo y ayuda. Puedes caer sin quedar fuera.':wallet.saving?'Juega contra CPU. Tu sesión valida los premios.':'Como invitado puedes jugar sin acumular premios.'}</p>
       <div class="cp-turn"></div>`,'Menú');turn();
@@ -285,7 +288,7 @@ export function createCup(all,{source,music,link=null,entry={},demo=false,cabine
       ${!cabinet?check('fast','Exprés · Para maquinita',fast):''}
       ${check('mixed','Operaciones mixtas',mixed)}
       ${action('create',icon('group')+' Invitar a jugar','cp-sun cp-full','data-first')}
-      <p class="cp-caption">${durationLabel(selectedGame,format())} · Solo entran quienes acepten.</p><div class="cp-turn"></div>`,'Menú');
+      <p class="cp-caption">${durationLabel(selectedGame,format())} · ${mixed?'Operaciones mixtas':normalInfo()} · Solo entran quienes acepten.</p><div class="cp-turn"></div>`,'Menú');
     turn();
   }
   function invitation(){
@@ -293,7 +296,7 @@ export function createCup(all,{source,music,link=null,entry={},demo=false,cabine
     const name=title[games.indexOf(invite.game)];
     changeScreen('invitation',`${kicker('Invitación de Partidas')}<h2>¿Jugamos juntos?</h2>
       <div class="cp-info">${owl}<div><strong>${name}</strong>
-      <p>${invite.count} de ${invite.slots} plazas · ${invite.mixed?'Mixto':'Sumas'}</p>
+      <p>${invite.count} de ${invite.slots} plazas · ${invite.mixed?'Mixto':modeName()}</p>
       <p>${durationLabel(invite.game,invite.format)} ${invite.format==='flash'?'· Exprés':''}</p></div></div>
       ${levelControl()}<p class="cp-starts"></p>
       ${action('accept','Unirme','cp-sun cp-full','data-first')}
@@ -412,16 +415,16 @@ export function createCup(all,{source,music,link=null,entry={},demo=false,cabine
   }
   let plan=null;
   function preferencesPage(){
-    const names={carry:'Sumas con llevada',subtract:'Restas',product:'Tablas',divide:'División exacta',decimal:'Decimales'};
+    const names={carry:'Llevadas y préstamos',subtract:'Restas',product:'Tablas',divide:'División exacta',decimal:'Decimales'};
     let tuning='';
     if(teacher){
       plan??={...settings[teacher]};
       const ranges=teacher==='3A'?[20,50,99]:[99,199,499,999];
       tuning=`<div class="cp-level">${kicker('Solo docente · '+teacher)}
-        <strong>Resultado máximo</strong><div class="cp-segment">${ranges.map(n=>action('max'+n,n,'',`aria-pressed="${plan.range===n}"`)).join('')}</div>
+        <strong>Máximo en operaciones mixtas</strong><div class="cp-segment">${ranges.map(n=>action('max'+n,n,'',`aria-pressed="${plan.range===n}"`)).join('')}</div>
         ${Object.keys(names).filter(key=>A.TEACHING[teacher][key]).map(k=>check('cfg-'+k,names[k],plan[k])).join('')}
         ${action('savePlan','Guardar para mi grupo','cp-sun cp-full')}
-        <p class="cp-caption">Se aplica en las partidas nuevas. Las tablas, restas, divisiones y decimales se usan en modo mixto.</p></div>`;
+        <p class="cp-caption">En normal, 3.º juega hasta 20 y 6.º hasta 99. El botón Restas se aplica también al modo normal. Las tablas, divisiones y decimales son del modo mixto.</p></div>`;
     }
     changeScreen('settings',`${kicker('Copa Insurgente 3D')}<h2>Ajustes</h2>
       ${adjustable()?'<b>Mi nivel de juego</b>'+levelControl():''}
@@ -541,6 +544,7 @@ export function createCup(all,{source,music,link=null,entry={},demo=false,cabine
       if(s.stage===0)sound.fx(e.gate===1?'spring':'wing');
       vibrate(34);
     }else if(type==='finish'){sound.fx('bell');changeMusic('meta');}
+    else if(type==='pad'){sound.fx('spring');vibrate(15);}
     else if(type==='return'){sound.fx('puff');sound.fx('warp');}
     else if(type==='plop')sound.fx('plop');
     else if(type==='tumble'){sound.fx('bump');sound.fx('wing');}
@@ -589,7 +593,8 @@ export function createCup(all,{source,music,link=null,entry={},demo=false,cabine
       if(warn&&warningKey!==id){warningKey=id;sound.fx(roller?'warning':'pulse');vibrate(16);}
     }
     const ahead=roller?((p.theta-M.angleAt(s.ring,t))%M.TAU+M.TAU)%M.TAU/M.BASE/M.factorAt(s.ring,t):Infinity;
-    const jumpCue=s.practice&&on&&roller&&p.on&&ahead>.19&&ahead<.637;
+    const trail=on&&stage===0?M.raceCue(p):null;
+    const jumpCue=!!trail?.jump||s.practice&&on&&roller&&p.on&&ahead>.19&&ahead<.637;
     el('jump').classList.toggle('cp-jump-now',jumpCue);
     text(el('jump').lastElementChild,jumpCue?'¡AHORA!':'SALTAR');
     set(el('stick'),!roller&&!bench);set(el('jump'),!bench);
@@ -633,10 +638,20 @@ export function createCup(all,{source,music,link=null,entry={},demo=false,cabine
         if(p.out&&localPractice)small=Number(localPractice)===s.safe?'¡Te salió!':'La respuesta era '+s.safe;
       }else if(roller&&p.out&&s.review&&t-s.review.time<1600){
         msg=s.review.solution;small=reviewed||'Práctica desde la tribuna';
+      }else if(stage===0&&p.fx?.mode==='void'&&p.gate){
+        msg='¡Regresas al último punto!';small='Tu respuesta sigue guardada.';
+      }else if(trail&&p.on){
+        msg=jumpCue?'¡Salta ahora!':{
+          gear:'Salta sobre los engranes',bridge:'Salta el hueco del puente',
+          pad:M.padLane(p.x)<0?'Busca una estrella':'Pisa una estrella para volar',
+          mill:'Salta las aspas',fence:'Salta la valla',crown:Math.abs(p.x)>1.9?'¡Corre al centro!':'¡Salta a la corona!'
+        }[trail.kind];
+        if(fb?.right&&t-fb.time<1120&&!jumpCue)small=fb.solution;
       }else if(fb&&t-fb.time<1350&&!p.out){
         msg=fb.solution;small=fb.right?'¡Bien hecho!':fb.hint?'Pista · '+fb.hint:'¡Sigue intentando!';
-      }else if(stage===0&&p.mistakes){msg='Busca el '+q.options[s.help];small=p.assist?'Corre al frente. Tiza te ayuda a cruzar.':'Puedes volver a intentar.';}
-      else if(stage===0&&p.gate<5&&s.practice){msg=studentHint;}
+      }else if(stage===0&&M.atPost(p)){msg='¡Busca el centro de la puerta!';small='Muévete un poco a un lado.';}
+      else if(stage===0&&p.mistakes&&!p.door){msg='Busca el '+q.options[s.help];small=p.assist?'Corre al frente. Tiza te ayuda a cruzar.':'Puedes volver a intentar.';}
+      else if(stage===0&&p.gate<5&&s.practice&&!p.door){msg=studentHint;}
       else if(stage===0&&p.finish){msg='Esperamos a los demás…';}
       else if(missed)msg='Reconectando…';
       if(s.practice&&!msg&&floor&&!warn)msg='Ve a la casilla del resultado.';

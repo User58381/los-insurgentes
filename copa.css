@@ -317,7 +317,7 @@
 #copa .cp-soundbar{display:flex;gap:5px;pointer-events:auto}
 #copa[data-stage="1"] .cp-progress{font-feature-settings:"tnum";min-width:60px}
 #copa .cp-equation.cp-long{letter-spacing:-.06em;font-size:clamp(19px,3.26vmin,34px)}
-#copa[data-stage="0"] .cp-flyover{top:48%;left:29%;font-size:clamp(35px,6.62vmin,79px)}
+#copa[data-stage="0"] .cp-flyover{top:53%;left:27%;font-size:clamp(35px,6.62vmin,79px)}
 @media(min-aspect-ratio:11/10){
   #copa .cp-soundbar{position:absolute;top:0;left:-58px}
   #copa .cp-score{padding-left:55px}
@@ -326,7 +326,7 @@
   #copa .cp-soundbar{gap:3px}
   #copa .cp-progress,#copa .cp-time{min-width:54px;padding-inline:7px}
   #copa .cp-equation.cp-long{font-size:clamp(18px,5.34vw,32px)}
-  #copa[data-stage="0"] .cp-flyover{left:21%;top:44%;font-size:clamp(29px,9vw,60px);-webkit-text-stroke-width:1.5px}
+  #copa[data-stage="0"] .cp-flyover{left:19%;top:52%;font-size:clamp(29px,9vw,60px);-webkit-text-stroke-width:1.5px}
 }
 @media(max-width:350px) and (orientation:portrait){
   #copa .cp-time,#copa .cp-progress{padding-inline:4px;font-size:13px}

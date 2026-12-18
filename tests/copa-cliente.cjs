@@ -78,3 +78,46 @@ test('Carga al elegir la tarjeta, manifiesto completo, sin dependencias de const
   }
   assert.doesNotMatch(read('copa-prueba.html'),/api\/sala|sala-online\.js|\.workers\.dev/);
 });
+
+const browserModule=file=>import('data:text/javascript;base64,'+Buffer.from(read(file)).toString('base64'));
+test('Solo abre la hoja del cruce autorizado, tanto para el corredor como para los demás',async()=>{
+  const M=await import('../servidor/src/copa-motor.mjs');
+  const S=await browserModule('copa-escena.js');
+  for(const g of [0,4])for(const pick of [0,1,2]){
+    const face=M.DOOR_FACE-M.GATES[g],x=M.center(pick);
+    const a={x,z:face},v={actors:[a],t:1180};
+    const result=()=>[0,1,2].map(i=>S.doorOpening(M,v,g,i));
+    const closed=[0,0,0],open=closed.map((_,i)=>Number(i===pick));
+    assert.deepEqual(result(),closed);
+    a.door={at:1100,pick};assert.deepEqual(result(),open.map(n=>n*.5));
+    a.doorClock=1100;assert.deepEqual(result(),closed);
+    delete a.doorClock;delete a.door;
+    a.doorAt=1100;assert.deepEqual(result(),open.map(n=>n*.5));
+    v.t+=100;assert.deepEqual(result(),open);
+    a.online=false;assert.deepEqual(result(),closed);a.online=true;
+    a.z=-M.GATES[g];a.doorAt=0;assert.deepEqual(result(),open);
+    a.x=2.2;assert.deepEqual(result(),closed);
+    a.x=M.center((pick+1)%3);a.z=-M.GATES[g]-M.DOOR_EXIT;
+    assert.deepEqual(result(),closed);
+  }
+});
+test('En las dos puertas se ven los tres números incluso desde la orilla en vertical y horizontal',async()=>{
+  const [M,S,G]=await Promise.all([import('../servidor/src/copa-motor.mjs'),browserModule('copa-escena.js'),browserModule('copa-graficos.js')]);
+  for(const [w,h] of [[320,568],[412,839],[860,390],[1200,820]])for(const x of [-6.6,-4.4,0,4.4,6.6]){
+    for(const gate of [0,4])for(const gap of [M.DOOR_FACE,2,4,7]){
+      const line=M.GATES[gate],p={x,y:0,z:gap-line,gate};
+      const cam=S.lens(G,M,{p,stage:0,ground:0},w,h);
+      const xs=[0,1,2].map(i=>G.project(cam,M.center(i),3.698,-line)[0]);
+      assert.ok(xs[0]>0&&xs[2]<1&&xs[0]<xs[1]&&xs[1]<xs[2],w+' '+x+' '+gap+' '+xs);
+    }
+  }
+});
+test('La señal de salto aparece antes del peligro y no pide saltar en los trampolines automáticos',async()=>{
+  const M=await import('../servidor/src/copa-motor.mjs');
+  for(const h of M.challenges.slice(1)){
+    const p={...M.racePlayer(),z:-(h.s-2.16),gate:M.challenges.indexOf(h)};
+    assert.deepEqual(M.raceCue(p),{kind:h.kind,jump:h.kind!=='pad'});
+    p.on=false;assert.equal(M.raceCue(p).jump,false);
+    p.fx={mode:'void'};assert.equal(M.raceCue(p),null);
+  }
+});
