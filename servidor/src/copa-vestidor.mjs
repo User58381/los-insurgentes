@@ -3,6 +3,9 @@ import { teaching } from './copa-mates.mjs';
 import { CATALOG } from './copa-partida.mjs';
 const prices=new Map(CATALOG.map(([id,,cost])=>[id,cost]));
 const saving=a=>a.role!=='guest';
+// Los regalos del evento se equipan directamente. La lista de compras
+// sigue representando solo los artículos adquiridos con puntos.
+const wearable=(items,id)=>prices.get(id)===0||items.includes(id);
 
 export function wardrobe(db,a){
   const canGold=a.earned();
@@ -15,7 +18,7 @@ export function wardrobe(db,a){
   const spent=paid.reduce((n,r)=>n+r.cost,0),earned=school+awards;
   const w=db.prepare('SELECT gear,pet,gold,rev FROM copa_ropa_v1 WHERE member_hash=?').bind(member).first();
   return {school,awards,earned,spent,balance:Math.max(0,earned-spent),items,
-    gear:items.includes(w?.gear)?w.gear:'',pet:items.includes(w?.pet)?w.pet:'',
+    gear:wearable(items,w?.gear)?w.gear:'',pet:items.includes(w?.pet)?w.pet:'',
     gold:canGold&&(!w||!!w.gold),canGold,rev:w?.rev||0,saving:true};
 }
 
@@ -33,7 +36,7 @@ export function dress(db,a,cmd,now){
     }else{
       const {gear,pet,gold}=cmd;
       if(typeof gold!=='boolean'||(gold&&!w.canGold)||
-        (gear!==''&&!w.items.includes(gear))||
+        (gear!==''&&!wearable(w.items,gear))||
         (pet!==''&&(!['owl','penguin'].includes(pet)||!w.items.includes(pet))))return {issue:'locked',wallet:w};
       if(cmd.rev!==w.rev)return {issue:'changed',wallet:w};
       db.prepare(`INSERT INTO copa_ropa_v1(member_hash,gear,pet,gold,rev) VALUES (?,?,?,?,1)

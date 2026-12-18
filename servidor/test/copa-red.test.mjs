@@ -287,3 +287,31 @@ test('Sala con dos grados. Una puerta se abre al acierto y la vecina frena al qu
   assert.equal(left.q.index,1);assert.match(left.q.text,/ − /);
   assert.equal(right.q.index,0);assert.equal(left.help,undefined);
 });
+
+test('Nochebuena se equipa sin compra, persiste al cambiar de celular y no altera el derecho al oro',async t=>{
+  const {join,env}=school(t),a=await join(0),b=await join(1);
+  const style={gear:'noel',pet:'',gold:false,rev:0};
+  assert.equal((await a.cup('buy',{item:'noel'})).issue,'invalid');
+  assert.equal((await a.cup('equip',{...style,gold:true})).issue,'locked');
+  assert.equal((await a.cup('equip',{...style,pet:'noel'})).issue,'locked');
+  assert.equal((await a.cup('equip',{...style,gear:'traje-inventado'})).issue,'locked');
+  const {wallet:w}=await a.cup('equip',style);
+  assert.equal(w.gear,'noel');assert.equal(w.balance,0);assert.equal(w.rev,1);
+  assert.equal(w.canGold,false);assert.deepEqual(w.items,[]);
+  const other=await join(0),info=await other.cup('info');
+  assert.equal(info.wallet.gear,'noel');assert.equal(info.wallet.spent,0);
+  const lobby=await other.cup('create',config),buddy=await b.cup('join',{id:lobby.id});
+  assert.equal(buddy.roster[0].gear,'noel');assert.equal(buddy.roster[1].gear,'');
+  assert.equal(env.DB.prepare('SELECT COUNT(*) AS n FROM copa_compras_v1').first().n,0);
+  assert.equal(env.DB.prepare('SELECT COUNT(*) AS n FROM sala_gold_2026').first().n,0);
+});
+test('El oro ganado también se puede llevar y quitar con el regalo de Navidad',async t=>{
+  const {join}=school(t),a=await join(1);
+  await a.call({action:'goldClaim',stars:4095});
+  const style={gear:'noel',pet:'',gold:true,rev:0};
+  const result=await a.cup('equip',style);
+  assert.equal(result.wallet.gear,'noel');assert.ok(result.wallet.gold);
+  const off=await a.cup('equip',{...style,gold:false,rev:result.wallet.rev});
+  assert.equal(off.wallet.gold,false);assert.ok(off.wallet.canGold);assert.equal(off.wallet.gear,'noel');
+  assert.equal(off.wallet.spent,0);
+});

@@ -267,5 +267,5 @@ export const CATALOG=Object.freeze([
   ['stars','Lentes de estrella',30],['rocket','Mochilita de cohete',50],
   ['frog','Capucha de ranita',80],['owl','Búho Tiza',120],
   ['penguin','Pingüino Copito',150],['axolotl','Ajolote de nube',200],
-  ['dragon','Dragón de papel',250]
+  ['dragon','Dragón de papel',250],['noel','Traje Nochebuena',0]
 ]);
