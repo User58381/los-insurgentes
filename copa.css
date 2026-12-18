@@ -365,11 +365,14 @@
 /* Los puntos de la escuela y el saldo para trajes se muestran juntos. */
 #copa .cp-study{overflow:hidden;border-radius:16px;background:#e6f8ff;border:2px solid #203b68}
 #copa .cp-study-line{display:flex;gap:10px;align-items:center;padding:11px 12px}
-#copa .cp-study-line span{flex:none;background:#ffce49;border:2px solid #203b68;border-radius:50%;width:38px;height:38px;
- display:grid;place-items:center;color:#814312;box-shadow:inset 0 3px #ffef99,0 3px #c0772c}
-#copa .cp-study-line svg{fill:#ffe370}
+#copa button.cp-voice{flex:none;flex-direction:column;gap:1px;padding:5px 3px;
+ width:52px;min-height:54px;font-size:13px;background:#ffda58;border-radius:12px}
+#copa button.cp-voice[data-reading="true"]{background:#9cf3d6}
+#copa .cp-voice svg{height:22px;width:22px}
 #copa .cp-study-line p,#copa .cp-sample{font-size:clamp(14px,1.72vmin,17px);line-height:1.28;font-weight:590;text-wrap:pretty}
-#copa .cp-study-line strong{font-weight:870}
+#copa .cp-study-line p{font-size:clamp(15px,1.85vmin,17px)}
+#copa .cp-study-line strong{display:block;margin-bottom:3px;color:#125340;
+ font:400 clamp(27px,3.6vmin,34px)/.95 CopaMarcador,system-ui,sans-serif}
 #copa .cp-sample{background:#173262;color:#fff9e9;padding:9px 14px}
 #copa .cp-study .cp-balance{border-radius:0;grid-template-columns:1fr 1fr;gap:0;padding:8px 0 7px;text-align:center}
 #copa .cp-study .cp-balance>div+div{border-left:1px solid #6788ab}
@@ -391,8 +394,7 @@
 }
 @media(max-width:360px),(max-height:480px){
  #copa .cp-study-line{padding:8px;gap:7px}
- #copa .cp-study-line span{width:31px;height:31px}
- #copa .cp-study-line svg{height:21px;width:21px}
+ #copa button.cp-voice{width:48px;min-height:49px}
  #copa .cp-equip .cp-row button{font-size:14px;padding-inline:8px}
  #copa .cp-equip .cp-row{gap:6px}
  #copa .cp-study .cp-balance{padding-block:5px}

@@ -76,6 +76,69 @@ export function createSound(player,pref){
     }
     return ar;
   }
+  // Una grabación fija para todo el aviso. Las actualizaciones del saldo
+  // y los cambios de traje no crean ni reinician una locución.
+  let notice=null,noticeBuffer=null;
+  const songLevel=name=>(once(name)?.225:name==='jefe'?.156:.183)*(notice?.playing ? .22 : 1);
+  function balance(){
+    if(song)song.gain.gain.setTargetAtTime(songLevel(track),song.node.context.currentTime,.055);
+  }
+  function stopNotice(failed=false){
+    if(!notice)return;
+    const previous=notice;notice=null;
+    if(previous.clip)cut(previous.clip);
+    if(previous.media){
+      const media=previous.media;
+      media.onplaying=media.onended=media.onerror=null;
+      media.pause();media.removeAttribute('src');media.load();
+    }
+    balance();previous.finished(failed);
+  }
+  // La salida nativa también permite escuchar el MP3 en navegadores sin Web Audio.
+  function nativeNotice(run,src){
+    if(notice!==run)return;
+    if(!ready()||!pref.fx){stopNotice();return;}
+    try{
+      const media=run.media=new Audio();
+      const finish=failed=>{if(notice===run)stopNotice(failed);};
+      media.onplaying=()=>{if(notice===run){run.playing=true;balance();}};
+      media.onended=()=>finish(false);
+      media.onerror=()=>finish(true);
+      media.src=src;
+      media.play()?.catch(()=>finish(true));
+    }catch{stopNotice(true);}
+  }
+  async function speakNotice(finished){
+    stopNotice();
+    if(!ready()||!pref.fx){finished(false);return;}
+    const run=notice={finished};
+    const src=window.SchoolAssets.url('assets/navidad/voz/aviso-trajes.mp3');
+    if(!window.AudioContext&&!window.webkitAudioContext){nativeNotice(run,src);return;}
+    try{
+      if(!current())await player.activate();
+      if(notice!==run)return;
+      const ctx=current();
+      if(!ctx||!pref.fx){nativeNotice(run,src);return;}
+      if(!noticeBuffer){
+        noticeBuffer=fetch(src).then(response=>{
+          if(!response.ok)throw Error('Locución no disponible');
+          return response.arrayBuffer();
+        }).then(bytes=>ctx.decodeAudioData(bytes)).catch(error=>{noticeBuffer=null;throw error;});
+      }
+      const buffer=await noticeBuffer;
+      if(notice!==run)return;
+      if(current()!==ctx||!pref.fx){stopNotice();return;}
+      const node=ctx.createBufferSource();
+      node.buffer=buffer;
+      run.clip=voice(ctx,node,1,2,true);
+      const clean=node.onended;
+      node.onended=()=>{
+        clean();
+        if(notice===run){run.clip=null;stopNotice();}
+      };
+      run.playing=true;balance();node.start(ctx.currentTime+.045);
+    }catch{if(notice===run)nativeNotice(run,src);}
+  }
   async function play(){
     const ctx=current(),audio=window.SaltosAudio;
     if(!ctx||!pref.music||!track||pending||song||done)return;
@@ -90,7 +153,7 @@ export function createSound(player,pref){
     node.loopStart=buf?.buffer?buf.intro:0;node.loopEnd=node.buffer.duration;
     if(offset>=node.buffer.duration)offset=0;
     const v=voice(ctx,node,0,0,true),now=ctx.currentTime;
-    v.gain.gain.setTargetAtTime(once(name)?.225:name==='jefe'?.156:.183,now,.036);
+    v.gain.gain.setTargetAtTime(songLevel(name),now,.036);
     v.start=now;song=v;
     const cleanup=node.onended;
     node.onended=()=>{cleanup();if(song===v){song=null;done=true;}};
@@ -98,6 +161,7 @@ export function createSound(player,pref){
   }
   function sync(){
     if(!current()||!pref.music){if(song||pending)silence(true);}else void play();
+    if(!ready()||!pref.fx||notice?.clip&&!current())stopNotice();
     if(!current()||!pref.fx)for(const v of voices)cut(v,0);
   }
   async function unlock(){
@@ -114,6 +178,6 @@ export function createSound(player,pref){
     sync();
   }
   function suspend(flag){paused=flag;sync();}
-  function close(){closed=true;silence(false);for(const v of voices)cut(v,0);voices.clear();bank=null;}
-  return {music,suspend,unlock,sync,fx,close};
+  function close(){closed=true;stopNotice();noticeBuffer=null;silence(false);for(const v of voices)cut(v,0);voices.clear();bank=null;}
+  return {music,suspend,unlock,sync,fx,speakNotice,stopNotice,close};
 }

@@ -8,6 +8,7 @@ const shapes={
   cloud:'<path d="M6 19h12a4.5 4.5 0 0 0 .5-9A6.8 6.8 0 0 0 5 9.4 4.9 4.9 0 0 0 6 19Zm3-6 2 2 4-4"/>',
   coin:'<path d="M8 2h8l6 6v8l-6 6H8l-6-6V8Zm4 5 1 3 4 1-3 2v4l-2-2-3 2 1-4-3-2 4-1Z"/>',
   music:'<path d="M9 17V6l12-3v12M9 9l12-3"/><ellipse cx="6" cy="18" rx="3" ry="2.6"/><ellipse cx="18" cy="16" rx="3" ry="2.6"/>',
+  stop:'<path fill="currentColor" stroke="none" d="M5 5h14v14H5z"/>',
   sound:'<path d="M3 9h4l5-5v16l-5-5H3Zm13-1q4 4 0 8m3-11q7 7 0 14"/>',
   settings:'<path d="M3 6h6m4 0h8M3 12h11m5 0h2M3 18h4m4 0h10"/><circle cx="11" cy="6" r="2"/><circle cx="17" cy="12" r="2"/><circle cx="9" cy="18" r="2"/>',
   bolt:'<path d="M14 2 4 14h7l-1 8 10-13h-7Z"/>',
@@ -171,6 +172,7 @@ export function createCup(all,{source,music,link=null,entry={},demo=false,cabine
     sound.fx('pick');vibrate(9);
   }
   function changeScreen(name,body='',titleText='Juegos'){
+    if(screen==='wardrobe'&&name!=='wardrobe')sound.stopNotice();
     screen=name;root.dataset.view=name;
     const bar=el('soundbar');
     if(name==='game')bar.append(tool('music'),tool('fx'));
@@ -185,7 +187,7 @@ export function createCup(all,{source,music,link=null,entry={},demo=false,cabine
       page.innerHTML='<div class="cp-paper">'+body+'</div>';
       page.scrollTop=oldFocus?offset:0;
       const target=oldFocus&&[...page.querySelectorAll('button')].find(b=>b.dataset.cp===oldFocus&&!b.disabled);
-      (target||page.querySelector('[data-first]:not(:disabled),button:not(:disabled)'))?.focus({preventScroll:true});
+      (target||(name==='wardrobe'&&page.querySelector('.cp-equip button:enabled'))||page.querySelector('[data-first]:not(:disabled),button:not(:disabled)'))?.focus({preventScroll:true});
       if(!['result','podium'].includes(name))changeMusic('bonus');
     }else{
       page.replaceChildren();
@@ -194,6 +196,7 @@ export function createCup(all,{source,music,link=null,entry={},demo=false,cabine
     lastRender=0;
   }
   function confirm(id,body,yes='Continuar',no='Volver'){
+    if(screen==='wardrobe')sound.stopNotice();
     input.clear();play.clear();popup=id;
     paused=play.isLocal();el('page').inert=true;hud.inert=true;nav.inert=true;
     const p=el('confirm');p.hidden=false;
@@ -335,7 +338,30 @@ export function createCup(all,{source,music,link=null,entry={},demo=false,cabine
     return action('item'+i,`<b>${name}</b><small>${worn?'Equipado':price===0?'Regalo · Gratis':have?'Tuyo':price+' pts'}</small>`,
       'cp-item'+(price===0?' cp-gift':''),`aria-pressed="${selected===id}"`);
   }).join('');
+  let readingNotice=false;
+  function updateNotice(){
+    const button=tool('readNotice');if(!button)return;
+    const label=readingNotice?'Detener el aviso':'Escuchar el aviso de los trajes';
+    button.setAttribute('aria-label',label);button.title=label;
+    button.dataset.reading=String(readingNotice);
+    button.innerHTML=icon(readingNotice?'stop':'sound')+(readingNotice?'Parar':'Oír');
+  }
+  function readNotice(manual=false){
+    if(readingNotice){sound.stopNotice();return;}
+    if(!music.enabled||!pref.fx){
+      if(manual)toast(music.enabled?'Activa los efectos para escuchar el aviso.':'Activa el sonido en el mapa para escuchar el aviso.');
+      return;
+    }
+    readingNotice=true;updateNotice();
+    void sound.speakNotice(failed=>{
+      readingNotice=false;
+      if(disposed||screen!=='wardrobe')return;
+      updateNotice();
+      if(failed&&manual)toast('No se pudo escuchar. Vuelve a tocar Oír.');
+    });
+  }
   function wardrobe(){
+    const entering=screen!=='wardrobe'&&screen!=='settings';
     if(!outfit)outfit={gear:wallet.gear,pet:wallet.pet,gold:wallet.gold};
     const item=selectedItem();
     const own=!item||item[2]===0||wallet.items.includes(selected);
@@ -343,8 +369,8 @@ export function createCup(all,{source,music,link=null,entry={},demo=false,cabine
     const partner=['owl','penguin'].includes(selected),can=wallet.saving&&online;
     changeScreen('wardrobe',`<header class="cp-heading"><h2>Vestidor 3D</h2>${can?`<span class="cp-cloud" title="Tus puntos y trajes se guardan con tu perfil escolar.">${icon('cloud')} ${savingGear?'Guardando…':'En la nube'}</span>`:''}</header>
       <section class="cp-study" aria-label="Cómo conseguir trajes">
-        <div class="cp-study-line"><span aria-hidden="true">${icon('coin')}</span>
-          <p><strong>Gana puntos estudiando en los juegos de la escuela.</strong> En esta tienda solo usas esos puntos para conseguir trajes.</p>
+        <div class="cp-study-line">${action('readNotice','','cp-voice')}
+          <p><strong>¡Todo es gratis!</strong> No se utiliza dinero real. Consigue tus trajes con puntos que ganas aprendiendo y jugando.</p>
         </div>
         ${can?`<div class="cp-balance"><div>Has ganado<b>${wallet.earned} pts</b></div>
           <div>Te quedan<b>${wallet.balance} pts</b></div></div>`:
@@ -362,6 +388,8 @@ export function createCup(all,{source,music,link=null,entry={},demo=false,cabine
       ${wallet.canGold?check('gold','Traje de oro',outfit.gold):'<p class="cp-caption">El oro se gana en la escuela.</p>'}
       ${action('reset','Restaurar uniforme','cp-link cp-full')}
       <p class="cp-caption">${can?'Entra con tu mismo ID en otro celular para encontrar tus trajes y puntos. ':''}Tu traje del patio se queda igual.</p>`,'Menú');
+    updateNotice();
+    if(entering)readNotice();
   }
   // El navegador solo muestra la última respuesta del perfil. Una lectura al
   // volver evita pisar una compra o una selección de otro dispositivo.
@@ -920,6 +948,7 @@ export function createCup(all,{source,music,link=null,entry={},demo=false,cabine
       return;
     }
     if(k==='back'||k==='pause'||k==='quit'){back();return;}
+    if(k==='readNotice'&&screen==='wardrobe'){readNotice(true);return;}
     if(savingGear&&screen==='wardrobe'&&!['music','fx','left','right','tryJump'].includes(k))return;
     if(k==='home'){if(play.current())stop();home();return;}
     if(k==='avatar'){avatar=!avatar;home();return;}
@@ -990,7 +1019,7 @@ export function createCup(all,{source,music,link=null,entry={},demo=false,cabine
   }
   root.addEventListener('click',e=>{
     const b=e.target.closest('button[data-cp]');if(!b||b.disabled)return;
-    if(!['music','fx','tryJump'].includes(b.dataset.cp))sound.fx('pick');
+    if(!['music','fx','tryJump','readNotice'].includes(b.dataset.cp))sound.fx('pick');
     act(b.dataset.cp);
   },options);
   const stage=el('stage');

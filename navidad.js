@@ -630,7 +630,7 @@
             <button class="nv-primary nv-start-sound" data-nv="with-sound" hidden>▶ Ver con sonido</button>
             <p class="nv-film-error" role="status" hidden></p>
           </div>
-          <p id="nv-story">Ángel y Emilio abren un regalo, insertan el cartucho y entran a la carrera con el grupo. Gana puntos estudiando en los juegos de la escuela y canjéalos por trajes en la tienda. El de Nochebuena es un regalo.</p>
+          <p id="nv-story">Ángel y Emilio abren un regalo, insertan el cartucho y entran a la carrera con el grupo. ¡Todo es gratis! No se utiliza dinero real. Consigue tus trajes con puntos que ganas aprendiendo y jugando. El de Nochebuena es un regalo.</p>
           <footer><button data-nv="shop" class="nv-primary">Probar traje gratis</button>
             <button data-nv="cup" class="nv-mint">Jugar la Copa</button>
           </footer>
