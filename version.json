@@ -1,5 +1,5 @@
 {
-  "version": "v26-1e8f4f5c924798ce",
+  "version": "v26-dd30770c86fa7214",
   "assets": {
     "adventure-save.js": "15479788d8374b36f029",
     "ajedrez.css": "e1dec18c39da8f547196",
@@ -95,7 +95,7 @@
     "controls.css": "09dd293f2c7589816027",
     "copa-audio.js": "787b5cb8d1874a9fca1d",
     "copa-controles.js": "041812b42b100caa84eb",
-    "copa-escena.js": "eab876510d80cef03390",
+    "copa-escena.js": "34ea553d860c26ece1b8",
     "copa-graficos.js": "cfea1e6738c316659992",
     "copa-inicio.js": "be99df6d3a5bd5448a10",
     "copa-personas.js": "d5930ac870e9c11adaf3",

@@ -96,7 +96,11 @@ test('Solo abre la hoja del cruce autorizado, tanto para el corredor como para l
     v.t+=100;assert.deepEqual(result(),open);
     a.online=false;assert.deepEqual(result(),closed);a.online=true;
     a.z=-M.GATES[g];a.doorAt=0;assert.deepEqual(result(),open);
-    a.x=2.2;assert.deepEqual(result(),closed);
+    a.z-=.65;
+    a.gate=g+1;assert.deepEqual(result(),closed);
+    delete a.gate;a.fx={mode:'void'};assert.deepEqual(result(),closed);
+    delete a.fx;a.spin=-5.2;assert.deepEqual(result(),closed);
+    a.spin=0;a.x=2.2;assert.deepEqual(result(),closed);
     a.x=M.center((pick+1)%3);a.z=-M.GATES[g]-M.DOOR_EXIT;
     assert.deepEqual(result(),closed);
   }

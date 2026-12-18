@@ -373,7 +373,9 @@ function ringBase(R,stage){
 export function doorOpening(M,v,g,lane){
   let amount=0;
   for(const a of v.actors){
-    if(a.left||a.online===false||a.fx?.mode==='wrong')continue;
+    // Una nube puede describir un arco sobre el borde de salida. Ya se
+    // validó ese paso. Los compañeros remotos también transmiten el giro.
+    if(a.left||a.online===false||a.gate>g||a.fx||Math.abs(a.spin||0)>.08)continue;
     const gap=M.GATES[g]+a.z;
     if(gap>M.DOOR_FACE+.03||gap<=-M.DOOR_EXIT+.015)continue;
     const at=a.door?.at??a.doorAt;
@@ -483,7 +485,7 @@ function obstacles(box,M,v,t,light,leaves){
       const impact=hit?clamp((v.t-p.fx.t)/640,0,1):0;
       const open=selected?clamp((v.t-p.passed+60)/310,0,1):0;
       if(M.isDoor(g)){
-        if(ahead>=-M.DOOR_EXIT+.01){
+        if(p.gate<=g&&ahead>=-M.DOOR_EXIT+.01){
           arch(b,x,-line,3.242,3.925,color);
           const key=g*3+j;
           let swing=doorOpening(M,v,g,j);
@@ -749,6 +751,10 @@ function labels(ctx,G,M,v,cam,w,h){
     reserve(gx,gy,radius*1.57,radius*1.41);
   }
   if(v.type==='photo'||v.type==='dress')return;
+  if(stage===0){
+    const high=project(p.x,p.y+2.89,p.z),low=project(p.x,p.y,p.z);
+    if(high&&low)reserve(high[0],(high[1]+low[1])/2,Math.max(30*scale,(low[1]-high[1])*.51),low[1]-high[1]);
+  }
   for(let i=0;i<v.actors.length;i++){
     const a=v.actors[i];
     if(i===v.slot||a.hidden||!a.cpu&&a.left||a.out)continue;
@@ -925,6 +931,9 @@ export function createScene(canvas,overlay,{G,M,P},source,software=false){
             const k=Math.max(0,elapsed);
             y=(stage===2?6.13:1.013)*k-7.09*k*k;spin=k*7.8;
             if(stage===2){x+=k*3.5*Math.sin(a.theta);z+=k*3.5*Math.cos(a.theta);}
+          }
+          if(stage===0&&a.fx?.mode==='void'&&a.gate>0){
+            z=Math.min(z,-a.cp);
           }
           const dx=x-cam.eye[0],dy=y-cam.eye[1],dz=z-cam.eye[2];
           const d=Math.sqrt(dx*dx+dy*dy+dz*dz);
