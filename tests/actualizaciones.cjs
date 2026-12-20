@@ -11,12 +11,13 @@ async function boot({documentVersion='v8-a',manifestVersion='v8-a',htmlVersion=m
  context.window=context;vm.runInNewContext(source,context,{filename:'bootstrap.js'});await new Promise(setImmediate);return {context,state,nodes,loads,replacements,requests,intervals,store,listeners};
 }
 function checkModules(loaded){
-  assert.equal(loaded.length,52);
+  assert.equal(loaded.length,53);
   const paths=loaded.map(url=>url.split('?')[0].split('/').at(-1));
   assert.equal(new Set(paths).size,paths.length);
   assert.ok(paths.includes('navidad-voz.js')&&paths.indexOf('navidad-voz.js')<paths.indexOf('recreo.js'));
   assert.ok(paths.includes('musica-mesas.js')&&paths.indexOf('musica-mesas.js')<paths.indexOf('ajedrez.js'));
-  assert.deepEqual(paths.slice(-9),['cartas.js','pino-arte.js','pino-cancha.js','recreo-arte.js','recreo-retos.js','recreo-mesas.js','recreo.js','game.js','school-editor.js']);
+  assert.deepEqual(paths.slice(-10),['cartas.js','pino-arte.js','pino-cancha.js','recreo-arte.js','recreo-retos.js','recreo-mesas.js','recreo.js','pinata.js','game.js','school-editor.js']);
+  assert(!paths.some(p=>p.startsWith('pinata-')),'La piñata carga sus módulos al entrar');
 }
 test('arranque usa hashes por archivo y conserva claves de v7 y de otros juegos',async()=>{
  const r=await boot();checkModules(r.loads);assert(r.loads.some(s=>s.includes('engine.js?v=engine-hash')));assert.equal(r.store.get('insurgentes-school-settings-v1'),'escuela-original');assert.equal(r.store.get('otro-juego'),'otro');assert(r.requests.every(r=>r.options.cache==='no-store'));assert.equal(r.replacements.length,0);

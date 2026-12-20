@@ -10,7 +10,7 @@ const freePlay=require('./juego-libre.cjs');
 const fs=require('node:fs/promises');
 const path=require('node:path');
 const dir=path.resolve(__dirname,'..');
-const mime={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',json:'application/json',png:'image/png',webp:'image/webp',mp3:'audio/mpeg',jpg:'image/jpeg',jpeg:'image/jpeg',svg:'image/svg+xml',ogg:'audio/ogg',wav:'audio/wav'};
+const mime={mjs:'text/javascript; charset=utf-8',html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',json:'application/json',png:'image/png',webp:'image/webp',mp3:'audio/mpeg',jpg:'image/jpeg',jpeg:'image/jpeg',svg:'image/svg+xml',ogg:'audio/ogg',wav:'audio/wav'};
 const http=require('node:http');
 const students=[
   {id:'ID0000A0B1',displayName:'Rocío',avatar:'girl',characterId:'demo',group:'3A'},
@@ -253,8 +253,12 @@ async function run(browser) {
    await check('authenticated cabinet displays the offline 6B classmate near the fountain');
    await f.locator('#world').focus();await page.keyboard.press('Enter');
    await f.locator('#quiz-dialog').waitFor({state:'visible'});
-   for(const label of ['359 libros','555 botellas']){
-      await f.locator('#answers button').filter({hasText:label}).click();
+   // La fuente ahora sortea los números. Resolver las dos sumas mostradas.
+   for(const n of [2,3]){
+      const terms=(await f.locator('#question').innerText()).match(/\d+/g).map(Number);
+      assert.equal(terms.length,n);
+      const sum=terms.reduce((a,b)=>a+b,0);
+      await f.locator('#answers button b').filter({hasText:new RegExp('^'+sum+'$')}).click();
       await f.locator('#next-question').click();
    }
    await f.locator('#quiz-dialog').waitFor({state:'hidden'});
@@ -286,7 +290,15 @@ async function run(browser) {
    assert.notDeepEqual((await stats(g)).position,moved);
    await check('new 6B player via NumpadEnter without leaked progress');
    await expire(b,false);await check('timeout in open patio releases second profile');
+   const posada=await play(b);
+   await posada.locator('#map-button').click();
+   await posada.locator('#map-pinata').click();
+   await posada.locator('[data-pn=solo]').click();
+   await posada.locator('#pn-arena').waitFor();
+   assert(await clock.isVisible());
+   await expire(b,false);await check('timer also releases a profile during the piñata');
    const h=await play(a,a.id,null);
+   assert(!await h.locator('#pn-game').isVisible());
    assert.deepEqual((await stats(h)).position,moved);assert.equal(joins.at(-1).points,20);
    await check('reader without terminator autojoins and restores prior 3A progress');
    await h.locator('#sala-hud-button').click();await h.locator('[data-sala=leave]').click();await ready();

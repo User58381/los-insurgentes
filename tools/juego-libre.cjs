@@ -13,6 +13,9 @@ module.exports=async function juegoLibre(frame){
     assert.equal(await movie.locator('video').count(),1);
     await movie.locator('[data-nv=home]').click();
   }
+  // Al entrar con perfil nuevo también puede aparecer el corto de la Copa.
+  const trailer=frame.locator('#navidad[open][data-page=trailer]');
+  if(await trailer.isVisible())await trailer.locator('[data-nv=back]').click();
   const invite=frame.locator('#navidad[open][data-page=intro]');
   if(await invite.isVisible()){
     assert.equal(await invite.locator('video').count(),0);

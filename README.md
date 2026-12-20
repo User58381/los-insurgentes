@@ -1,5 +1,16 @@
 # Los Insurgentes · La aventura del saber — v26
 
+## ¡A romper la piñata!
+
+Busca el puesto de la explanada frente a 1.º A y pulsa **A** o **Enter** cuando aparezca **¡Romper la piñata!**. También puedes tocar las piñatas o abrir **Mapa → ¡A romper la piñata!**.
+
+1. Elige la estrella de siete picos de **3.º A con Ángel** o el muñeco de nieve de **6.º B con Emilio**. Pulsa **¡Jugar!** para empezar con niños del juego. Para jugar en grupo pulsa **Invitar**, elige compañeros o invita a todos. Caben ocho personas.
+2. En tu turno pulsa **¡Dale!** o la barra espaciadora. Tienes dos golpes. Cuando el botón se pone verde, el golpe vale doble. Mientras esperas, pulsa **¡Animar!**
+3. ¡Corre por los dulces! Toca el suelo, arrastra la palanca o usa las flechas o WASD. Cada dulce es para quien llegue primero.
+4. Suma lo que juntaste con lo de tu compañero. Pulsa **Escuchar** para oír el problema de nuevo. Puedes volver a intentarlo con ayuda de los dulces. Cada suma resuelta da **10 puntos una sola vez por partida** a los alumnos, aunque necesiten varios intentos.
+
+Consulta [las reglas de la sala y las pruebas de la piñata](PINATA.md) para verificar una instalación.
+
 ## Recreo
 
 Toca **Mapa → Recreo** para abrir los juegos. Con teclado puedes usar **C** para hablar, las flechas para elegir y **Enter** para confirmar.

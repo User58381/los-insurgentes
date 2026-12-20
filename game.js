@@ -176,12 +176,20 @@
     soundOn=enabled;music.setEnabled(enabled);
     window.SchoolNavidad?.onSoundChange(enabled);
     window.SchoolRecreo?.onSound(enabled);
+    window.SchoolPinata?.onSound(enabled);
     window.MusicaMesas?.sync();
     window.TheaterRehearsal.setEnabled(enabled);
     try{localStorage.setItem('insurgentes-sound',enabled?'yes':'no');}catch(_){}
     updateSoundButton();if(enabled)void activateSound();
   }
   function syncMusic() {
+    if(window.SchoolPinata?.isOpen()){
+      music.setScene('cleanup');
+      music.setMusicPaused(false);
+      music.setPaused(!!(document.hidden||!windowActive));
+      music.update();
+      return;
+    }
     const hiding=window.RominaHideSeek?.snapshot();
     const playground=window.PlaygroundGames.isOpen()?window.PlaygroundGames.snapshot():null;
     const mission=window.MissionActivities.isOpen()?window.MissionActivities.snapshot():null,activity=hiding||playground||mission;
@@ -208,7 +216,7 @@
     $('toast').textContent=message;$('toast').classList.add('visible');
     clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('visible'),4200);
   }
-  function settingsOpen(){return !!(window.SchoolRecreo?.isOpen()||window.SchoolNavidad?.isOpen()||window.SchoolPartidas?.isOpen()||window.SchoolHonor?.isOpen()||window.GuestPass?.isOpen()||window.SchoolWeather?.isOpen()||window.SchoolControls?.isOpen()||window.SchoolSala?.isOpen?.());}
+  function settingsOpen(){return !!(window.SchoolPinata?.isOpen()||window.SchoolRecreo?.isOpen()||window.SchoolNavidad?.isOpen()||window.SchoolPartidas?.isOpen()||window.SchoolHonor?.isOpen()||window.GuestPass?.isOpen()||window.SchoolWeather?.isOpen()||window.SchoolControls?.isOpen()||window.SchoolSala?.isOpen?.());}
   function settingsVisibility(){clearInput();enableWorldControls(!settingsOpen()&&!mapOpen&&!schoolEditorOpen&&state.phase==='play');syncMusic();}
   function uniformDescription(){
     if(window.SchoolWeather?.isWinter?.())return 'Invierno · Chamarra y pantalón del conjunto escolar: rojo para niñas y azul marino para niños, polo roja y tenis blancos.';
@@ -652,6 +660,7 @@
       if(event.type==='scoreboard')showToast(scoreboardSummary());
       if(event.type==='romina-talk')openRomina();
       if(event.type==='criss-talk')openCrissDialogue();
+      if(event.type==='pinata-open')window.SchoolPinata?.open();
       if(event.type==='playground-open')openPlayground(event.id);
       if(event.type==='arcade')openArcade();
       if(event.type==='theater-open')openTheater(event.venue);
@@ -881,6 +890,7 @@
     setText('location-tag',Dir.has(state.scene)?Dir.names[state.scene]:state.scene==='classroom6b'?'Salón 6.º B · Maestro '+guides.sixth:state.scene==='classroom'?G.STATIONS.classroom.name:p.y>1150?'Entrada · Los Insurgentes':p.y<520?(window.SchoolRecreo?.nearby(state)?.id==='basket'?'Cancha de básquet':'Cancha de fútbol'):Math.hypot(p.x-G.SCOREBOARD.x,p.y-G.SCOREBOARD.y)<65?'Marcador · Explanada':p.y>960?'Fuente y mural':'Patio de la escuela');
     const playing=state.phase==='play'&&!state.quiz&&!mapOpen&&!schoolEditorOpen;
     window.SchoolRecreo?.hud(playing&&!settingsOpen()&&!window.CharacterSelect.isOpen());
+    window.SchoolPinata?.hud(playing&&!settingsOpen()&&!window.CharacterSelect.isOpen());
     const target=playing?nearbyAction():null;
     activeHost=target?.id||'';
     musicZone=playing&&state.scene==='outside'&&
@@ -1357,6 +1367,8 @@
     // Keep name placement independent of sprite clipping, including names
     // moved above a player near an edge. Sort only visible bodies by depth.
     const actors=[];
+    if(state.scene==='outside'&&onScreen(view,G.PINATA.x,G.PINATA.y,60,92,12))
+      actors.push({pinata:true,y:G.PINATA.y-30});
     window.PatioDetalles.collect(actors,state.scene,view);
     window.RecreoArte?.collect(actors,state.scene,view);
     for(const student of classmates)if(onScreen(view,student.x,student.y,35,58,12))actors.push({student,y:student.y});
@@ -1364,7 +1376,7 @@
     if(state.scene==='classroom'&&onScreen(view,G.ARCADE.x,G.ARCADE.y,40,G.ARCADE.height+3,9))actors.push({arcade:true,y:G.ARCADE.y});
     actors.push({player:true,y:state.player.y});
     actors.sort((a,b)=>a.y-b.y);
-    for(const actor of actors){if(actor.rec==='court')window.PinoCancha?.draw(ctx,actor,time,media.matches,state.player,state.ball);else if(actor.rec)window.RecreoArte.draw(ctx,actor,time,media.matches);else if(actor.detalle){window.PatioDetalles.draw(ctx,actor,time,media.matches);if(actor.detalle==='pino')window.SchoolRecreo?.drawPine(ctx,actor);}else if(actor.student)drawClassmate(actor.student);else if(actor.teacher)drawTeacher(actor.teacher);else if(actor.arcade)drawArcade();else drawPlayer();}
+    for(const actor of actors){if(actor.pinata)window.SchoolPinata?.draw(ctx,time,media.matches);else if(actor.rec==='court')window.PinoCancha?.draw(ctx,actor,time,media.matches,state.player,state.ball);else if(actor.rec)window.RecreoArte.draw(ctx,actor,time,media.matches);else if(actor.detalle){window.PatioDetalles.draw(ctx,actor,time,media.matches);if(actor.detalle==='pino')window.SchoolRecreo?.drawPine(ctx,actor);}else if(actor.student)drawClassmate(actor.student);else if(actor.teacher)drawTeacher(actor.teacher);else if(actor.arcade)drawArcade();else drawPlayer();}
     const onlineNames=state.phase==='play'?window.SchoolSala?.draw?.(ctx,state.scene,time,media.matches,drawStudentSprite,view):undefined;
     if(Dir.has(state.scene))Dir.foreground(ctx,state);
     drawActorNames(classmates,teachers,onlineNames);
@@ -1482,9 +1494,14 @@
   function controllerInput(timestamp) {
     const controller=readController();
     if(!controller&&window.SchoolPartidas?.isOpen())window.SchoolPartidas.pad(0,0);
+    if(!controller&&window.SchoolPinata?.isOpen())window.SchoolPinata.pad(0,0);
     if(!controller){if(window.SaltosArcade?.isOpen())window.SaltosArcade.pad({});if(window.PlaygroundGames.isOpen())window.PlaygroundGames.pad({x:0,y:0});if(window.MissionActivities.isOpen())window.MissionActivities.pad({x:0,y:0});return {x:0,y:0,run:false};}
     const pressed=controller.pressed,{x,y}=controller;
     const edge=index=>!!pressed[index]&&!gamepadButtons[index];
+    if(window.SchoolPinata?.isOpen()){
+      window.SchoolPinata.pad(x,y,edge(0),edge(1)||edge(9),timestamp,controllerMenu);
+      gamepadButtons=pressed.slice();return {x:0,y:0,run:false};
+    }
     if(window.SchoolRecreo?.isOpen()){
       window.SchoolRecreo.pad(x,y,edge(0),edge(1)||edge(9),timestamp,controllerMenu);
       gamepadButtons=pressed.slice();return {x:0,y:0,run:false};
@@ -1589,6 +1606,7 @@
         if(state.phase==='play'&&!document.querySelector('dialog[open]'))window.SchoolNavidad.offer();
       }
       const controller=controllerInput(timestamp);
+      window.SchoolPinata?.tick(timestamp);
       if(settingsOpen()){}
       else if(window.RominaHideSeek.isOpen())window.RominaHideSeek.tick(dt,inputVector(controller));
       else if(window.CharacterSelect.isOpen()){}
@@ -1688,12 +1706,20 @@
       closeMap();openTheater(venue,true);
     });
   }
+  function pinataHit(e){
+    if(state.scene!=='outside'||!treeAvailable())return false;
+    const r=canvas.getBoundingClientRect();
+    const x=camera.x+((e.clientX-r.left)/r.width-.5)*width/scale;
+    const y=camera.y+((e.clientY-r.top)/r.height-.5)*height/scale;
+    return Math.abs(x-G.PINATA.x)<=47&&y>G.PINATA.y-82&&y<G.PINATA.y+5;
+  }
   canvas.addEventListener('click',event=>{
     if(event.defaultPrevented||event.button!==0)return;
+    if(pinataHit(event)){window.SchoolPinata?.open();return;}
     if(rankSignHit(event)&&treeAvailable())window.SchoolRecreo.open('tabla');
   });
   canvas.addEventListener('pointermove',event=>{
-    if(event.pointerType==='mouse')canvas.classList.toggle('venue-hover',rankSignHit(event));
+    if(event.pointerType==='mouse')canvas.classList.toggle('venue-hover',rankSignHit(event)||pinataHit(event));
   });
   canvas.addEventListener('pointerleave',()=>canvas.classList.remove('venue-hover'));
   $('map-run').addEventListener('click',()=>{
@@ -1764,6 +1790,7 @@
       if(event.repeat)event.preventDefault();
       return;
     }
+    if(window.SchoolPinata?.isOpen()){if(window.SchoolPinata.key(event))event.preventDefault();return;}
     if(window.SchoolRecreo?.isOpen()){if(window.SchoolRecreo.key(event))event.preventDefault();return;}
     if(window.SchoolNavidad?.isOpen()){if(window.SchoolNavidad.key(event))event.preventDefault();return;}
     if(window.SchoolPartidas?.isOpen()){if(window.SchoolPartidas.key(event))event.preventDefault();return;}
@@ -1830,6 +1857,7 @@
   window.addEventListener('keyup',event=>{
     const key=event.key.toLowerCase();held.delete(key);
     if(window.SaltosArcade?.isOpen())window.SaltosArcade.release(key);
+    if(window.SchoolPinata?.isOpen())window.SchoolPinata.release(key);
     if(key===' '&&!['gold-hud-button','venue-teatro','venue-posada'].includes(event.target?.id)&&!keyboard.isEditing(event))event.preventDefault();
   });
   window.addEventListener('school-controls-visibility',settingsVisibility);
@@ -1979,6 +2007,15 @@
       }
     });
   }
+  window.SchoolPinata?.init({
+    changed:settingsVisibility,notify:showToast,closeMap:()=>{if(mapOpen)closeMap();},
+    player:()=>state.player,profile:()=>studentProfile,canOpen:treeAvailable,
+    focus:()=>canvas.focus({preventScroll:true}),reduced:()=>media.matches,
+    sound:()=>soundOn,enable:setSound,music,fx:playTone,
+    character:id=>C.find(G,id),
+    sprite:(ctx,actor,x,y,h,facing,walking,time)=>C.draw(ctx,G,images,actor,state.schoolDay,x,y,h,facing,
+      {walking,time,reducedMotion:media.matches,gold:avatarGold(actor)})
+  });
   window.SchoolRecreo?.init({
     changed:settingsVisibility,notify:showToast,sound:()=>soundOn,enable:setSound,fx:playTone,
     emilioPortrait(canvas){
@@ -2001,7 +2038,7 @@
     sound:playTone,drawLeagueSprite:drawStudentSprite,
     onTeamGame:startTeamGame,onTeamEnd:endTeamGame,onCup:entry=>openArcade('copa',entry),
     onModalChange:settingsVisibility,
-    isPlaying:()=>state.phase==='play'&&!mapOpen&&!schoolEditorOpen&&!state.quiz&&!window.SchoolRecreo?.isOpen()&&!window.SchoolPartidas?.isOpen()&&!window.SchoolNavidad?.isOpen(),
+    isPlaying:()=>state.phase==='play'&&!mapOpen&&!schoolEditorOpen&&!state.quiz&&!window.SchoolPinata?.isOpen()&&!window.SchoolRecreo?.isOpen()&&!window.SchoolPartidas?.isOpen()&&!window.SchoolNavidad?.isOpen(),
     onResumeFailed(){ $('load-status').textContent='Ingresa con tu ID para continuar tu partida.'; },
     onJoined(profileKey, restored, student){
       window.SchoolRecreo?.join(profileKey,student);
@@ -2010,6 +2047,7 @@
       showToast(restored ? '¡Juego actualizado! Continúa tu aventura.' : 'Entraste a la sala como '+window.SchoolSala.identity()+'.');
     },
     onLeft(pagehide){
+      window.SchoolPinata?.reset();
       window.SchoolRecreo?.reset();
       window.SchoolNavidad?.leave();
       $('map-navidad').hidden=true;$('map-navidad').onclick=null;

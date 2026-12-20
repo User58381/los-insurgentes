@@ -1,6 +1,6 @@
 /* Recreo · controles del patio, mesas y retos. El panel no cambia las dimensiones del mundo. */
 #world-ui #chat-quick{
-  position:absolute;z-index:6;right:max(16px,var(--right,0px));bottom:max(54px,var(--bottom,0px));
+  position:absolute;z-index:6;right:max(16px,var(--right,0px));bottom:calc(112px + max(35px,var(--bottom,0px)));
   display:flex;gap:6px;align-items:center;justify-content:center;pointer-events:auto;
   min-width:48px;min-height:44px;padding:6px 12px;color:#fff6d2;background:#114a45f5;
   border:2px solid #88c6a8;border-radius:14px;box-shadow:0 3px 0 #103f3c90;

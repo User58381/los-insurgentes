@@ -803,7 +803,7 @@
       }
       setClassmates(guest ? [] : data.classmates);
       session = {token:data.token, playerId:data.playerId, name:displayName(data), group:data.group,
-        recreo:data.recreo===1, cartasDiez:data.cartasDiez===1, courtTree:data.courtTree===1, goldRegistry:data.goldRegistry===1, goldCloud:data.goldCloud===1 && !!data.holiday,
+        pinata:data.pinata===1, recreo:data.recreo===1, cartasDiez:data.cartasDiez===1, courtTree:data.courtTree===1, goldRegistry:data.goldRegistry===1, goldCloud:data.goldCloud===1 && !!data.holiday,
         cupFilmCloud:typeof data.cupFilmSeen==='boolean', cupFilmSeen:data.cupFilmSeen===true,
         characterId:characterFor(data), live:data.transport==='ws', repeatScores:data.scoring===2, league:data.league===1,
         role:guest?'guest':teacher?'teacher':staff?'staff':'student'};
@@ -919,7 +919,7 @@
         window.SchoolNavidad?.activateHoliday && Date.now()>=(current.holidayCheck||0);
       if(ask)current.holidayCheck=Date.now()+30000;
       const courtRev=window.PinoCancha?.revision();
-      const data = await movement({action: 'sync', token: current.token, copa:1, ...hooks.position(), ...outfit, ...worldRequest,
+      const data = await movement({action: 'sync', token: current.token, copa:1, pinata:1, ...hooks.position(), ...outfit, ...worldRequest,
         ...(Number.isSafeInteger(courtRev)?{courtRev}:{}),
         ...(ask?{wantHoliday:1}:{}), ...(match?{match}:{}), ...(save?{save}:{}), ...(table?{table}:{}), ...(greeting ? {greeting} : {})});
       if (session !== current) return;
@@ -935,6 +935,10 @@
       if (usesRoulette() && goal?.by === current.playerId && goal.spin) window.SchoolRoulette?.show(goal.spin);
       updatePeers(data.players, current.playerId);
       applyOnline(data.online, retryDelay === 0);
+      if(data.pinata===1){
+        current.pinata=true;
+        window.SchoolPinata?.invitations(data.pinataInvites||[]);
+      }
       if (data.recreo===1)current.recreo=true;
       if (data.cartasDiez===1)current.cartasDiez=true;
       if (data.courtTree===1)current.courtTree=true;
@@ -1298,7 +1302,7 @@
   // Sesión escolar existente, canal independiente para que una sincronización
   // del patio no retrase el salto. Solo viajan intenciones, en orden y sin URL
   // con credenciales. El contexto de sesión queda dentro de este cierre.
-  function cupLink(){
+  function activityLink(game){
     const owner=session;
     if(!owner)return null;
     let socket=null,retry=0,closed=false,controller;
@@ -1339,7 +1343,7 @@
     async function call(cmd){
       const op=cmd.op;
       if(closed||session!==owner&&op!=='leave')throw Error('Cambió la sesión');
-      const packet={...cmd,token:owner.token,action:'copa'};
+      const packet={...cmd,token:owner.token,action:game};
       if(op==='frame')connect();
       const ws=socket;
       let data;
@@ -1359,14 +1363,27 @@
           data=await res.json();
         }finally{clearTimeout(timer);if(controller===abort)controller=null;}
       }else data=await post(packet,op==='leave');
-      if(closed||session!==owner||!data?.ok||!data?.cup)throw Error('Copa no disponible');
+      if(closed||session!==owner||!data?.ok)throw Error('Sala no disponible');
+      if(game==='pinata'){
+        if(!data.party)throw Error('Piñata no disponible');
+        const receipt=data.party.receipt;
+        if(receipt){
+          applyScore(receipt);
+          if(usesRoulette()&&receipt.spin)window.SchoolRoulette?.show(receipt.spin);
+        }
+        return data.party;
+      }
+      if(!data.cup)throw Error('Copa no disponible');
       return data.cup;
     }
     return {call,cut,close(){closed=true;cut();},isFast:()=>socket?.readyState===1,
       group:owner.group,role:owner.role};
   }
   window.SchoolSala = {
-    cupLink,markCupFilm,
+    cupLink:()=>activityLink('copa'),markCupFilm,
+    pinataLink:()=>session?.pinata?activityLink('pinata'):null,
+    pinataGuests:()=>Array.from(online.values()).filter(p=>p.playerId!==session?.playerId)
+      .map(p=>({id:p.playerId,name:p.label,group:p.group})),
     honorKey,registerGold,wearingGold,saveHoliday,refreshOutfit,
     greet,readyToSpeak:()=>Math.max(0,nextGreeting-Date.now()),recess:()=>!!session?.recreo,cardTable:()=>!!session?.cartasDiez,
     tableName:id=>online.get(id)?.label||'Compañero',

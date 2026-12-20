@@ -46,7 +46,7 @@
     function destroy(){stop();sound.removeAttribute('src');sound.load();}
     return {slice,stop,destroy};
   }
-  function create({asset,getContext,notify}){
+  function create({asset,getContext,notify,bankClips}){
     const loaded=new Map(),pending=new Map();
     let serial=0,source=null,own=null,signal=null,reading=null,media=null;
     const file=key=>key==='patio'?root.SchoolAssets.url('assets/audio/voz-memorama.mp3'):asset('voz/'+key+'.mp3');
@@ -93,7 +93,7 @@
       return p;
     }
     function unpack(cue){
-      const clips=root.ClipsNavidad;
+      const clips=bankClips||root.ClipsNavidad;
       const key=typeof cue==='string'?cue:cue.key||clips.words[cue.word];
       return {segment:clips.clips[key],element:cue.element};
     }

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es" data-version="v26-8be569efb87b499b">
+<html lang="es" data-version="v26-58f590b77f70359f">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
@@ -22,12 +22,13 @@
   <link id="ritmo-responsive-style" rel="stylesheet" href="ritmo-responsive.css?v=87cc2e3707106e705c7f">
   <link id="misiones-responsive-style" rel="stylesheet" href="misiones-responsive.css?v=c435b062fcbb4531ce3e">
   <link id="menus-responsive-style" rel="stylesheet" href="menus-responsive.css?v=2ab671dad703cb0c37df">
-  <link id="saltos-style" rel="stylesheet" href="saltos.css?v=70d1006a9679122e8c1a">
+  <link id="saltos-style" rel="stylesheet" href="saltos.css?v=05f061c223d748a90d7b">
   <link id="memoramas-style" rel="stylesheet" href="memoramas.css?v=a61c8d4cc726854c2f23">
   <link id="partidas-style" rel="stylesheet" href="partidas.css?v=aabf0b698e3ba7bcb613">
   <link id="navidad-style" rel="stylesheet" href="navidad.css?v=76091f3b11c823ee4604">
-  <link id="recreo-style" rel="stylesheet" href="recreo.css?v=cd81ecdd380e7299708a">
-  <script defer src="bootstrap.js?v=v26-8be569efb87b499b"></script>
+  <link id="recreo-style" rel="stylesheet" href="recreo.css?v=7d185689a4581bd133de">
+  <link id="pinata-style" rel="stylesheet" href="pinata.css?v=1fe7e74765024d9aff9c">
+  <script defer src="bootstrap.js?v=v26-58f590b77f70359f"></script>
 </head>
 <body>
   <dialog id="memo-dialog" data-juego="" aria-labelledby="memo-title" aria-describedby="memo-tip">
@@ -233,6 +234,7 @@
         <button type="button" class="music-teatro" id="map-teatro" aria-haspopup="dialog"><svg class="venue-icon" aria-hidden="true" viewBox="0 0 24 24" shape-rendering="crispEdges"><path fill="#291546" d="M6 4h6V2h6V1h5v18h-2v2h-7v-2h-2v-5h2v-2h3V9h-5v12h-2v2H2v-2H0v-6h2v-2h4z"/><path fill="#ffcb44" d="M8 5h5V4h5V3h3v15h-2v1h-4v-1h-1v-3h2v-1h3V7h-4v1h-5v12H8v1H3v-1H2v-4h2v-1h4z"/><path fill="#fff7b1" d="M8 5h5v2H8zm5-1h5v2h-5zm5-1h3v2h-3zM3 16h4v2H3zm12-1h4v2h-4z"/></svg><span>Teatro<small>Ensayo y Navidad</small></span></button>
         <button type="button" class="music-posada" id="map-posada" aria-haspopup="dialog"><svg class="venue-icon" aria-hidden="true" viewBox="0 0 24 24" shape-rendering="crispEdges"><path fill="#462038" d="M4 1h6v2h4V1h6v5h3v8h-2v9H3v-9H1V6h3z"/><path fill="#5ce8af" d="M3 8h18v4H3zM5 13h14v8H5z"/><path fill="#169b76" d="M5 13h14v2H5zM15 15h4v6h-4z"/><path fill="#ffcd45" d="M10 7h4v14h-4zM5 3h4v2h2v2H7V5H5zm14 0h-4v2h-2v2h4V5h2z"/><path fill="#fff8ab" d="M3 8h18v1H3zm7 2h2v11h-2z"/></svg><span>Posada<small>Usos Múltiples</small></span></button>
       </div>
+      <button type="button" id="map-pinata" aria-haspopup="dialog"><canvas width="84" height="64" aria-hidden="true"></canvas><span>¡A romper la piñata!<small>Explanada · 3.º A y 6.º B</small></span></button>
       <div class="map-rewards">
         <button class="uniform-button gold-toggle" type="button" id="map-gold" hidden>Activar oro</button>
         <button class="uniform-button" type="button" id="map-navidad" hidden>★ Misión navideña</button>
@@ -244,9 +246,10 @@
       </div>
       <button class="uniform-button" type="button" id="map-arcade">★ Maquinita · Copa 3D, Mario 1 y Pac-Man</button>
       <div class="map-layout">
-        <div class="map-image-wrap"><img id="overview-image" alt="Mapa del juego con tu posición, los tres retos y las entradas a los salones."><span id="map-player" aria-label="Tu posición"></span><span class="map-pin pin-fountain">1</span><span class="map-pin pin-room">2</span><span class="map-pin pin-field">3</span><button id="map-court-tree" type="button" aria-label="Decorar el pino de todos en la cancha" title="Pino de la cancha" hidden><canvas width="160" height="178" aria-hidden="true"></canvas><b>Pino</b></button><span id="map-emilio-pin" class="map-pin" title="Salón de sexto">6B</span></div>
+        <div class="map-image-wrap"><img id="overview-image" alt="Mapa del juego con tu posición, los tres retos y las entradas a los salones."><span id="map-player" aria-label="Tu posición"></span><span class="map-pin pin-fountain">1</span><span class="map-pin pin-room">2</span><span class="map-pin pin-field">3</span><button id="map-court-tree" type="button" aria-label="Decorar el pino de todos en la cancha" title="Pino de la cancha" hidden><canvas width="160" height="178" aria-hidden="true"></canvas><b>Pino</b></button><button type="button" id="map-pinata-spot" title="¡Romper la piñata!" aria-label="Piñata de la explanada"><canvas width="80" height="80" aria-hidden="true"></canvas><b>Piñata</b></button><span id="map-emilio-pin" class="map-pin" title="Salón de sexto">6B</span></div>
         <div class="map-guide"><p>Consigue una estrella en cada lugar. Puedes hacerlo en el orden que prefieras.</p><ol><li><b>La fuente</b><span>Resuelve dos sumas aquí o con el maestro Emilio en la explanada y en 6.º B.</span></li><li><b id="map-classroom-name">Salón 3.º A</b><span>Entra por la puerta azul y lee en el pizarrón. Toca la copa de Puntajes en el pizarrón o acércate a la mesa de la derecha para ver las dos listas.</span></li><li><b>La cancha</b><span>Descubre números y patea el balón con Enter o A. Busca la canasta arriba a la izquierda y el pino de todos arriba al centro. Acércate al pino y pulsa A para decorarlo.</span></li></ol><p><b>Salón de sexto.</b> Busca la puerta de 6.º B. Abajo encontrarás el ajedrez en el centro y las cartas de Insurgentes · ¡Me queda una! a la derecha. Toca el pizarrón o usa A para ver los puntajes de los dos grupos. También están en el cartel de la explanada. Los puntos de alumnos van a su grupo. Con pase de invitado, cada premio se sortea entre 3.º A y 6.º B a partes iguales.</p><p id="map-group-scores" aria-live="polite"></p>
           <details class="score-help"><summary>¿Cómo sumo puntos?</summary>
+            <p><b>Piñata de la explanada</b> · +10 por resolver la suma de dos bolsas de dulces. Un premio por partida, aunque lo intentes de nuevo.</p>
           <div id="score-help-repeat" hidden>
             <p><b>¡Cada partida cuenta!</b> Puedes repetir y seguir sumando. Si eres invitado, la ruleta reparte tus premios entre 3.º A y 6.º B.</p>
             <p><b>+10</b> por cada respuesta correcta en la fuente, el salón y la cancha.</p>

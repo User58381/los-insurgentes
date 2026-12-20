@@ -21,7 +21,7 @@ assets={}
 for path in sorted(ROOT.rglob('*')):
     relative=path.relative_to(ROOT).as_posix()
     if not path.is_file() or relative.startswith(('.', 'tests/', 'tools/')):continue
-    if relative in ('servidor/src/copa-motor.mjs','servidor/src/copa-partida.mjs','servidor/src/copa-mates.mjs'):
+    if relative in ('servidor/src/copa-motor.mjs','servidor/src/copa-partida.mjs','servidor/src/copa-mates.mjs','servidor/src/pinata-motor.mjs'):
         assets[relative]=hashlib.sha256(path.read_bytes()).hexdigest()[:20]
         continue
     if '/' in relative and not relative.startswith('assets/'):continue

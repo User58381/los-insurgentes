@@ -345,3 +345,13 @@ html.tactil #saltos-dialog #saltos-jump {font-size:clamp(17px,calc(20px * var(--
   #arcade-dialog #arcade-copa strong{font-size:clamp(14px,3.3vmin,18px)}
   #arcade-dialog #arcade-exit{min-height:48px}
 }
+/* El menú compartido debe dejar a la vista la salida en celulares bajos. */
+@media(max-width:620px) and (max-height:545px) and (orientation:portrait){
+  #arcade-dialog .arcade-options button{
+    display:grid;grid-template-columns:34% minmax(0,1fr);grid-template-rows:minmax(0,1fr);
+    height:clamp(58px,16dvh,86px);align-items:center
+  }
+  #arcade-dialog .arcade-options :is(canvas,#copa-cover){height:100%;object-fit:cover}
+  #arcade-dialog .arcade-options span{padding:3px;display:grid;justify-content:center;gap:3px}
+  #arcade-dialog .arcade-options small{text-align:center}
+}

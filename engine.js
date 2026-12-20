@@ -86,6 +86,8 @@
   const ARCADE={name:'Maquinita de Pac-Man',scene:'classroom',x:872,y:245,reach:72,
     frame:[207,76,610,1381],width:72,height:163,bounds:[838,222,68,23]};
   const THEATER={name:'Teatro · Ensayo con el maestro Ángel',scene:'outside',x:335,y:820,reach:70};
+  // Explanada, frente al salón de 1.º A, fuera de las entradas y los saludos.
+  const PINATA={id:'pinata',label:'¡Romper la piñata!',x:620,y:880,reach:49};
   // La rampa de Usos Múltiples da al pasillo entre Criss y la reja.
   const POSADA={id:'posada',label:'¿Quieres tocar en la posada?',x:946,y:887,reach:35};
   const ROOM_RECTS = [[113,60,116,218],[188,198,168,92],[263,108,64,91],[1048,74,113,168]];
@@ -423,6 +425,7 @@ const STUDENT_FRAMES = [[[65,27,117,213,57,213],[279,25,138,215,57,215],[501,27,
     const director=TEACHERS.find(teacher=>teacher.id==='guadalupe').positions.outside;
     if(distance(p,director)<62)return {id:'director',label:'Hablar con el director · Mi uniforme',x:director.x,y:director.y};
     const mission=nearbyTeacherMission(state);if(mission)return {...mission,id:'teacher-'+mission.hostId};
+    if(state.scene==='outside'&&distance(p,PINATA)<PINATA.reach)return PINATA;
     if (distance(p,{x:150,y:1179}) < 65) return {id:'bicentenario',label:'Portón Bicentenario',x:150,y:1139};
     return null;
   }
@@ -456,6 +459,7 @@ const STUDENT_FRAMES = [[[65,27,117,213,57,213],[279,25,138,215,57,215],[501,27,
       case 'emilio': emilioSums(state);break;
       case 'scoreboard': emit(state,'scoreboard'); break;
       case 'arcade': p.walking=false;emit(state,'arcade',{name:ARCADE.name});break;
+      case 'pinata': p.walking=false;emit(state,'pinata-open');break;
       case 'posada': state.phase='theater';p.walking=false;emit(state,'theater-open',{venue:'posada'});break;
       case 'theater': state.phase='theater';p.walking=false;emit(state,'theater-open');break;
       case 'fountain': case 'classroom': case 'field':
@@ -588,5 +592,5 @@ const STUDENT_FRAMES = [[[65,27,117,213,57,213],[279,25,138,215,57,215],[501,27,
   function snapshot(state) {
     return {phase:state.phase,scene:state.scene,player:{id:state.player.id,name:state.player.name,style:state.player.style},position:{x:Math.round(state.player.x),y:Math.round(state.player.y)},stars:Object.values(state.completed).filter(Boolean).length,points:state.points,goals:state.goals,completed:{...state.completed},objective:objective(state),nearby:nearby(state)?.label||null,question:state.quiz?{station:state.quiz.station,index:state.quiz.index,correct:state.quiz.correct,feedback:state.quiz.feedback}:null,trompo:state.trompo?{round:state.trompo.round,stage:state.trompo.stage,power:Math.round(state.trompo.power*100),wins:state.trompo.wins,oliverWins:state.trompo.oliverWins}:null,classmates:STUDENTS.length,schoolDay:UNIFORM_DAYS[state.schoolDay].name,uniform:uniformDays(state.player.groupCode)[state.schoolDay].uniform,automaticDay:state.dayMode==='auto',teachers:teachersInScene(state).map(teacher=>({name:teacher.name,group:teacher.group}))};
   }
-  return {GAME_TITLE,WELCOME_TEXT,ASSET_PATHS,TOP_FRAMES,WORLD,QUESTIONS,STATIONS,CLASSROOM_DOOR,EMILIO_DOOR,SCOREBOARD,roomEntrance,MAP_LABELS,buildingEntrance,setClassroomBuilding,classroomLabel,LAYOUT_REVISION,ORGANIZATION_REVISION,FRAME_BOUNDS,OUTSIDE_RECTS,OUTSIDE_CIRCLES,FENCE_SEGMENTS,MURAL,ROOM_RECTS:ANGEL_ROOM_RECTS,ARCADE,THEATER,POSADA,CHALLENGE_ACTORS,classmateAnchor,challengeActors,TEACHER_MISSIONS,nearbyTeacherMission,STUDENTS,TEACHERS,teachersInScene,UNIFORM_DAYS,GROUP_UNIFORMS,uniformDays,STUDENT_FRAMES,schoolDay,setSchoolDay,refreshSchoolDay,studentUniformColumn,classmatesInScene,updateClassmates,createState,start,finishWelcome,openUniformGuide,closeUniformGuide,move,canStand,nearby,interact,emilioSums,answer,nextQuestion,cancelQuiz,trompoAction,leaveTrompo,tick,objective,snapshot};
+  return {GAME_TITLE,WELCOME_TEXT,ASSET_PATHS,TOP_FRAMES,WORLD,QUESTIONS,STATIONS,CLASSROOM_DOOR,EMILIO_DOOR,SCOREBOARD,roomEntrance,MAP_LABELS,buildingEntrance,setClassroomBuilding,classroomLabel,LAYOUT_REVISION,ORGANIZATION_REVISION,FRAME_BOUNDS,OUTSIDE_RECTS,OUTSIDE_CIRCLES,FENCE_SEGMENTS,MURAL,ROOM_RECTS:ANGEL_ROOM_RECTS,ARCADE,THEATER,POSADA,PINATA,CHALLENGE_ACTORS,classmateAnchor,challengeActors,TEACHER_MISSIONS,nearbyTeacherMission,STUDENTS,TEACHERS,teachersInScene,UNIFORM_DAYS,GROUP_UNIFORMS,uniformDays,STUDENT_FRAMES,schoolDay,setSchoolDay,refreshSchoolDay,studentUniformColumn,classmatesInScene,updateClassmates,createState,start,finishWelcome,openUniformGuide,closeUniformGuide,move,canStand,nearby,interact,emilioSums,answer,nextQuestion,cancelQuiz,trompoAction,leaveTrompo,tick,objective,snapshot};
 });
