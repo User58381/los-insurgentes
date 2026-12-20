@@ -68,6 +68,30 @@ test('Piñata · práctica local con NPC, reintento, sin petición ni recibo de 
   net.close();assert.equal(net.current(),null);
 });
 
+test('Piñata · una respuesta tardía de la fila no interrumpe la partida que ya empezó',async t=>{
+  const {create}=await moduleAt('pinata-red.js'),M=await motor();
+  const queue={id:'fila',slot:0,phase:'lobby',wait:31000,rev:2,roster:[{},{}]};
+  const ready={...queue,phase:'hit',rev:3,t:0,roster:[{},{},{cpu:true}]};
+  let delayed;
+  const phases=[];
+  const link={isFast:()=>true,cut(){},close(){},call:async ({op})=>{
+    if(op==='create')return queue;
+    if(op==='frame')return new Promise(resolve=>{delayed=resolve;});
+    if(op==='start')return ready;
+    return {left:true};
+  }};
+  t.mock.method(performance,'now',()=>1000);
+  const net=create(M,link,s=>phases.push(s.phase),code=>assert.fail(code));
+  await net.command('create',{group:'3A'});
+  net.tick(1000);
+  await net.command('start');
+  delayed({...queue,wait:30000});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(phases,['lobby','hit']);
+  assert.equal(net.current().roster.length,3);
+  net.close();
+});
+
 test('Piñata · se ignoran tramas tardías al salir y se recupera el número de secuencia',async t=>{
   const {create}=await moduleAt('pinata-red.js'),M=await motor();
   let now=1400,resolveFrame,paint=0;

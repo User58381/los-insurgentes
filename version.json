@@ -1,5 +1,5 @@
 {
-  "version": "v26-58f590b77f70359f",
+  "version": "v26-24bc769c9c8c7a8f",
   "assets": {
     "adventure-save.js": "15479788d8374b36f029",
     "ajedrez.css": "e1dec18c39da8f547196",
@@ -157,7 +157,7 @@
     "patio-detalles.js": "fdfdd349805138ab0292",
     "patio-responsive.css": "ddcdb2eb12196cefd102",
     "pinata-arte.js": "da33707c306cd6e05160",
-    "pinata-red.js": "3ea96c2a427899cb58cf",
+    "pinata-red.js": "cdc4afadb4fd63b8448a",
     "pinata-sonido.js": "78a56463db4928258abd",
     "pinata-ui.js": "5efc62ca95cd21887533",
     "pinata.css": "1fe7e74765024d9aff9c",

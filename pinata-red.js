@@ -9,6 +9,9 @@ export function create(M,link,receive,issue){
     if(closed||serial!==stamp)return;
     if(next.issue){issue(next.issue);return;}
     if(!next.phase||state&&next.id!==state.id)return;
+    // La respuesta de la fila puede llegar por WebSocket después de que
+    // Empezar respondió por HTTPS. La fila todavía no lleva reloj de juego.
+    if(state&&next.rev<state.rev)return;
     if(next.t!=null&&state?.t>next.t)return;
     const now=performance.now();
     if(missed)issue('connected');
