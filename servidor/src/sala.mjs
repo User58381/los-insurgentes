@@ -2,6 +2,7 @@ import { CHALLENGE_IDS, STATIONS, profileQuery, cloudFrom, writeProgress } from 
 import { tableSync } from './mesas.mjs';
 import { handleCup, invitation } from './copa.mjs';
 import { matchSync } from './partidas.mjs';
+import { handlePinata, leavePinata, pinataInvites } from './pinata.mjs';
 import { readWorld, spinGroup } from './world.mjs';
 
 // Entry point for the shared school rooms. All sheet access is server-side.
@@ -292,6 +293,7 @@ function presence(env) { return cache(env).positions ??= new Map(); }
 function remember(env, player, member, expires, now) {
   const positions = presence(env);
   const old = positions.get(member);
+  if(old&&old.player.playerId!==player.playerId)leavePinata(cache(env),old.player.playerId);
   const keep = old?.player.playerId === player.playerId ? old.player : {room:null, greetedAt:0};
   positions.set(member, {player:{...keep,...player}, expires, seen:now});
 }
@@ -344,7 +346,7 @@ function sessionResponse(env, identity, peers, groupsScore, personal, guestPoint
     ? !!env.DB.prepare('SELECT 1 AS viewed FROM sala_copa_estreno_2026 WHERE member_hash=?').bind(member).first()
     : undefined;
   return {
-    goldCloud:1, holiday, cupFilmSeen,
+    goldCloud:1, holiday, cupFilmSeen, pinata:1,
     ...identity, copa:1, scoring:2, league:1, goldOutfit:1, goldRegistry:1, staffGold:1, recreo:1, cartasDiez:1, courtTree:1, ...courtView(env), transport:'ws', classmates:guest ? [] : classmates(env),
     personalPoints: guest ? guestPoints : personal.results[0].points, cloud:guest ? null : cloudFrom(personal.results[0]),
     ...onlineList(visiblePeers(peers.results, guest)),
@@ -818,15 +820,54 @@ async function copa(env,input){
   return {copa:1,cup:handleCup(cache(env),env.DB,actor,input,now)};
 }
 
+// El personaje y el grupo proceden de la sala. Un invitado nunca recibe las
+// claves privadas de personaje ni los nombres del padrón de sexto.
+async function pinata(env,input){
+  const hash=await sessionHash(input.token),now=Date.now();
+  const {active,teacher}=authenticated(env,hash,now);
+  const group=active.group_id,local=cache(env);
+  const here=presence(env).get(active.member_hash)?.player;
+  const actor={id:active.player_id,group,characterId:sessionCharacter(active),
+    role:teacher?'teacher':group==='G'?'guest':group==='P'?'staff':'student',
+    girl:active.base_avatar==='girl',gold:here?.gold===true};
+  function kids(level,people){
+    const occupied=new Set(people.map(p=>p.characterId));
+    const pool=(env.PROFILES?.[level]||[]).map(row=>({
+      group:level,characterId:characterKey(level,row[3]),girl:row[2]===1
+    })).filter(p=>p.characterId&&!occupied.has(p.characterId));
+    for(let i=pool.length-1;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1));
+      [pool[i],pool[j]]=[pool[j],pool[i]];
+    }
+    // Las salas de prueba sin directorio usan los modelos del juego.
+    while(pool.length<6)pool.push({group:level,girl:pool.length%2===0});
+    return pool;
+  }
+  const award=eventId=>{
+    try{
+      return env.DB.transaction(()=>grantScore(env,hash,active,teacher,
+        'play:pinata-suma',eventId,{points:10,once:0},now));
+    }catch(error){
+      if(error instanceof RoomError&&error.message==='rate_limited')return {limited:true,added:0};
+      throw error;
+    }
+  };
+  return {pinata:1,party:handlePinata(local,actor,input,now,kids,award)};
+}
+
 async function leave(env, input) {
   const hash = await sessionHash(input.token);
   if (input.save !== undefined || input.holiday !== undefined) {
     const {active, saved, holiday} = authenticated(env, hash, Date.now(), input.save, true, input.holiday);
+    leavePinata(cache(env),active.player_id);
     presence(env).delete(active.member_hash);
     return {saved,holiday};
   }
-  const gone = env.DB.prepare('DELETE FROM sala_sessions WHERE token_hash = ? RETURNING member_hash').bind(hash).first();
-  if (gone) presence(env).delete(gone.member_hash);
+  const gone = env.DB.prepare('DELETE FROM sala_sessions WHERE token_hash = ? RETURNING member_hash,player_id').bind(hash).first();
+  if (gone) {
+    presence(env).delete(gone.member_hash);
+    leavePinata(cache(env),gone.player_id);
+  }
   return {};
 }
 
@@ -882,7 +923,8 @@ async function sync(env, input, ctx) {
     ? {match:matchSync(local, input.match, playerId, peers, Date.now())} : {};
   const table=input.table?.v===1 ? tableSync(local,input.table,playerId,peers,Date.now()) : null;
   const cup=input.copa===1?{copa:1,invite:invitation(local,active.member_hash,now)}:{};
-  return {...cup,league:1, recreo:1, cartasDiez:1, courtTree:1, ...(Number.isSafeInteger(input.courtRev)?courtView(env,input.courtRev):{}), ...(table?{table}:{}), ...(greeting?{spoken:speak}:{}), ...recovery, ...competition, world, players, saved, personalPoints:personalPoints || 0, ...onlineList(peers), ...board.group};
+  const fiesta=input.pinata===1?{pinata:1,pinataInvites:pinataInvites(local,playerId,now)}:{};
+  return {...fiesta,...cup,league:1, recreo:1, cartasDiez:1, courtTree:1, ...(Number.isSafeInteger(input.courtRev)?courtView(env,input.courtRev):{}), ...(table?{table}:{}), ...(greeting?{spoken:speak}:{}), ...recovery, ...competition, world, players, saved, personalPoints:personalPoints || 0, ...onlineList(peers), ...board.group};
 }
 
 // The cabinet and browser replay the same UUID after a timeout. A new
@@ -911,20 +953,26 @@ async function score(env, input) {
   const db = env.DB;
   return db.transaction(() => {
     const {active, teacher} = authenticated(env, hash, now);
+    return grantScore(env,hash,active,teacher,input.key,eventId,reward,now);
+  });
+}
+
+function grantScore(env,hash,active,teacher,key,eventId,reward,now){
+    const db=env.DB;
     const guest = active.group_id === 'G', member = active.member_hash;
     const ledger = guest ? 'sala_guest_awards' : 'sala_awards';
     // Keep the two checks indexed even with several years of school rewards.
     const duplicate = db.prepare(`SELECT 1 FROM ${ledger} WHERE member_hash = ? AND event_id = ?
       UNION ALL SELECT 1 FROM ${ledger} WHERE member_hash = ? AND once_only = 1 AND reward_key = ? LIMIT 1`)
-      .bind(member, eventId, member, input.key).first();
+      .bind(member, eventId, member, key).first();
     let added = 0, spin;
     if (!teacher && active.group_id!=='P' && !duplicate) {
       let points = reward.points;
-      if (guest && input.key.startsWith('theater:')) {
+      if (guest && key.startsWith('theater:')) {
         // One performance earns all new thresholds in a single spin.
         const earned = db.prepare(`SELECT COALESCE(SUM(points),0) AS points FROM sala_guest_awards
           WHERE member_hash=? AND reward_key LIKE 'theater:%'`).bind(member).first().points;
-        points = {'theater:50':10, 'theater:75':20, 'theater:90':30}[input.key] - earned;
+        points = {'theater:50':10, 'theater:75':20, 'theater:90':30}[key] - earned;
       }
       if (points > 0) {
         // Quick actions like jumping rope should not exhaust a guest's
@@ -935,7 +983,7 @@ async function score(env, input) {
         if (recent.n >= 80 || (guest && points > 5 && recent.major >= 24)) fail('rate_limited');
         const group = guest ? spinGroup() : active.group_id;
         db.prepare(`INSERT INTO ${ledger}(member_hash,event_id,group_id,reward_key,once_only,points,earned_at)
-          VALUES (?,?,?,?,?,?,?)`).bind(member,eventId,group,input.key,reward.once,points,now).run();
+          VALUES (?,?,?,?,?,?,?)`).bind(member,eventId,group,key,reward.once,points,now).run();
         added = points;
         if (guest) spin = {id:eventId, group, points};
         cache(env).board=null;
@@ -943,11 +991,10 @@ async function score(env, input) {
     } else if (guest && duplicate) {
       // A lost HTTP reply can be replayed, but the receipt's team is final.
       spin = db.prepare(`SELECT event_id AS id, group_id AS "group", points FROM sala_guest_awards
-        WHERE member_hash=? AND event_id=? AND reward_key=?`).bind(member,eventId,input.key).first();
+        WHERE member_hash=? AND event_id=? AND reward_key=?`).bind(member,eventId,key).first();
     }
     const personalPoints = guest ? active.guest_points + added : personalQuery(env,hash).first().points;
     return {added, personalPoints, ...(spin ? {spin} : {}), ...scoreboard(totalQuery(env).all().results)};
-  });
 }
 
 function response(request, data, status) {
@@ -971,7 +1018,7 @@ export default {
       if (report && (url.search || url.hash || request.headers.has('Upgrade'))) fail('invalid_request');
       if (!report && !['/', '/api/sala'].includes(path)) fail('not_found');
       if (request.method === 'OPTIONS') return response(request, null, 204);
-      if (request.method === 'GET' && path === '/') return response(request, { ok: true, servicio: 'Sala Los Insurgentes', copa:1, cupFilm:1, schoolBoard:1, scoring:2, league:1, goldOutfit:1, goldRegistry:1, goldCloud:1, staffGold:1, recreo:1, cartasDiez:1, courtTree:1 }, 200);
+      if (request.method === 'GET' && path === '/') return response(request, { ok: true, servicio: 'Sala Los Insurgentes', pinata:1, copa:1, cupFilm:1, schoolBoard:1, scoring:2, league:1, goldOutfit:1, goldRegistry:1, goldCloud:1, staffGold:1, recreo:1, cartasDiez:1, courtTree:1 }, 200);
       if (request.method !== 'POST') fail('invalid_request');
       if (Number(request.headers.get('Content-Length')) > 2048) fail('invalid_request');
       const text = await request.text();
@@ -987,6 +1034,10 @@ export default {
           input.action !== 'sync' || input.wantHoliday !== 1)) fail('forbidden');
       let result;
       switch (input.action) {
+        case 'pinata':
+          if(path!=='/api/sala'||origin!==ORIGIN)fail('forbidden');
+          result=await pinata(env,input);
+          break;
         case 'copa':
           if(path!=='/api/sala'||origin!==ORIGIN)fail('forbidden');
           result=await copa(env,input);

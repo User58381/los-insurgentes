@@ -110,7 +110,7 @@ export class SalaEscolar {
     if (typeof message !== 'string' || message.length > maxBytes) return end(socket, 'invalid_request');
     let input;
     try { input = JSON.parse(message); } catch { return end(socket, 'invalid_request'); }
-    const fast=input?.action==='copa'&&input.op==='frame';
+    const fast=(input?.action==='copa'||input?.action==='pinata')&&input.op==='frame';
     if (!fast&&input?.action !== 'sync') return end(socket, 'invalid_request');
     if (typeof input.token !== 'string' || !/^[0-9a-f]{64}$/.test(input.token)) return end(socket, 'expired');
 
